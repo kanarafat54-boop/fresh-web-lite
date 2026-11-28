@@ -571,3 +571,12 @@
   .fresh-flow-hub.fresh-flow-shorts-fullscreen .fresh-flow-stream[data-discovery] .fresh-flow-actions button:not(.fresh-flow-sound-disc) > span:not(:first-child) { margin-top: -1px; }
   .fresh-flow-hub.fresh-flow-shorts-fullscreen { --st-disc: 40px; }
 }
+
+/* A small gold dot on the More button when this Short is saved or reposted, since those buttons now live in More. */
+@media (max-width: 899px) {
+  .fresh-flow-hub.fresh-flow-shorts-fullscreen .fresh-flow-actions .fresh-flow-more-button { position: relative; }
+  .fresh-flow-hub.fresh-flow-shorts-fullscreen .fresh-flow-actions .fresh-flow-more-button[data-saved="true"]::after {
+    content: ""; position: absolute; top: 6px; right: 6px; width: 10px; height: 10px; border-radius: 50%;
+    background: #ffd166; border: 2px solid rgba(8, 6, 28, 0.9);
+  }
+}

@@ -1268,7 +1268,7 @@ export default function FreshFlowShortsStream({
                     <span aria-hidden="true">{(short.authorUsername || "F")[0]?.toUpperCase()}</span>
                     <i aria-hidden="true"><ShortsIcons.SoundNoteIcon size={11} /></i>
                   </button>
-                  <button type="button" className="fresh-flow-more-button fresh-flow-more-hidden" onClick={() => setAdvancedOpen((v) => !v)} aria-label="More actions" title="More actions (or press and hold the video)" aria-expanded={advancedOpen && index === currentIndex}>
+                  <button type="button" className="fresh-flow-more-button fresh-flow-more-hidden" data-saved={savedIds.has(short.id) || short.repostedByMe ? "true" : undefined} onClick={() => setAdvancedOpen((v) => !v)} aria-label="More actions" title="More actions (or press and hold the video)" aria-expanded={advancedOpen && index === currentIndex}>
                     <span aria-hidden="true">⋯</span>
                   </button>
                 </div>
