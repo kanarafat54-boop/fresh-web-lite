@@ -1264,16 +1264,6 @@ export default function FreshFlowShortsStream({
                   <button type="button" onClick={() => void handleShare(short)} aria-label="Share">
                     <span><ShortsIcons.RailShareSolidIcon size={30} /></span>
                   </button>
-                  <button type="button" onClick={() => void handleSave(short)} aria-label={savedIds.has(short.id) ? "Remove from saved" : "Save"} aria-pressed={savedIds.has(short.id)} className={savedIds.has(short.id) ? "saved" : ""}>
-                    <span><ShortsIcons.RailSaveSolidIcon size={30} /></span>
-                  </button>
-                  <button type="button" onClick={() => void handleRepost(short)} aria-label={short.repostedByMe ? "Undo repost" : "Repost"} aria-pressed={Boolean(short.repostedByMe)} className={short.repostedByMe ? "saved" : ""}>
-                    <span><ShortsIcons.RailRepostIcon size={28} /></span>
-                    {short.repostCount > 0 ? <span>{short.repostCount}</span> : null}
-                  </button>
-                  <button type="button" onClick={() => openAdvanced("remix", short)} aria-label="Remix">
-                    <span><ShortsIcons.RemixIcon size={28} /></span>
-                  </button>
                   <button type="button" className="fresh-flow-sound-disc" onClick={() => { if (short.soundName) setTopicPage({ kind: "sound", value: short.soundName }); else setOpenCreatorId(short.authorId); }} aria-label={short.soundName ? `Sound: ${short.soundName}` : `Original sound by @${short.authorUsername}`}>
                     <span aria-hidden="true">{(short.authorUsername || "F")[0]?.toUpperCase()}</span>
                     <i aria-hidden="true"><ShortsIcons.SoundNoteIcon size={11} /></i>
@@ -1313,6 +1303,12 @@ export default function FreshFlowShortsStream({
                           <ShortsIcons.DownloadIcon size={22} /><span>Download</span>
                         </button>
                       ) : null}
+                      <button type="button" onClick={() => { setAdvancedOpen(false); void handleSave(short); }} aria-pressed={savedIds.has(short.id)}>
+                        <ShortsIcons.RailSaveSolidIcon size={22} /><span>{savedIds.has(short.id) ? "Saved" : "Save"}</span>
+                      </button>
+                      <button type="button" onClick={() => { setAdvancedOpen(false); void handleRepost(short); }} aria-pressed={Boolean(short.repostedByMe)}>
+                        <ShortsIcons.RailRepostIcon size={22} /><span>{short.repostedByMe ? "Undo repost" : "Repost"}</span>
+                      </button>
                       <button type="button" onClick={() => openAdvanced("remix", short)}>
                         <ShortsIcons.RemixIcon size={22} /><span>Remix</span>
                       </button>
