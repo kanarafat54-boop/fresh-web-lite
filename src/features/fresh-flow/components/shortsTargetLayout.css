@@ -558,3 +558,16 @@
   .fresh-flow-hub.fresh-flow-shorts-fullscreen .fresh-flow-stream[data-discovery] .fresh-flow-item .fresh-flow-advanced[role="group"] { padding-bottom: calc(var(--st-nav-h) + 8px); }
   .fresh-flow-hub.fresh-flow-shorts-fullscreen .fresh-flow-stream[data-discovery] .fresh-flow-video { object-fit: cover; }
 }
+
+/* ---- Compact action rail: icons only, a count appears only when there is one ------------------------------------ */
+@media (max-width: 899px) {
+  .fresh-flow-hub.fresh-flow-shorts-fullscreen .fresh-flow-stream[data-discovery] .fresh-flow-actions { gap: 2px; right: 6px; }
+  .fresh-flow-hub.fresh-flow-shorts-fullscreen .fresh-flow-stream[data-discovery] .fresh-flow-actions button:not(.fresh-flow-sound-disc) {
+    min-width: 44px; min-height: 44px; padding: 0; gap: 0; font-size: 0.7rem; font-weight: 800; line-height: 1.1;
+  }
+  .fresh-flow-hub.fresh-flow-shorts-fullscreen .fresh-flow-stream[data-discovery] .fresh-flow-actions button:not(.fresh-flow-more-button):not(.fresh-flow-sound-disc) svg {
+    width: 20px; height: 20px; padding: 7px;
+  }
+  .fresh-flow-hub.fresh-flow-shorts-fullscreen .fresh-flow-stream[data-discovery] .fresh-flow-actions button:not(.fresh-flow-sound-disc) > span:not(:first-child) { margin-top: -1px; }
+  .fresh-flow-hub.fresh-flow-shorts-fullscreen { --st-disc: 40px; }
+}
