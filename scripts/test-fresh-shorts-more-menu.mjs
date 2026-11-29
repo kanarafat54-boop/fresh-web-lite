@@ -11,7 +11,7 @@ const end = stream.indexOf("\n                  </div>\n                )}", sta
 const menu = stream.slice(start, end);
 
 // Preservation: all 30 original controls remain, plus Add to collection and the creator download-permission control (32 buttons total).
-assert.equal((menu.match(/<button/g) ?? []).length, 40, "the More menu keeps every control; Remix, Add to Collection and Report now live once, in the Quick actions grid");
+assert.equal((menu.match(/<button/g) ?? []).length, 41, "the More menu keeps every control; Remix, Add to Collection and Report now live once, in the Quick actions grid");
 assert.equal((menu.match(/ADVANCED_ACTIONS\.filter\(\(a\) => a\.id !== "remix"\)\.map/g) ?? []).length, 1, "Quote, Duet, Duet, Collaborate, Edit tools, Captions and Effects remain");
 assert.equal((menu.match(/<div/g) ?? []).length, 1, "the only wrapper is the Quick actions grid; every other row stays a direct child of the menu");
 
@@ -78,7 +78,8 @@ console.log("Shorts More menu grouping: PASS");
     ["tap tracker counts taps", /lastTapRef = useRef<\{ id: string; at: number; count: number \}/.test(stream)],
     ["double tap still likes", /count === 1 && now - last\.at < DOUBLE_TAP_MS[\s\S]{0,400}handleReaction\(short\.id, "like"/.test(stream)],
     ["triple tap opens More actions", /count === 2 && now - last\.at < DOUBLE_TAP_MS[\s\S]{0,200}setAdvancedOpen\(true\)/.test(stream)],
-    ["press and hold opens More actions", /startHold[\s\S]{0,260}setAdvancedOpen\(true\)/.test(stream) && /onPointerDown=\{startHold\}/.test(stream)],
+    ["press and hold (left and middle of the video) opens More actions", /function startHold[\s\S]{0,1200}setAdvancedOpen\(true\)/.test(stream) && /onPointerDown=\{\(event\) => startHold\(event, short, index\)\}/.test(stream)],
+    ["press and hold on the right third plays at 2x instead", /isHoldSpeedZone\(event\.clientX/.test(stream) && /HOLD_SPEED_RATE/.test(stream)],
     ["a hold does not also toggle playback", /holdFiredRef\.current\) \{ holdFiredRef\.current = false; return; \}/.test(stream)],
     ["playback speed stays reachable from the More menu", /setPlaybackFor\(\{ index, rate[\s\S]{0,200}Playback speed/.test(stream)],
   ];

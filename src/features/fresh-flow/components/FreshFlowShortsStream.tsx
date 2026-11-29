@@ -6,6 +6,7 @@ import ShortsWhySheet from "./ShortsWhySheet";
 import ShortsPredictionSheet from "./ShortsPredictionSheet";
 import ShortsHistorySheet from "./ShortsHistorySheet";
 import ShortsInfoStrip from "./ShortsInfoStrip";
+import { AUTO_ADVANCE_KEY, HOLD_SPEED_RATE, haptic, isHoldSpeedZone, readAutoAdvance, seekRatio } from "../core/shortsGestures";
 import ShortsYourShortSheet from "./ShortsYourShortSheet";
 import ShortsSavedSheet from "./ShortsSavedSheet";
 import ShortsCollectionsSheet from "./ShortsCollectionsSheet";
@@ -277,7 +278,11 @@ export default function FreshFlowShortsStream({
   });
   const [soundBlocked, setSoundBlocked] = useState(false);
   const [playFlash, setPlayFlash] = useState<{ id: string; paused: boolean; key: number } | null>(null);
-  const [heartBurst, setHeartBurst] = useState<{ id: string; key: number } | null>(null);
+  const [heartBurst, setHeartBurst] = useState<{ id: string; key: number; x: number; y: number } | null>(null);
+  const [autoAdvance, setAutoAdvance] = useState<boolean>(() => (typeof window === "undefined" ? false : readAutoAdvance(window.localStorage)));
+  const [holdSpeed, setHoldSpeed] = useState<string | null>(null);
+  const tapPointRef = useRef<{ x: number; y: number }>({ x: 50, y: 50 });
+  const holdSpeedRef = useRef<{ video: HTMLVideoElement; rate: number } | null>(null);
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
   const lastTapRef = useRef<{ id: string; at: number; count: number } | null>(null);
   // More actions sections: the everyday ones are open; library, moderation, create, safety and about start collapsed.
@@ -864,17 +869,29 @@ export default function FreshFlowShortsStream({
   }
 
   /** Single tap = play/pause, double tap = like (never un-like), like TikTok. */
-  function startHold() {
+  function startHold(event: React.PointerEvent<HTMLElement>, short: Short, index: number) {
     holdFiredRef.current = false;
+    const rect = event.currentTarget.getBoundingClientRect();
+    tapPointRef.current = { x: ((event.clientX - rect.left) / Math.max(1, rect.width)) * 100, y: ((event.clientY - rect.top) / Math.max(1, rect.height)) * 100 };
+    const speedZone = isHoldSpeedZone(event.clientX, rect.left, rect.width);
     if (holdTimerRef.current !== null) window.clearTimeout(holdTimerRef.current);
     holdTimerRef.current = window.setTimeout(() => {
       holdTimerRef.current = null;
       holdFiredRef.current = true;
-      setAdvancedOpen(true);
-    }, 500);
+      haptic(12);
+      if (speedZone) {
+        // Hold the right third of the video: play at 2x until the finger lifts.
+        const video = activeVideo(index);
+        if (video) { holdSpeedRef.current = { video, rate: video.playbackRate }; video.playbackRate = HOLD_SPEED_RATE; setHoldSpeed(short.id); }
+      } else {
+        setAdvancedOpen(true);
+      }
+    }, 450);
   }
   function cancelHold() {
     if (holdTimerRef.current !== null) { window.clearTimeout(holdTimerRef.current); holdTimerRef.current = null; }
+    const active = holdSpeedRef.current;
+    if (active) { active.video.playbackRate = active.rate; holdSpeedRef.current = null; setHoldSpeed(null); }
   }
   function handleTap(short: Short, index: number) {
     const now = Date.now();
@@ -889,7 +906,8 @@ export default function FreshFlowShortsStream({
       lastTapRef.current = { id: short.id, at: now, count: 2 };
       if (tapTimerRef.current !== null) { window.clearTimeout(tapTimerRef.current); tapTimerRef.current = null; }
       flashKeyRef.current += 1;
-      setHeartBurst({ id: short.id, key: flashKeyRef.current });
+      setHeartBurst({ id: short.id, key: flashKeyRef.current, x: tapPointRef.current.x, y: tapPointRef.current.y });
+      haptic(14);
       if (short.myReaction !== "like") void handleReaction(short.id, "like" as UniversalReactionKind);
       return;
     }
@@ -914,8 +932,26 @@ export default function FreshFlowShortsStream({
     const video = activeVideo(index);
     if (!video || !Number.isFinite(video.duration) || video.duration <= 0) return;
     const rect = event.currentTarget.getBoundingClientRect();
-    const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
-    video.currentTime = ratio * video.duration;
+    video.currentTime = seekRatio(event.clientX, rect.left, rect.width) * video.duration;
+  }
+  /** Drag along the bar to scrub: the pointer is captured so the Short does not scroll while scrubbing. */
+  function scrubStart(event: React.PointerEvent<HTMLDivElement>, index: number) {
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* capture is optional */ }
+    seekFromPointer(event, index);
+  }
+  function scrubMove(event: React.PointerEvent<HTMLDivElement>, index: number) {
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) seekFromPointer(event, index);
+  }
+  function toggleAutoAdvance() {
+    const next = !autoAdvance;
+    setAutoAdvance(next);
+    try { window.localStorage.setItem(AUTO_ADVANCE_KEY, next ? "on" : "off"); } catch { /* ignore */ }
+  }
+  /** With auto-advance on, a finished Short moves to the next one instead of looping. */
+  function advanceFrom(index: number) {
+    if (!autoAdvance || index !== currentIndex || index >= shorts.length - 1) return;
+    const container = containerRef.current;
+    container?.scrollTo({ top: (index + 1) * container.clientHeight, behavior: "smooth" });
   }
 
   function toggleSound() {
@@ -937,6 +973,7 @@ export default function FreshFlowShortsStream({
   async function handleSave(short: Short) {
     if (!user || isGuest) { pushNotification({ title: "Sign in to save", message: "Sign in to save Shorts to your collection." }); return; }
     const saved = savedIds.has(short.id);
+    haptic(10);
     try {
       if (saved) await removeShortInteraction(user.id, short.id, "save");
       else await interactWithShort(user.id, short.id, "save");
@@ -952,6 +989,7 @@ export default function FreshFlowShortsStream({
     if (!user || isGuest) { pushNotification({ title: "Sign in to repost", message: "Sign in to share Shorts with your followers." }); return; }
     if (short.authorId === user.id) { pushNotification({ title: "Repost unavailable", message: "You cannot repost your own Short." }); return; }
     const reposted = Boolean(short.repostedByMe);
+    haptic(10);
     try {
       if (reposted) await removeShortInteraction(user.id, short.id, "repost");
       else await interactWithShort(user.id, short.id, "repost");
@@ -1193,6 +1231,7 @@ export default function FreshFlowShortsStream({
         />
       )}
 
+      {!online && shorts.length > 0 ? <div className="fresh-flow-offline-banner"><ShortsInfoStrip kind="notice">You are offline. You can keep watching Shorts that already loaded.</ShortsInfoStrip></div> : null}
       <div className="fresh-flow-viewport" ref={containerRef}>
         {shorts.length === 0 ? (
           <div className="fresh-flow-empty">
@@ -1218,18 +1257,25 @@ export default function FreshFlowShortsStream({
                 src={short.videoUrl}
                 playsInline
                 muted={!soundOn || index !== currentIndex}
-                loop
+                loop={!autoAdvance}
+                onEnded={() => advanceFrom(index)}
                 preload={preloadFor(index, currentIndex, prefetchRadius)}
                 onError={(e) => retryVideo(e.currentTarget, 0)}
               />
-              <button type="button" className="fresh-flow-tap-layer" onPointerDown={startHold} onPointerUp={cancelHold} onPointerLeave={cancelHold} onPointerCancel={cancelHold} onContextMenu={(event) => event.preventDefault()} onClick={() => { if (holdFiredRef.current) { holdFiredRef.current = false; return; } handleTap(short, index); }} aria-label="Play or pause. Double tap to like. Press and hold, or triple tap, for more actions." />
+              <button type="button" className="fresh-flow-tap-layer" onPointerDown={(event) => startHold(event, short, index)} onPointerUp={cancelHold} onPointerLeave={cancelHold} onPointerCancel={cancelHold} onContextMenu={(event) => event.preventDefault()} onClick={() => { if (holdFiredRef.current) { holdFiredRef.current = false; return; } handleTap(short, index); }} aria-label="Play or pause. Double tap to like. Press and hold, or triple tap, for more actions." />
               {playFlash?.id === short.id && <span key={playFlash.key} className="fresh-flow-play-flash" aria-hidden="true">{playFlash.paused ? "❚❚" : "▶"}</span>}
-              {heartBurst?.id === short.id && <span key={heartBurst.key} className="fresh-flow-heart-burst" aria-hidden="true">❤</span>}
+              {heartBurst?.id === short.id && <span key={heartBurst.key} className="fresh-flow-heart-burst" style={{ left: `${heartBurst.x}%`, top: `${heartBurst.y}%` }} aria-hidden="true">❤</span>}
+              {holdSpeed === short.id && <span className="fresh-flow-speed-flash" role="status">2× speed</span>}
+              {index === currentIndex && (
+                <button type="button" className="fresh-flow-corner-mute" onClick={() => (soundBlocked ? enableSound(index) : toggleSound())} aria-label={soundOn && !soundBlocked ? "Mute sound" : "Turn sound on"} aria-pressed={soundOn && !soundBlocked}>
+                  {soundOn && !soundBlocked ? <ShortsIcons.VolumeOnIcon size={20} /> : <ShortsIcons.VolumeOffIcon size={20} />}
+                </button>
+              )}
               {index === currentIndex && soundBlocked && (
                 <button type="button" className="fresh-flow-sound-pill" onClick={() => enableSound(index)} aria-label="Turn sound on"><ShortsIcons.VolumeOffIcon size={18} /> <span>Tap for sound</span></button>
               )}
               {index === currentIndex && captionsOn && captionText && <div className="fresh-flow-live-captions" role="status" aria-live="off">{captionText}</div>}
-              <div className="fresh-flow-progress" role="slider" aria-label="Seek" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0} onPointerDown={(event) => seekFromPointer(event, index)}><i className="fresh-flow-progress-fill" /></div>
+              <div className="fresh-flow-progress" role="slider" aria-label="Seek" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0} onPointerDown={(event) => scrubStart(event, index)} onPointerMove={(event) => scrubMove(event, index)} onTouchStart={(event) => event.stopPropagation()} tabIndex={0} onKeyDown={(event) => { const video = activeVideo(index); if (!video || !Number.isFinite(video.duration)) return; if (event.key === "ArrowRight") { video.currentTime = Math.min(video.duration, video.currentTime + 5); event.preventDefault(); } else if (event.key === "ArrowLeft") { video.currentTime = Math.max(0, video.currentTime - 5); event.preventDefault(); } }}><i className="fresh-flow-progress-fill" /></div>
               <div className="fresh-flow-overlay">
                 <div className="fresh-flow-meta">
                   <div className="fresh-flow-author-row">
@@ -1239,7 +1285,7 @@ export default function FreshFlowShortsStream({
                     </button>
                     <button type="button" className={`fresh-flow-follow-btn${followingAuthors.has(short.authorId) ? " following" : ""}`} onClick={() => void handleFollow(short)} aria-label={followingAuthors.has(short.authorId) ? `Following @${short.authorUsername}` : `Follow @${short.authorUsername}`}>{followingAuthors.has(short.authorId) ? <span aria-hidden="true">✓</span> : <ShortsIcons.NavCreateIcon size={12} strokeWidth={3.4} />}</button>
                   </div>
-                  <h3 className={expandedCaptions.has(short.id) ? "expanded" : "clamped"}>{short.caption ? splitCaption(short.caption).map((segment, i) => segment.tag
+                  <h3 className={expandedCaptions.has(short.id) ? "expanded" : "clamped"} onClick={(event) => { if ((short.caption?.length ?? 0) <= 80 || (event.target as HTMLElement).closest("button")) return; setExpandedCaptions((current) => { const next = new Set(current); if (next.has(short.id)) next.delete(short.id); else next.add(short.id); return next; }); }}>{short.caption ? splitCaption(short.caption).map((segment, i) => segment.tag
                     ? <button key={i} type="button" className="fresh-flow-hashtag" onClick={() => setTopicPage({ kind: "hashtag", value: segment.tag as string })}>{segment.text}</button>
                     : <span key={i}>{segment.text}</span>) : "Fresh Short"}</h3>
                   {(short.caption?.length ?? 0) > 80 && (
@@ -1255,7 +1301,7 @@ export default function FreshFlowShortsStream({
                     myReaction={short.myReaction ?? null}
                     count={Object.values(short.reactionBreakdown).reduce((total, value) => total + value, 0)}
                     variant="short"
-                    onReact={(kind) => void handleReaction(short.id, kind as UniversalReactionKind)}
+                    onReact={(kind) => { haptic(10); void handleReaction(short.id, kind as UniversalReactionKind); }}
                   />
                   <button type="button" onClick={() => { setOpenCommentsFor(short.id); track("comment_open", short.id); }} aria-label="Comments">
                     <span><ShortsIcons.RailBubbleSolidIcon size={30} /></span>
@@ -1347,6 +1393,9 @@ export default function FreshFlowShortsStream({
                     </button>
                     <button type="button" onClick={() => { setAdvancedOpen(false); setPlaybackFor({ index, rate: activeVideo(index)?.playbackRate ?? 1 }); }}>
                       <span className="fresh-flow-menu-icon"><ShortsIcons.SpeedIcon size={18} /></span> Playback speed
+                    </button>
+                    <button type="button" onClick={toggleAutoAdvance} aria-pressed={autoAdvance} role="switch" aria-checked={autoAdvance}>
+                      <span className="fresh-flow-menu-icon"><ShortsIcons.ChevronRightIcon size={18} /></span> {autoAdvance ? "Auto-advance: On" : "Auto-advance: Off"}
                     </button>
                     {activeCaptionTrack ? (
                       <button type="button" onClick={() => { const next = !captionsOn; setCaptionsOn(next); writeCaptionsOn(next); }} aria-pressed={captionsOn}>

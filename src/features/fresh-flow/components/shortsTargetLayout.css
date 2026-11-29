@@ -580,3 +580,32 @@
     background: #ffd166; border: 2px solid rgba(8, 6, 28, 0.9);
   }
 }
+
+/* ---- Gestures and small controls ------------------------------------------------------------------------------------ */
+.fresh-flow-heart-burst { margin: 0; }
+.fresh-flow-speed-flash {
+  position: absolute; z-index: 7; top: 22%; left: 50%; transform: translateX(-50%);
+  padding: 6px 14px; border-radius: 999px; background: rgba(8, 6, 28, 0.78); border: 1px solid rgba(255, 255, 255, 0.35);
+  color: #fff; font-weight: 800; font-size: 0.85rem; pointer-events: none;
+}
+.fresh-flow-corner-mute {
+  position: absolute; z-index: 8; width: 40px; height: 40px; display: grid; place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 50%;
+  background: rgba(8, 6, 28, 0.62); color: #fff;
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  right: 10px; top: 150px;
+}
+.fresh-flow-corner-mute svg { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6)); }
+.fresh-flow-offline-banner { position: absolute; z-index: 9; left: 10px; right: 10px; top: 128px; pointer-events: none; }
+.fresh-flow-offline-banner .shorts-info-strip { margin: 0; pointer-events: auto; }
+@media (max-width: 899px) {
+  .fresh-flow-hub.fresh-flow-shorts-fullscreen .fresh-flow-corner-mute { top: calc(var(--st-canvas-top) + 10px); }
+  .fresh-flow-hub.fresh-flow-shorts-fullscreen .fresh-flow-offline-banner { top: calc(var(--st-canvas-top) + 10px); }
+  /* A thicker, easier grab on the progress bar while scrubbing */
+  .fresh-flow-hub.fresh-flow-shorts-fullscreen .fresh-flow-stream[data-discovery] .fresh-flow-progress { touch-action: none; }
+  .fresh-flow-hub.fresh-flow-shorts-fullscreen .fresh-flow-stream[data-discovery] .fresh-flow-progress::before { height: 28px; }
+  .fresh-flow-hub.fresh-flow-shorts-fullscreen .fresh-flow-stream[data-discovery] .fresh-flow-progress:active { height: 6px; }
+  .fresh-flow-hub.fresh-flow-shorts-fullscreen .fresh-flow-stream[data-discovery] .fresh-flow-progress:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  /* Tap on a long caption to expand it */
+  .fresh-flow-hub.fresh-flow-shorts-fullscreen .fresh-flow-meta h3.clamped { cursor: pointer; }
+}

@@ -173,7 +173,8 @@
     "test:fresh-shorts-download-permission": "node --experimental-strip-types --no-warnings scripts/test-fresh-shorts-download-permission.mjs",
     "test:fresh-shorts-collections": "node scripts/test-fresh-shorts-collections.mjs",
     "test:fresh-comment-rich-content": "node --experimental-strip-types scripts/test-fresh-comment-rich-content.mjs",
-    "test:fresh-shorts-audience": "node scripts/test-fresh-shorts-audience.mjs"
+    "test:fresh-shorts-audience": "node scripts/test-fresh-shorts-audience.mjs",
+    "test:fresh-shorts-gestures": "node --experimental-strip-types scripts/test-fresh-shorts-gestures.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.13.0",
