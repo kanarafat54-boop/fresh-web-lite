@@ -179,6 +179,7 @@
     "test:fresh-comment-rich-content": "node --experimental-strip-types scripts/test-fresh-comment-rich-content.mjs",
     "test:fresh-shorts-audience": "node scripts/test-fresh-shorts-audience.mjs",
     "test:fresh-shorts-gestures": "node --experimental-strip-types scripts/test-fresh-shorts-gestures.mjs",
+    "test:fresh-shorts-tuning": "node --experimental-strip-types scripts/test-fresh-shorts-tuning.mjs",
     "test:fresh-shorts-moments": "node --experimental-strip-types scripts/test-fresh-shorts-moments.mjs"
   },
   "dependencies": {

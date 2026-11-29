@@ -13,6 +13,7 @@
  */
 import type { Short } from "../types/short";
 import { scoreShort } from "./ForYouRanking";
+import { tuningDelta, type FeedTuning } from "./feedTuning";
 
 export type WatchEvent = { mediaId: string; event: string; at: number };
 
@@ -97,8 +98,9 @@ function topicAffinity(short: Short, profile: TasteProfile): number {
   return sum / Math.sqrt(ts.length);
 }
 
-export function scorePersonal(short: Short, profile: TasteProfile, viewedIds: ReadonlySet<string>): number {
+export function scorePersonal(short: Short, profile: TasteProfile, viewedIds: ReadonlySet<string>, tuning?: FeedTuning): number {
   let score = scoreShort(short, viewedIds);
+  if (tuning) score += tuningDelta(short, tuning);
   if (profile.events > 0) {
     score += W_AUTHOR * (profile.author.get(short.authorId) ?? 0);
     score += W_TOPIC * Math.max(-1, Math.min(1, topicAffinity(short, profile)));
@@ -109,8 +111,8 @@ export function scorePersonal(short: Short, profile: TasteProfile, viewedIds: Re
   return score;
 }
 
-export function rankPersonal(shorts: readonly Short[], profile: TasteProfile, viewedIds: ReadonlySet<string>): Short[] {
-  const remaining = shorts.map((short) => ({ short, base: scorePersonal(short, profile, viewedIds), topics: topicsOf(short) }));
+export function rankPersonal(shorts: readonly Short[], profile: TasteProfile, viewedIds: ReadonlySet<string>, tuning?: FeedTuning): Short[] {
+  const remaining = shorts.map((short) => ({ short, base: scorePersonal(short, profile, viewedIds, tuning), topics: topicsOf(short) }));
   const out: Short[] = [];
   const authors = new Map<string, number>();
   const topics = new Map<string, number>();

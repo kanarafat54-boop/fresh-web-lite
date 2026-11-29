@@ -27,6 +27,7 @@ import { loadFreshFlowShorts, FRESH_FLOW_SHORTS_PAGE_SIZE, type FreshFlowLoadOpt
 import { rankFreshFlow, rankTrending } from "../core/FreshFlowRanking";
 import { rankPersonal, type TasteProfile } from "../../shorts/core/PersonalRanking";
 import { loadTasteProfile } from "../core/loadTasteProfile";
+import { loadTuning, saveTuning, NEUTRAL_TUNING, type FeedTuning } from "../../shorts/core/feedTuning";
 import {
   FRESH_SHORTS_PREFETCH_RADIUS,
   getActiveIndex,
@@ -314,6 +315,18 @@ export default function FreshFlowShortsStream({
   };
 
   const tasteRef = useRef<TasteProfile | null>(null);
+  const tuningRef = useRef<FeedTuning>(NEUTRAL_TUNING);
+  const [tuning, setTuning] = useState<FeedTuning>(NEUTRAL_TUNING);
+  useEffect(() => {
+    const next = user && !isGuest ? loadTuning(user.id) : NEUTRAL_TUNING;
+    tuningRef.current = next;
+    setTuning(next);
+  }, [user, isGuest]);
+  const changeTuning = (next: FeedTuning) => {
+    tuningRef.current = next;
+    setTuning(next);
+    if (user && !isGuest) saveTuning(user.id, next);
+  };
   const [openCreatorId, setOpenCreatorId] = useState<string | null>(null);
   const [reportTarget, setReportTarget] = useState<Short | null>(null);
   const [shareTarget, setShareTarget] = useState<Short | null>(null);
@@ -403,7 +416,7 @@ export default function FreshFlowShortsStream({
         tab === "trending"
           ? rankTrending(candidates)
           : tab === "for-you" || tab === "more"
-            ? rankPersonal(candidates, tasteRef.current ?? EMPTY_TASTE, viewedRef.current)
+            ? rankPersonal(candidates, tasteRef.current ?? EMPTY_TASTE, viewedRef.current, tuningRef.current)
             : rankFreshFlow(candidates);
       const ranked = applyShortFilters(applyShortPrefs(rankedBase, prefsRef.current), shortFiltersRef.current);
       setShorts(ranked);
@@ -467,7 +480,7 @@ export default function FreshFlowShortsStream({
         subTab === "trending"
           ? rankTrending(candidates)
           : subTab === "for-you" || subTab === "more"
-            ? rankPersonal(candidates, tasteRef.current ?? EMPTY_TASTE, viewedRef.current)
+            ? rankPersonal(candidates, tasteRef.current ?? EMPTY_TASTE, viewedRef.current, tuningRef.current)
             : rankFreshFlow(candidates);
       const ranked = applyShortFilters(applyShortPrefs(rankedBase, prefsRef.current), shortFiltersRef.current);
       setShorts((current) => {
@@ -1245,7 +1258,7 @@ export default function FreshFlowShortsStream({
           topicWeights: Object.fromEntries(tags.map((tag) => [tag, taste?.topic.get(tag) ?? 0])),
           authorName: target.authorUsername ? `@${target.authorUsername}` : target.authorName || "this creator",
         };
-        return <ShortsWhySheet input={input} onClose={() => setWhyShortId(null)} onOpenControls={() => { setWhyShortId(null); setRecoOpen(true); }} />;
+        return <ShortsWhySheet input={input} tuning={tuning} onTune={changeTuning} onClose={() => setWhyShortId(null)} onOpenControls={() => { setWhyShortId(null); setRecoOpen(true); }} />;
       })() : null}
       {contextShortId && shorts.find((item) => item.id === contextShortId) ? (
         <ShortsContextPanel short={shorts.find((item) => item.id === contextShortId)!} onClose={() => setContextShortId(null)} onOpenInFreshAI={(prompt) => { setContextShortId(null); openFreshAI(prompt); }} />

@@ -193,3 +193,10 @@
 .shorts-context-panel .shorts-context-sources.chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; list-style: none; }
 .shorts-context-panel .shorts-context-sources.chips a, .shorts-context-panel .shorts-context-sources.chips span { display: inline-block; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(155, 130, 255, 0.5); background: rgba(124, 92, 255, 0.2); color: #fff; text-decoration: none; font-size: 0.8rem; }
 .shorts-context-panel .shorts-sheet-header h3 { margin: 0; font-size: 1.1rem; letter-spacing: 0; text-transform: none; color: #fff; }
+
+.shorts-tune { display: grid; gap: 10px; padding: 12px 0; }
+.shorts-tune h4 { margin: 0; font-size: 14px; }
+.shorts-tune-row { display: grid; gap: 4px; }
+.shorts-tune-label { font-weight: 600; font-size: 14px; }
+.shorts-tune-row input[type="range"] { width: 100%; min-height: 32px; accent-color: #f5c542; }
+.shorts-tune-ends { display: flex; justify-content: space-between; font-size: 12px; opacity: 0.75; }
