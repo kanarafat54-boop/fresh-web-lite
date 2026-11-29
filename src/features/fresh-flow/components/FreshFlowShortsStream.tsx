@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { FlagIcon } from "../../../components/Icons";
 import * as ShortsIcons from "./shortsIcons";
 import ShortsContextPanel from "./ShortsContextPanel";
@@ -8,6 +8,8 @@ import ShortsWellbeingSheet from "./ShortsWellbeingSheet";
 import ShortsCinematicSheet from "./ShortsCinematicSheet";
 import ShortsChapterFilmstrip from "./ShortsChapterFilmstrip";
 import ShortsSceneNote from "./ShortsSceneNote";
+import ShortsVoiceControl from "./ShortsVoiceControl";
+import { readVoice, VOICE_KEY, type VoiceCommand } from "../core/shortsVoice";
 import ShortsAmbientGlow from "./ShortsAmbientGlow";
 import { depthAllowed, glowAllowed, readCinematic, writeCinematic, type Cinematic } from "../core/shortsCinematic";
 import { nudgeDue, nudgeText, readWellbeing, showCalmEnd, writeWellbeing, type Wellbeing } from "../core/shortsWellbeing";
@@ -204,6 +206,11 @@ export default function FreshFlowShortsStream({
   const [cinematic, setCinematic] = useState<Cinematic>(() => readCinematic(typeof window === "undefined" ? null : window.localStorage));
   const [cinematicOpen, setCinematicOpen] = useState(false);
   const [cinemaMode, setCinemaMode] = useState(false);
+  const [voiceOn, setVoiceOn] = useState<boolean>(() => (typeof window === "undefined" ? false : readVoice(window.localStorage)));
+  const setVoice = (on: boolean) => { setVoiceOn(on); try { window.localStorage.setItem(VOICE_KEY, on ? "on" : "off"); } catch { /* ignore */ } };
+  const pushRef = useRef(pushNotification);
+  pushRef.current = pushNotification;
+  const voiceUnavailable = useCallback((reason: string) => { setVoiceOn(false); pushRef.current({ title: "Voice control off", message: reason }); }, []);
   const [filmstrip, setFilmstrip] = useState<{ shortId: string; index: number; time: number } | null>(null);
   // Cinema mode hides every control and letterboxes the video. A class on <body> reaches the nav, which lives outside this component.
   useEffect(() => {
@@ -946,6 +953,24 @@ export default function FreshFlowShortsStream({
     return containerRef.current?.querySelector<HTMLVideoElement>(`.fresh-flow-item[data-index="${index}"] video`) ?? null;
   }
 
+  function runVoiceCommand(command: VoiceCommand) {
+    const short = shorts[currentIndex];
+    const container = containerRef.current;
+    if (command === "stop") { setVoice(false); return; }
+    if (command === "cinema") { setCinemaMode(true); return; }
+    if (command === "exit-cinema") { setCinemaMode(false); return; }
+    if (!short) return;
+    haptic(10);
+    if (command === "next" && container && currentIndex < shorts.length - 1) container.scrollTo({ top: (currentIndex + 1) * container.clientHeight, behavior: "smooth" });
+    else if (command === "previous" && container && currentIndex > 0) container.scrollTo({ top: (currentIndex - 1) * container.clientHeight, behavior: "smooth" });
+    else if (command === "pause") activeVideo(currentIndex)?.pause();
+    else if (command === "play") void activeVideo(currentIndex)?.play().catch(() => undefined);
+    else if (command === "like") { if (short.myReaction !== "like") void handleReaction(short.id, "like" as UniversalReactionKind); }
+    else if (command === "save") void handleSave(short);
+    else if (command === "comments") setOpenCommentsFor(short.id);
+    else if (command === "ask") { const t = activeVideo(currentIndex)?.currentTime ?? 0; openFreshAI(buildMomentGoal({ caption: short.caption ?? "", authorUsername: short.authorUsername }, t, chapterAt(currentChapters, t)?.label ?? null)); }
+  }
+
   function togglePlayback(short: Short, index: number) {
     const video = activeVideo(index);
     if (!video) return;
@@ -1285,6 +1310,7 @@ export default function FreshFlowShortsStream({
         const target = shorts.find((item) => item.id === filmstrip.shortId)!;
         return <ShortsChapterFilmstrip videoUrl={target.videoUrl} chapters={normalizeChapters(target.chapters, durations[target.id] ?? 0)} currentTime={filmstrip.time} onJump={(seconds) => { const video = activeVideo(filmstrip.index); if (video) video.currentTime = seconds; }} onClose={() => setFilmstrip(null)} />;
       })() : null}
+      {voiceOn ? <ShortsVoiceControl onCommand={runVoiceCommand} onUnavailable={voiceUnavailable} /> : null}
       {cinemaMode ? <button type="button" className="fresh-flow-cinema-exit" onClick={() => setCinemaMode(false)} aria-label="Exit cinema mode">Exit cinema ✕</button> : null}
       {cinematicOpen ? <ShortsCinematicSheet value={cinematic} reducedMotion={reducedMotion} onChange={changeCinematic} onClose={() => setCinematicOpen(false)} /> : null}
       {wellbeingOpen ? <ShortsWellbeingSheet value={wellbeing} onChange={changeWellbeing} onClose={() => setWellbeingOpen(false)} /> : null}
@@ -1593,6 +1619,9 @@ export default function FreshFlowShortsStream({
                         <span className="fresh-flow-menu-icon"><ShortsIcons.InfoIcon size={18} /></span> Chapters
                       </button>
                     ) : null}
+                    <button type="button" role="switch" aria-checked={voiceOn} onClick={() => { setVoice(!voiceOn); }} title="Hands-free commands: next, previous, like, save, comments. Uses your microphone while on">
+                      <span className="fresh-flow-menu-icon"><ShortsIcons.InfoIcon size={18} /></span> {voiceOn ? "Voice control: On" : "Voice control: Off"}
+                    </button>
                     <button type="button" onClick={() => { setAdvancedOpen(false); setCinemaMode(true); }} aria-pressed={cinemaMode} title="Hide every control and letterbox the video">
                       <span className="fresh-flow-menu-icon"><ShortsIcons.InfoIcon size={18} /></span> Cinema mode
                     </button>

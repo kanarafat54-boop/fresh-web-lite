@@ -716,3 +716,5 @@ body.fresh-cinema .fresh-flow-video { object-fit: contain !important; background
 .fresh-flow-scene-note { position: fixed; left: 12px; top: calc(env(safe-area-inset-top, 0px) + 108px); z-index: 50; max-width: calc(100% - 24px); display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 12px; background: rgba(10,10,14,0.82); color: #fff; border: 1px solid rgba(255,255,255,0.25); font-size: 13px; backdrop-filter: blur(6px); }
 .fresh-flow-scene-note button { min-height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.35); background: transparent; color: #fff; font: inherit; cursor: pointer; }
 body.fresh-cinema .fresh-flow-scene-note { display: none; }
+.fresh-flow-voice-chip { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--st-nav-h, 64px) + 70px); z-index: 52; padding: 6px 12px; border-radius: 999px; background: rgba(10,10,14,0.85); color: #fff; border: 1px solid #f5c542; font-size: 12px; white-space: nowrap; }
+body.fresh-cinema .fresh-flow-voice-chip { display: none; }
