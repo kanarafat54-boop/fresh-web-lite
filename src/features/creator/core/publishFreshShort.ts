@@ -16,6 +16,8 @@ export type PublishShortInput = {
   durationSeconds?: number | null;
   /** Language code. When omitted it is taken from the device language. */
   language?: string | null;
+  /** Let viewers download this Short. Off unless the creator turns it on. */
+  allowDownload?: boolean;
 };
 
 export type PublishShortResult = {
@@ -46,6 +48,7 @@ export async function publishFreshShort(input: PublishShortInput): Promise<Publi
   if (input.category) row.category = input.category;
   if (input.remixOfShortId) row.remix_of_short_id = input.remixOfShortId;
   if (input.duetOfShortId) row.duet_of_short_id = input.duetOfShortId;
+  if (input.allowDownload === true) row.allow_download = true;
 
   const durationSeconds = input.durationSeconds !== undefined ? normalizeDuration(input.durationSeconds) : await readVideoDuration(videoUrl);
   const language = normalizeLanguage(input.language ?? (typeof navigator !== "undefined" ? navigator.language : null));
@@ -60,6 +63,8 @@ export async function publishFreshShort(input: PublishShortInput): Promise<Publi
   const attempts: Array<Record<string, unknown>> = [withMetadata];
   if (input.soundSourceShortId) attempts.push(withoutSource(withMetadata));
   if (hasMetadata) attempts.push(withoutSource(row));
+  // Last resort for a database without the download column: publish without it (downloads then stay off).
+  if (input.allowDownload === true) attempts.push(...attempts.map((values) => { const copy = { ...values }; delete copy.allow_download; return copy; }).slice(-1));
   let { data, error } = await insert(attempts[0]);
   for (let i = 1; error && isMissingColumnError(error) && i < attempts.length; i += 1) ({ data, error } = await insert(attempts[i]));
 

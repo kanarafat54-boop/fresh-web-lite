@@ -49,6 +49,7 @@ export default function ShortsCreateCamera({ initialMode = "create", sound = nul
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [caption, setCaption] = useState("");
+  const [allowDownload, setAllowDownload] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -171,7 +172,7 @@ export default function ShortsCreateCamera({ initialMode = "create", sound = nul
       const { error } = await supabase.storage.from("post-videos").upload(path, file, { upsert: false, contentType: file.type });
       if (error) throw error;
       const { data } = supabase.storage.from("post-videos").getPublicUrl(path);
-      const short = await publishFreshShort({ authorId: user.id, caption, videoUrl: data.publicUrl, soundName: sound?.name ?? null, soundSourceShortId: sound?.sourceShortId ?? null });
+      const short = await publishFreshShort({ authorId: user.id, caption, videoUrl: data.publicUrl, soundName: sound?.name ?? null, soundSourceShortId: sound?.sourceShortId ?? null, allowDownload });
       markFeedRefresh(short.id);
       onClose();
     } catch (cause) {
@@ -194,6 +195,10 @@ export default function ShortsCreateCamera({ initialMode = "create", sound = nul
           <div className="shorts-create-form">
             {sound && <p className="shorts-create-sound" role="status">♪ {creditLine(sound)}</p>}
             <input value={caption} onChange={(event) => setCaption(event.target.value)} maxLength={300} placeholder="Describe your Short… #hashtags" aria-label="Caption" />
+            <label className="shorts-create-download">
+              <span><strong>Allow downloads</strong><small>Let viewers download this Short. Off unless you turn it on.</small></span>
+              <input type="checkbox" role="switch" checked={allowDownload} onChange={(event) => setAllowDownload(event.target.checked)} disabled={publishing} />
+            </label>
             <div className="shorts-create-form-actions">
               <button type="button" onClick={discard} disabled={publishing}>Retake</button>
               <button type="button" className="primary" onClick={() => void publish()} disabled={publishing}>{publishing ? "Publishing…" : "Publish Short"}</button>
