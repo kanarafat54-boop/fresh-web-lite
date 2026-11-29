@@ -3,6 +3,7 @@ import { FlagIcon } from "../../../components/Icons";
 import * as ShortsIcons from "./shortsIcons";
 import ShortsContextPanel from "./ShortsContextPanel";
 import ShortsWhySheet from "./ShortsWhySheet";
+import ShortsCreditTrailSheet from "./ShortsCreditTrailSheet";
 import ShortsPredictionSheet from "./ShortsPredictionSheet";
 import ShortsHistorySheet from "./ShortsHistorySheet";
 import ShortsInfoStrip from "./ShortsInfoStrip";
@@ -190,6 +191,7 @@ export default function FreshFlowShortsStream({
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [provenanceShortId, setProvenanceShortId] = useState<string | null>(null);
+  const [creditShortId, setCreditShortId] = useState<string | null>(null);
   const [captionWriter, setCaptionWriter] = useState<{ shortId: string; duration: number } | null>(null);
   const [privacy, setPrivacy] = useState<ShortsPrivacySettings>({ ...DEFAULT_PRIVACY });
   const [savedOpen, setSavedOpen] = useState(false);
@@ -1234,6 +1236,7 @@ export default function FreshFlowShortsStream({
         return mine ? <ShortsYourShortSheet userId={user.id} shortId={mine.id} videoUrl={mine.videoUrl} caption={mine.caption ?? ""} viewCount={mine.viewCount ?? 0} allowDownload={Boolean(mine.allowDownload)} onToggleDownload={() => void changeShortDownloadPermission(mine)} onAddToCollection={() => { setYourShortId(null); setCollectionShortId(mine.id); }} onClose={() => setYourShortId(null)} /> : null;
       })() : null}
       {collectionShortId && user && !isGuest ? <ShortsCollectionsSheet userId={user.id} shortId={collectionShortId} onClose={() => setCollectionShortId(null)} /> : null}
+      {creditShortId && shorts.find((item) => item.id === creditShortId) ? <ShortsCreditTrailSheet shortId={creditShortId} isOwner={shorts.find((item) => item.id === creditShortId)!.authorId === user?.id} linkFor={(id) => shortDeepLink(id, window.location.origin)} onClose={() => setCreditShortId(null)} /> : null}
       {provenanceShortId && shorts.find((item) => item.id === provenanceShortId) ? (() => {
         const target = shorts.find((item) => item.id === provenanceShortId)!;
         return <ShortsProvenanceSheet shortId={target.id} authorId={target.authorId} authorName={target.authorUsername ? `@${target.authorUsername}` : target.authorName} onClose={() => setProvenanceShortId(null)} />;
@@ -1518,6 +1521,9 @@ export default function FreshFlowShortsStream({
                     </button>
                     <button type="button" onClick={() => { setAdvancedOpen(false); setPredictionShortId(short.id); }} title="Dated predictions by the creator, with a public track record">
                       <span className="fresh-flow-menu-icon"><ShortsIcons.InfoIcon size={18} /></span> Predictions
+                    </button>
+                    <button type="button" onClick={() => { setAdvancedOpen(false); setCreditShortId(short.id); }} title="The chain of remixes back to the original, and where this Short went">
+                      <span className="fresh-flow-menu-icon"><ShortsIcons.InfoIcon size={18} /></span> Credit trail
                     </button>
                     <button type="button" onClick={() => { setAdvancedOpen(false); setProvenanceShortId(short.id); }} title="Where this Short comes from, as declared by its creator">
                       <span className="fresh-flow-menu-icon"><ShortsIcons.InfoIcon size={18} /></span> Origin
