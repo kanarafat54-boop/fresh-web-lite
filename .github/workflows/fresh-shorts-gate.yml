@@ -33,6 +33,8 @@ jobs:
         run: npm run test:fresh-shorts-comment-accessibility
       - name: Comment editing ownership and persistence contract
         run: npm run test:fresh-shorts-comment-editing
+      - name: Creator heart on comments contract
+        run: npm run test:fresh-shorts-creator-heart
       - name: Search Sounds category
         run: npm run test:fresh-search-sounds
       - name: Creator profile Reposts tab

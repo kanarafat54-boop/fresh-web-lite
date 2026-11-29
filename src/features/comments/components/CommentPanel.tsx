@@ -155,6 +155,7 @@ export function CommentPanel({ targetType, targetId, onClose }: CommentPanelProp
   const [preview, setPreview] = useState<string | null>(null);
   const [likes, setLikes] = useState<Record<string, { count: number; mine: boolean }>>({});
   const [reactions, setReactions] = useState<Record<string, ReactionSummary>>({});
+  const [reactorIds, setReactorIds] = useState<Record<string, string[]>>({});
   const [pickerFor, setPickerFor] = useState<string | null>(null);
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [stickerOpen, setStickerOpen] = useState(false);
@@ -556,6 +557,9 @@ export function CommentPanel({ targetType, targetId, onClose }: CommentPanelProp
       for (const [commentId, summary] of Object.entries(summaries)) next[commentId] = { count: summary.counts.like ?? 0, mine: summary.mine === "like" };
       setLikes(next);
       setReactions(summaries);
+      const reactors: Record<string, string[]> = {};
+      for (const row of (reactionRows.data ?? []) as Array<{ comment_id: string; user_id: string }>) (reactors[row.comment_id] ??= []).push(row.user_id);
+      setReactorIds(reactors);
     }
   }
 
@@ -753,6 +757,7 @@ export function CommentPanel({ targetType, targetId, onClose }: CommentPanelProp
               {comment.authorVerified && <span className="comment-verified-badge" role="img" aria-label="Verified account">✓</span>}
               {targetType === "short" && comment.author_id === shortAuthorId && <span className="comment-creator-badge">Creator</span>}
               <span className="post-time">{timeAgo(comment.created_at)}</span>
+              {targetType === "short" && !hidden && shortAuthorId && comment.author_id !== shortAuthorId && (user?.id === shortAuthorId ? Boolean(reactions[comment.id]?.mine) : Boolean(reactorIds[comment.id]?.includes(shortAuthorId))) && <span className="comment-creator-heart" role="img" aria-label="Liked by creator" title="Liked by creator">❤️ <span>Liked by creator</span></span>}
               {comment.updated_at && new Date(comment.updated_at).getTime() > new Date(comment.created_at).getTime() && <span className="post-time" aria-label="Edited">Edited</span>}
             </div>
             {held && <span className="short-comment-held" role="status">{user?.id === comment.author_id ? "Held for review. Only you and the creator can see this until it is approved." : "Held for your review."}</span>}
