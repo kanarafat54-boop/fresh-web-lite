@@ -116,3 +116,18 @@ console.log("Shorts More menu grouping: PASS");
   ];
   for (const [name, ok] of checks) { if (!ok) { console.error(`FAIL sections: ${name}`); process.exitCode = 1; } else console.log(`ok sections: ${name}`); }
 }
+
+// Heart pop on like, and the More groups as compact small-icon grids.
+{
+  const fs = await import("node:fs");
+  const picker = fs.readFileSync("src/features/reactions/components/ReactionPicker.tsx", "utf8");
+  const css = fs.readFileSync("src/features/fresh-flow/components/shortsTargetLayout.css", "utf8");
+  const checks = [
+    ["heart pops only when the viewer adds a like", /if\(!myReaction\)setPop\(p=>p\+1\)/.test(picker) && /className=\{variant==="short"&&myReaction&&pop>0\?"heart-pop":undefined\}/.test(picker)],
+    ["heart bursts into small hearts", (picker.match(/<i\/>/g) ?? []).length === 6 && /heart-sparks/.test(picker)],
+    ["pop and burst keyframes exist and respect reduced motion", /@keyframes shorts-heart-pop/.test(css) && /@keyframes shorts-heart-spark/.test(css) && /prefers-reduced-motion: reduce[\s\S]{0,200}heart-pop/.test(css)],
+    ["liked heart is a true red", /short-like-btn\.liked \{ color: #ff2d55; \}/.test(css)],
+    ["More rows are 4-per-row icon tiles", /flex: 0 0 calc\(25% - 5px\)/.test(css) && /\.fresh-flow-menu-icon svg \{ width: 17px; height: 17px; \}/.test(css)],
+  ];
+  for (const [name, ok] of checks) { if (!ok) { console.error(`FAIL heart/grid: ${name}`); process.exitCode = 1; } else console.log(`ok heart/grid: ${name}`); }
+}
