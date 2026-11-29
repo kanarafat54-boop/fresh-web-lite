@@ -21,4 +21,9 @@ const sql = fs.readFileSync("supabase/migrations/20261129130000_fresh_short_mome
 assert.match(sql, /enable row level security/);
 assert.match(sql, /user_id = \(select auth\.uid\(\)\)/, "moments are private to their owner");
 assert.doesNotMatch(sql, /to anon/, "no anonymous access");
+import { frameAtSrc, firstFrameSrc } from "../src/features/fresh-flow/core/shortsThumbnail.ts";
+assert.equal(frameAtSrc("https://v.test/a.mp4#t=5", 12.34), "https://v.test/a.mp4#t=12.3", "chapter frame replaces any existing hash");
+assert.equal(frameAtSrc("https://v.test/a.mp4", -3), "https://v.test/a.mp4#t=0.1", "bad time falls back to the first frame");
+assert.equal(firstFrameSrc("https://v.test/a.mp4"), "https://v.test/a.mp4#t=0.1");
+assert.match(fs.readFileSync("src/features/fresh-flow/components/FreshFlowShortsStream.tsx", "utf8"), /ShortsChapterFilmstrip/);
 console.log("Shorts moments tests passed.");

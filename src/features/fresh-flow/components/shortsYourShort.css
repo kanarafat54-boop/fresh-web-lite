@@ -61,3 +61,10 @@
 .shorts-constellation-node.is-ancestor { stroke: #f5c542; }
 a:focus-visible .shorts-constellation-node, .shorts-constellation a:hover .shorts-constellation-node { stroke: #f5c542; stroke-width: 3; }
 @media (prefers-reduced-motion: no-preference) { .shorts-constellation-node { transition: stroke-width 0.15s; } }
+.shorts-filmstrip { list-style: none; margin: 0; padding: 4px 0 8px; display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; }
+.shorts-filmstrip li { flex: 0 0 120px; scroll-snap-align: start; }
+.shorts-filmstrip button { width: 100%; display: grid; gap: 4px; text-align: left; padding: 0; border: 2px solid transparent; border-radius: 12px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.shorts-filmstrip button[aria-current="true"] { border-color: #f5c542; }
+.shorts-filmstrip-frame { aspect-ratio: 9 / 16; border-radius: 10px; overflow: hidden; display: block; background: #111; }
+.shorts-filmstrip-time { font-size: 12px; opacity: 0.8; padding: 0 4px; }
+.shorts-filmstrip-label { font-size: 13px; font-weight: 600; padding: 0 4px 4px; }

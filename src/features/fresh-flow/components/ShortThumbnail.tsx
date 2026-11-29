@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { firstFrameSrc, formatShortDuration } from "../core/shortsThumbnail";
+import { firstFrameSrc, formatShortDuration, frameAtSrc } from "../core/shortsThumbnail";
 import { BrandPlayIcon } from "./shortsIcons";
 import "./shortThumbnail.css";
 
@@ -9,6 +9,8 @@ type Props = {
   label?: string;
   className?: string;
   showDuration?: boolean;
+  /** Show the frame at this second instead of the first frame (chapter thumbnails). */
+  atSeconds?: number;
 };
 
 /**
@@ -19,7 +21,7 @@ type Props = {
  * Shorts does not open 100 downloads. The duration comes from that same metadata. If the file cannot be read
  * (deleted, blocked, offline) the tile shows a plain play mark and never a broken image.
  */
-export default function ShortThumbnail({ videoUrl, label = "", className = "", showDuration = true }: Props) {
+export default function ShortThumbnail({ videoUrl, label = "", className = "", showDuration = true, atSeconds }: Props) {
   const hostRef = useRef<HTMLSpanElement | null>(null);
   const [near, setNear] = useState(false);
   const [duration, setDuration] = useState<number | null>(null);
@@ -44,7 +46,7 @@ export default function ShortThumbnail({ videoUrl, label = "", className = "", s
     <span ref={hostRef} className={`short-thumb${className ? ` ${className}` : ""}`} role={label ? "img" : undefined} aria-label={label || undefined} aria-hidden={label ? undefined : true}>
       {usable && near ? (
         <video
-          src={firstFrameSrc(videoUrl as string)}
+          src={atSeconds && atSeconds > 0 ? frameAtSrc(videoUrl as string, atSeconds) : firstFrameSrc(videoUrl as string)}
           preload="metadata"
           muted
           playsInline
