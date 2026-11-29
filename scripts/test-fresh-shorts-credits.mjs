@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { buildCreditChain, creditLabel, toCreditNode } from "../src/features/fresh-flow/core/shortsCredits.ts";
+import { CONSTELLATION_SIZE, buildCreditChain, creditLabel, layoutConstellation, toCreditNode } from "../src/features/fresh-flow/core/shortsCredits.ts";
 
 const rows = {
   a: { id: "a", author_id: "u1", caption: "orig", remix_of_short_id: null, duet_of_short_id: null },
@@ -25,6 +25,15 @@ assert.equal(r.broken, true, "a removed parent is reported");
 r = await buildCreditChain("c", fetchOne, 2);
 assert.equal(r.truncated, true);
 assert.equal(creditLabel("duet"), "Duet with");
+
+const mk = (id) => ({ id, authorId: "u", caption: "", parentId: null, kind: "remix" });
+const lay = layoutConstellation("me", [mk("o"), mk("p")], Array.from({ length: 20 }, (_, i) => mk(`r${i}`)));
+assert.equal(lay.nodes.filter((n) => n.role === "remix").length, 12, "remix ring is capped");
+assert.ok(lay.nodes.every((n) => n.x >= 0 && n.x <= CONSTELLATION_SIZE && n.y >= 0 && n.y <= CONSTELLATION_SIZE), "every node is inside the map");
+assert.equal(lay.nodes.find((n) => n.id === "me").role, "this");
+assert.ok(lay.nodes.find((n) => n.id === "o").y < lay.nodes.find((n) => n.id === "p").y, "original is at the top");
+assert.deepEqual(layoutConstellation("me", [], []).edges, [], "no edges when alone");
+assert.deepEqual(layoutConstellation("me", [mk("o")], [mk("r")]), layoutConstellation("me", [mk("o")], [mk("r")]), "deterministic");
 
 const ui = fs.readFileSync("src/features/fresh-flow/components/FreshFlowShortsStream.tsx", "utf8");
 assert.match(ui, /ShortsCreditTrailSheet/);
