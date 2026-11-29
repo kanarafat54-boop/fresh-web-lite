@@ -14,3 +14,16 @@
 .shorts-your-short-row button { min-width: 56px; min-height: 36px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.14); color: #fff; font: inherit; font-weight: 800; }
 .shorts-your-short-row button[aria-checked="true"] { background: var(--shorts-accent, #7c5cff); }
 .shorts-your-short-link { width: 100%; min-height: 46px; margin-bottom: 8px; border: 1px solid rgba(155, 130, 255, 0.35); border-radius: 14px; background: transparent; color: #fff; font: inherit; font-weight: 700; }
+
+/* Saved moments */
+.shorts-moment-time { margin: 2px 0 10px; font-size: 1.05rem; }
+.shorts-moment-time span { opacity: 0.8; }
+.shorts-moment-field { display: grid; gap: 6px; margin-bottom: 10px; font-size: 0.82rem; color: #e4defe; }
+.shorts-moment-field textarea, .shorts-moment-field select { padding: 10px 12px; border: 1.5px solid rgba(155, 130, 255, 0.5); border-radius: 12px; background: #070520; color: #fff; font: inherit; }
+.shorts-moment-save { width: 100%; min-height: 46px; border: 0; border-radius: 14px; background: var(--shorts-accent, #7c5cff); color: #fff; font: inherit; font-weight: 800; }
+.shorts-moment-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.shorts-moment-list li { display: flex; gap: 8px; align-items: stretch; }
+.shorts-moment-jump { flex: 1; display: flex; gap: 12px; align-items: center; min-height: 46px; padding: 8px 12px; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 12px; background: rgba(255, 255, 255, 0.06); color: #fff; font: inherit; text-align: left; }
+.shorts-moment-jump span { opacity: 0.8; overflow-wrap: anywhere; }
+.shorts-moment-remove { padding: 0 12px; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 12px; background: transparent; color: #e4defe; font: inherit; }
+.shorts-moment-empty { opacity: 0.75; }

@@ -105,3 +105,4 @@ export const ThumbUpIcon = ({ filled, ...p }: ShortsIconProps) => svg(p, <path d
 export const ThumbDownIcon = ({ filled, ...p }: ShortsIconProps) => svg(p, <path d="M17 14V4h3a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1Zm0 0-4 7a2 2 0 0 1-3-1.7L10.6 15H5a2 2 0 0 1-2-2.4l1.3-7A2 2 0 0 1 6.3 4H17" fill={filled ? "currentColor" : "none"} />);
 export const LockIcon = (p: ShortsIconProps) => svg(p, <><rect x="5" y="11" width="14" height="9" rx="2.5" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>);
 export const GlobeIcon = (p: ShortsIconProps) => svg(p, <><circle cx="12" cy="12" r="9" /><path d="M3 12h18" /><path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></>);
+export const BookmarkPlusIcon = (p: ShortsIconProps) => svg(p, <><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.7L5 21V4a1 1 0 0 1 1-1Z" /><path d="M12 7.5v5M9.5 10h5" /></>);

@@ -8,6 +8,8 @@ import ShortsHistorySheet from "./ShortsHistorySheet";
 import ShortsInfoStrip from "./ShortsInfoStrip";
 import { AUTO_ADVANCE_KEY, HOLD_SPEED_RATE, haptic, isHoldSpeedZone, readAutoAdvance, seekRatio } from "../core/shortsGestures";
 import ShortsYourShortSheet from "./ShortsYourShortSheet";
+import ShortsMomentSheet from "./ShortsMomentSheet";
+import { buildMomentGoal, chapterAt, normalizeChapters } from "../core/shortsMoments";
 import ShortsSavedSheet from "./ShortsSavedSheet";
 import ShortsCollectionsSheet from "./ShortsCollectionsSheet";
 import type { WhyInput } from "../core/shortsWhy";
@@ -189,6 +191,8 @@ export default function FreshFlowShortsStream({
   const [savedOpen, setSavedOpen] = useState(false);
   const [collectionShortId, setCollectionShortId] = useState<string | null>(null);
   const [yourShortId, setYourShortId] = useState<string | null>(null);
+  const [momentFor, setMomentFor] = useState<{ shortId: string; index: number; time: number } | null>(null);
+  const [durations, setDurations] = useState<Record<string, number>>({});
   const [blockSheet, setBlockSheet] = useState<{ target: { id: string; name: string } | null } | null>(null);
   const quiet = useQuietBreak(privacy, Boolean(user && !isGuest));
   useEffect(() => {
@@ -1177,6 +1181,12 @@ export default function FreshFlowShortsStream({
         </div>
       ) : null}
       {historyOpen && user && !isGuest ? <ShortsHistorySheet userId={user.id} historyEnabled={watchHistoryEnabled} onHistoryEnabledChange={changeWatchHistory} onClose={() => setHistoryOpen(false)} /> : null}
+      {momentFor && user && !isGuest ? (() => {
+        const target = shorts.find((item) => item.id === momentFor.shortId);
+        if (!target) return null;
+        const label = chapterAt(normalizeChapters(target.chapters, durations[target.id] ?? 0), momentFor.time)?.label ?? null;
+        return <ShortsMomentSheet userId={user.id} shortId={target.id} timeSeconds={momentFor.time} chapterLabel={label} onJump={(seconds) => { const video = activeVideo(momentFor.index); if (video) video.currentTime = seconds; }} onClose={() => setMomentFor(null)} />;
+      })() : null}
       {yourShortId && user && !isGuest ? (() => {
         const mine = shorts.find((item) => item.id === yourShortId && item.authorId === user.id);
         return mine ? <ShortsYourShortSheet userId={user.id} shortId={mine.id} videoUrl={mine.videoUrl} caption={mine.caption ?? ""} viewCount={mine.viewCount ?? 0} allowDownload={Boolean(mine.allowDownload)} onToggleDownload={() => void changeShortDownloadPermission(mine)} onAddToCollection={() => { setYourShortId(null); setCollectionShortId(mine.id); }} onClose={() => setYourShortId(null)} /> : null;
@@ -1259,6 +1269,7 @@ export default function FreshFlowShortsStream({
                 muted={!soundOn || index !== currentIndex}
                 loop={!autoAdvance}
                 onEnded={() => advanceFrom(index)}
+                onLoadedMetadata={(event) => { const d = event.currentTarget.duration; if (Number.isFinite(d)) setDurations((current) => (current[short.id] === d ? current : { ...current, [short.id]: d })); }}
                 preload={preloadFor(index, currentIndex, prefetchRadius)}
                 onError={(e) => retryVideo(e.currentTarget, 0)}
               />
@@ -1275,7 +1286,7 @@ export default function FreshFlowShortsStream({
                 <button type="button" className="fresh-flow-sound-pill" onClick={() => enableSound(index)} aria-label="Turn sound on"><ShortsIcons.VolumeOffIcon size={18} /> <span>Tap for sound</span></button>
               )}
               {index === currentIndex && captionsOn && captionText && <div className="fresh-flow-live-captions" role="status" aria-live="off">{captionText}</div>}
-              <div className="fresh-flow-progress" role="slider" aria-label="Seek" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0} onPointerDown={(event) => scrubStart(event, index)} onPointerMove={(event) => scrubMove(event, index)} onTouchStart={(event) => event.stopPropagation()} tabIndex={0} onKeyDown={(event) => { const video = activeVideo(index); if (!video || !Number.isFinite(video.duration)) return; if (event.key === "ArrowRight") { video.currentTime = Math.min(video.duration, video.currentTime + 5); event.preventDefault(); } else if (event.key === "ArrowLeft") { video.currentTime = Math.max(0, video.currentTime - 5); event.preventDefault(); } }}><i className="fresh-flow-progress-fill" /></div>
+              <div className="fresh-flow-progress" role="slider" aria-label="Seek" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0} onPointerDown={(event) => scrubStart(event, index)} onPointerMove={(event) => scrubMove(event, index)} onTouchStart={(event) => event.stopPropagation()} tabIndex={0} onKeyDown={(event) => { const video = activeVideo(index); if (!video || !Number.isFinite(video.duration)) return; if (event.key === "ArrowRight") { video.currentTime = Math.min(video.duration, video.currentTime + 5); event.preventDefault(); } else if (event.key === "ArrowLeft") { video.currentTime = Math.max(0, video.currentTime - 5); event.preventDefault(); } }}><i className="fresh-flow-progress-fill" />{normalizeChapters(short.chapters, durations[short.id] ?? 0).map((chapter) => durations[short.id] ? <i key={`${chapter.time}-${chapter.label}`} className="fresh-flow-chapter-tick" title={chapter.label} style={{ left: `${(chapter.time / durations[short.id]) * 100}%` }} /> : null)}</div>
               <div className="fresh-flow-overlay">
                 <div className="fresh-flow-meta">
                   <div className="fresh-flow-author-row">
@@ -1354,6 +1365,14 @@ export default function FreshFlowShortsStream({
                       </button>
                       <button type="button" onClick={() => { setAdvancedOpen(false); void handleRepost(short); }} aria-pressed={Boolean(short.repostedByMe)}>
                         <ShortsIcons.RailRepostIcon size={22} /><span>{short.repostedByMe ? "Undo repost" : "Repost"}</span>
+                      </button>
+                      {user && !isGuest ? (
+                        <button type="button" onClick={() => { const t = activeVideo(index)?.currentTime ?? 0; setAdvancedOpen(false); setMomentFor({ shortId: short.id, index, time: t }); }}>
+                          <ShortsIcons.BookmarkPlusIcon size={22} /><span>Save moment</span>
+                        </button>
+                      ) : null}
+                      <button type="button" onClick={() => { const t = activeVideo(index)?.currentTime ?? 0; const label = chapterAt(normalizeChapters(short.chapters, durations[short.id] ?? 0), t)?.label ?? null; setAdvancedOpen(false); openFreshAI(buildMomentGoal({ caption: short.caption ?? "", authorUsername: short.authorUsername }, t, label)); }}>
+                        <ShortsIcons.AskAIIcon size={22} /><span>Ask about this</span>
                       </button>
                       <button type="button" onClick={() => openAdvanced("remix", short)}>
                         <ShortsIcons.RemixIcon size={22} /><span>Remix</span>

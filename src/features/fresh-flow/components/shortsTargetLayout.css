@@ -609,3 +609,7 @@
   /* Tap on a long caption to expand it */
   .fresh-flow-hub.fresh-flow-shorts-fullscreen .fresh-flow-meta h3.clamped { cursor: pointer; }
 }
+
+/* Chapter marks on the progress bar */
+.fresh-flow-progress { overflow: visible; }
+.fresh-flow-chapter-tick { position: absolute; top: -4px; width: 3px; height: 11px; margin-left: -1px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 1px rgba(8, 6, 28, 0.7); pointer-events: none; }
