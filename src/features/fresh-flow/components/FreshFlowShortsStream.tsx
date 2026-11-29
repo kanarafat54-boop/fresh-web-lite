@@ -13,7 +13,7 @@ import { buildMomentGoal, chapterAt, normalizeChapters } from "../core/shortsMom
 import ShortsSavedSheet from "./ShortsSavedSheet";
 import ShortsCollectionsSheet from "./ShortsCollectionsSheet";
 import type { WhyInput } from "../core/shortsWhy";
-import { activeCue, parseCaptionFile, pickTrack, readCaptionsOn, writeCaptionsOn, type CaptionCue, type CaptionTrack } from "../core/shortsCaptions";
+import { activeCue, nextCaptionSize, nextTrackLanguage, parseCaptionFile, pickTrack, readCaptionStyle, readCaptionsOn, writeCaptionStyle, writeCaptionsOn, type CaptionCue, type CaptionStyle, type CaptionTrack } from "../core/shortsCaptions";
 import { loadCaptionTracks, saveCreatorCaptions } from "../core/shortCaptionsService";
 import { dataSaverLabel, isDataSaverActive, nextDataSaverMode, prefetchRadiusFor, preloadFor, readConnectionHint, readDataSaverMode, writeDataSaverMode, type DataSaverMode } from "../core/shortsDataSaver";
 import { ShortsStateScreen } from "./ShortsStateScreen";
@@ -271,6 +271,9 @@ export default function FreshFlowShortsStream({
   }
   const [captionsOn, setCaptionsOn] = useState<boolean>(() => readCaptionsOn());
   const [captionTracks, setCaptionTracks] = useState<Record<string, CaptionTrack | null>>({});
+  const [captionAllTracks, setCaptionAllTracks] = useState<Record<string, CaptionTrack[]>>({});
+  const [captionLangPick, setCaptionLangPick] = useState<Record<string, string>>({});
+  const [captionStyle, setCaptionStyle] = useState<CaptionStyle>(() => readCaptionStyle());
   const [captionText, setCaptionText] = useState<string | null>(null);
   const [captionNotice, setCaptionNotice] = useState<string | null>(null);
   const captionFileRef = useRef<HTMLInputElement | null>(null);
@@ -638,14 +641,19 @@ export default function FreshFlowShortsStream({
 
   // Watch behavior for the active Short: quartiles, loop completions and skips.
   const activeShortId = shorts[currentIndex]?.id;
-  const activeCaptionTrack = activeShortId ? captionTracks[activeShortId] ?? null : null;
+  const activeShortTracks = activeShortId ? captionAllTracks[activeShortId] ?? [] : [];
+  const pickedLanguage = activeShortId ? captionLangPick[activeShortId] : undefined;
+  const activeCaptionTrack = activeShortId
+    ? (pickedLanguage ? activeShortTracks.find((t) => t.language === pickedLanguage) : null) ?? captionTracks[activeShortId] ?? null
+    : null;
+  function updateCaptionStyle(next: CaptionStyle) { setCaptionStyle(next); writeCaptionStyle(next); }
 
   // Look up real stored captions for the Short on screen (once per Short).
   useEffect(() => {
     if (!activeShortId || activeShortId in captionTracks) return;
     let cancelled = false;
     loadCaptionTracks(activeShortId)
-      .then((tracks) => { if (!cancelled) setCaptionTracks((all) => ({ ...all, [activeShortId]: pickTrack(tracks, navigator.language) })); })
+      .then((tracks) => { if (!cancelled) { setCaptionAllTracks((all) => ({ ...all, [activeShortId]: tracks })); setCaptionTracks((all) => ({ ...all, [activeShortId]: pickTrack(tracks, navigator.language) })); } })
       .catch(() => { if (!cancelled) setCaptionTracks((all) => ({ ...all, [activeShortId]: null })); });
     return () => { cancelled = true; };
   }, [activeShortId, captionTracks]);
@@ -1285,7 +1293,7 @@ export default function FreshFlowShortsStream({
               {index === currentIndex && soundBlocked && (
                 <button type="button" className="fresh-flow-sound-pill" onClick={() => enableSound(index)} aria-label="Turn sound on"><ShortsIcons.VolumeOffIcon size={18} /> <span>Tap for sound</span></button>
               )}
-              {index === currentIndex && captionsOn && captionText && <div className="fresh-flow-live-captions" role="status" aria-live="off">{captionText}</div>}
+              {index === currentIndex && captionsOn && captionText && <div className={`fresh-flow-live-captions size-${captionStyle.size}${captionStyle.background ? " has-bg" : ""}`} role="status" aria-live="off"><span>{captionText}</span></div>}
               <div className="fresh-flow-progress" role="slider" aria-label="Seek" aria-valuemin={0} aria-valuemax={100} aria-valuenow={0} onPointerDown={(event) => scrubStart(event, index)} onPointerMove={(event) => scrubMove(event, index)} onTouchStart={(event) => event.stopPropagation()} tabIndex={0} onKeyDown={(event) => { const video = activeVideo(index); if (!video || !Number.isFinite(video.duration)) return; if (event.key === "ArrowRight") { video.currentTime = Math.min(video.duration, video.currentTime + 5); event.preventDefault(); } else if (event.key === "ArrowLeft") { video.currentTime = Math.max(0, video.currentTime - 5); event.preventDefault(); } }}><i className="fresh-flow-progress-fill" />{normalizeChapters(short.chapters, durations[short.id] ?? 0).map((chapter) => durations[short.id] ? <i key={`${chapter.time}-${chapter.label}`} className="fresh-flow-chapter-tick" title={chapter.label} style={{ left: `${(chapter.time / durations[short.id]) * 100}%` }} /> : null)}</div>
               <div className="fresh-flow-overlay">
                 <div className="fresh-flow-meta">
@@ -1420,6 +1428,21 @@ export default function FreshFlowShortsStream({
                       <button type="button" onClick={() => { const next = !captionsOn; setCaptionsOn(next); writeCaptionsOn(next); }} aria-pressed={captionsOn}>
                         <span className="fresh-flow-menu-icon"><ShortsIcons.CaptionsIcon size={18} /></span> {captionsOn ? "Captions: On" : "Captions: Off"}
                       </button>
+                    ) : null}
+                    {activeCaptionTrack ? (
+                      <>
+                        <button type="button" onClick={() => updateCaptionStyle({ ...captionStyle, size: nextCaptionSize(captionStyle.size) })}>
+                          <span className="fresh-flow-menu-icon"><ShortsIcons.CaptionsIcon size={18} /></span> Caption size: {captionStyle.size[0].toUpperCase() + captionStyle.size.slice(1)}
+                        </button>
+                        <button type="button" role="switch" aria-checked={captionStyle.background} onClick={() => updateCaptionStyle({ ...captionStyle, background: !captionStyle.background })}>
+                          <span className="fresh-flow-menu-icon"><ShortsIcons.CaptionsIcon size={18} /></span> Caption background: {captionStyle.background ? "On" : "Off"}
+                        </button>
+                        {activeShortTracks.length > 1 && activeShortId ? (
+                          <button type="button" onClick={() => { const next = nextTrackLanguage(activeShortTracks, activeCaptionTrack.language); if (next) setCaptionLangPick((all) => ({ ...all, [activeShortId]: next })); }}>
+                            <span className="fresh-flow-menu-icon"><ShortsIcons.CaptionsIcon size={18} /></span> Caption language: {activeCaptionTrack.language.toUpperCase()}
+                          </button>
+                        ) : null}
+                      </>
                     ) : (
                       <button type="button" disabled title="The creator has not added captions to this Short.">
                         <span className="fresh-flow-menu-icon"><ShortsIcons.CaptionsIcon size={18} /></span> Captions: not available
