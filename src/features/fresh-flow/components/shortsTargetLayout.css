@@ -692,3 +692,17 @@
 .fresh-flow-series > span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fresh-flow-series button { flex: 0 0 auto; min-height: 28px; min-width: 28px; padding: 0 10px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.18); color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
 .fresh-flow-series button:disabled { opacity: 0.35; cursor: default; }
+
+/* Cinematic: ambient glow and depth transitions (phone layer). */
+.fresh-flow-ambient { position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0.55; transition: background 0.8s ease;
+  background:
+    radial-gradient(120% 40% at 50% 0%, rgba(var(--glow), 0.55), transparent 70%),
+    radial-gradient(120% 40% at 50% 100%, rgba(var(--glow), 0.55), transparent 70%),
+    radial-gradient(40% 120% at 0% 50%, rgba(var(--glow), 0.4), transparent 70%),
+    radial-gradient(40% 120% at 100% 50%, rgba(var(--glow), 0.4), transparent 70%); }
+@keyframes fresh-depth { 0% { transform: scale(0.93); opacity: 0.55; } 50% { transform: scale(1); opacity: 1; } 100% { transform: scale(0.93); opacity: 0.55; } }
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .fresh-flow-stream[data-depth="on"] .fresh-flow-item .fresh-flow-video { animation: fresh-depth linear both; animation-timeline: view(); }
+  }
+}

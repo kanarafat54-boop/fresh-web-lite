@@ -1,0 +1,23 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { averageColour, depthAllowed, fallbackColour, glowAllowed, normalizeCinematic, readCinematic, writeCinematic } from "../src/features/fresh-flow/core/shortsCinematic.ts";
+
+assert.deepEqual(normalizeCinematic(null), { glow: true, depth: true });
+assert.deepEqual(normalizeCinematic({ glow: false }), { glow: false, depth: true });
+const on = { glow: true, depth: true };
+assert.equal(glowAllowed(on, false, false), true);
+assert.equal(glowAllowed(on, true, false), false, "reduced motion turns it off");
+assert.equal(glowAllowed(on, false, true), false, "Data Saver turns it off");
+assert.equal(glowAllowed({ glow: false, depth: true }, false, false), false);
+assert.equal(depthAllowed(on, true), false);
+assert.equal(depthAllowed(on, false), true);
+assert.deepEqual(averageColour([255, 0, 0, 255, 0, 255, 0, 255]), { r: 128, g: 128, b: 0 }, "averages the colours");
+assert.equal(averageColour([0, 0, 0, 255, 255, 255, 255, 255]), null, "pure black and white are ignored");
+assert.deepEqual(fallbackColour("abc"), fallbackColour("abc"), "stable per id");
+const c = fallbackColour("abc"); assert.ok([c.r, c.g, c.b].every((v) => v >= 0 && v <= 255));
+const store = new Map(); const mem = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+writeCinematic(mem, { glow: false, depth: true });
+assert.deepEqual(readCinematic(mem), { glow: false, depth: true });
+const css = fs.readFileSync("src/features/fresh-flow/components/shortsTargetLayout.css", "utf8");
+assert.match(css, /prefers-reduced-motion: no-preference\)\s*\{\s*@supports \(animation-timeline: view\(\)\)/, "depth is reduced-motion safe and progressive");
+console.log("Shorts cinematic tests passed.");

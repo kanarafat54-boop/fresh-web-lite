@@ -5,6 +5,9 @@ import ShortsContextPanel from "./ShortsContextPanel";
 import ShortsWhySheet from "./ShortsWhySheet";
 import ShortsCreditTrailSheet from "./ShortsCreditTrailSheet";
 import ShortsWellbeingSheet from "./ShortsWellbeingSheet";
+import ShortsCinematicSheet from "./ShortsCinematicSheet";
+import ShortsAmbientGlow from "./ShortsAmbientGlow";
+import { depthAllowed, glowAllowed, readCinematic, writeCinematic, type Cinematic } from "../core/shortsCinematic";
 import { nudgeDue, nudgeText, readWellbeing, showCalmEnd, writeWellbeing, type Wellbeing } from "../core/shortsWellbeing";
 import ShortsPredictionSheet from "./ShortsPredictionSheet";
 import ShortsHistorySheet from "./ShortsHistorySheet";
@@ -196,6 +199,10 @@ export default function FreshFlowShortsStream({
   const [creditShortId, setCreditShortId] = useState<string | null>(null);
   const [wellbeing, setWellbeing] = useState<Wellbeing>(() => readWellbeing(typeof window === "undefined" ? null : window.localStorage));
   const [wellbeingOpen, setWellbeingOpen] = useState(false);
+  const [cinematic, setCinematic] = useState<Cinematic>(() => readCinematic(typeof window === "undefined" ? null : window.localStorage));
+  const [cinematicOpen, setCinematicOpen] = useState(false);
+  const reducedMotion = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const changeCinematic = (next: Cinematic) => { setCinematic(next); if (typeof window !== "undefined") writeCinematic(window.localStorage, next); };
   const [nudgeShown, setNudgeShown] = useState(false);
   const [calmDismissed, setCalmDismissed] = useState(false);
   const watchedSecondsRef = useRef(0);
@@ -1180,7 +1187,8 @@ export default function FreshFlowShortsStream({
   }
 
   return (
-    <div className="fresh-flow-stream" data-discovery={subTab}>
+    <div className="fresh-flow-stream" data-discovery={subTab} data-depth={depthAllowed(cinematic, reducedMotion) ? "on" : "off"}>
+      {glowAllowed(cinematic, reducedMotion, dataSaverActive) ? <ShortsAmbientGlow shortId={shorts[currentIndex]?.id ?? null} getVideo={() => activeVideo(currentIndex)} /> : null}
       <header className="fresh-flow-tabs fresh-flow-tabs-primary" role="tablist" aria-label="Fresh Shorts primary discovery">
         {PRIMARY_SUB_TABS.map((tab) => (
           <button
@@ -1258,6 +1266,7 @@ export default function FreshFlowShortsStream({
         return mine ? <ShortsYourShortSheet userId={user.id} shortId={mine.id} videoUrl={mine.videoUrl} caption={mine.caption ?? ""} viewCount={mine.viewCount ?? 0} allowDownload={Boolean(mine.allowDownload)} onToggleDownload={() => void changeShortDownloadPermission(mine)} onAddToCollection={() => { setYourShortId(null); setCollectionShortId(mine.id); }} onClose={() => setYourShortId(null)} /> : null;
       })() : null}
       {collectionShortId && user && !isGuest ? <ShortsCollectionsSheet userId={user.id} shortId={collectionShortId} onClose={() => setCollectionShortId(null)} /> : null}
+      {cinematicOpen ? <ShortsCinematicSheet value={cinematic} reducedMotion={reducedMotion} onChange={changeCinematic} onClose={() => setCinematicOpen(false)} /> : null}
       {wellbeingOpen ? <ShortsWellbeingSheet value={wellbeing} onChange={changeWellbeing} onClose={() => setWellbeingOpen(false)} /> : null}
       {nudgeShown ? (
         <div className="fresh-flow-wellbeing-banner" role="status">
@@ -1558,6 +1567,9 @@ export default function FreshFlowShortsStream({
                     </button>
                     <button type="button" onClick={() => { setAdvancedOpen(false); setPredictionShortId(short.id); }} title="Dated predictions by the creator, with a public track record">
                       <span className="fresh-flow-menu-icon"><ShortsIcons.InfoIcon size={18} /></span> Predictions
+                    </button>
+                    <button type="button" onClick={() => { setAdvancedOpen(false); setCinematicOpen(true); }} title="Ambient glow and depth transitions">
+                      <span className="fresh-flow-menu-icon"><ShortsIcons.InfoIcon size={18} /></span> Cinematic
                     </button>
                     <button type="button" onClick={() => { setAdvancedOpen(false); setWellbeingOpen(true); }} title="Optional reminders and a calm end of feed. Off by default">
                       <span className="fresh-flow-menu-icon"><ShortsIcons.InfoIcon size={18} /></span> Healthy viewing
