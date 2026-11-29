@@ -4,6 +4,8 @@ import * as ShortsIcons from "./shortsIcons";
 import ShortsContextPanel from "./ShortsContextPanel";
 import ShortsWhySheet from "./ShortsWhySheet";
 import ShortsCreditTrailSheet from "./ShortsCreditTrailSheet";
+import ShortsWellbeingSheet from "./ShortsWellbeingSheet";
+import { nudgeDue, nudgeText, readWellbeing, showCalmEnd, writeWellbeing, type Wellbeing } from "../core/shortsWellbeing";
 import ShortsPredictionSheet from "./ShortsPredictionSheet";
 import ShortsHistorySheet from "./ShortsHistorySheet";
 import ShortsInfoStrip from "./ShortsInfoStrip";
@@ -192,6 +194,26 @@ export default function FreshFlowShortsStream({
   const [reviewOpen, setReviewOpen] = useState(false);
   const [provenanceShortId, setProvenanceShortId] = useState<string | null>(null);
   const [creditShortId, setCreditShortId] = useState<string | null>(null);
+  const [wellbeing, setWellbeing] = useState<Wellbeing>(() => readWellbeing(typeof window === "undefined" ? null : window.localStorage));
+  const [wellbeingOpen, setWellbeingOpen] = useState(false);
+  const [nudgeShown, setNudgeShown] = useState(false);
+  const [calmDismissed, setCalmDismissed] = useState(false);
+  const watchedSecondsRef = useRef(0);
+  const changeWellbeing = (next: Wellbeing) => {
+    setWellbeing(next);
+    watchedSecondsRef.current = 0;
+    if (typeof window !== "undefined") writeWellbeing(window.localStorage, next);
+  };
+  // Foreground watch time only counts while the tab is visible; the reminder is dismissible and never pauses playback.
+  useEffect(() => {
+    if (wellbeing.nudgeMinutes === 0) return undefined;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      watchedSecondsRef.current += 1;
+      if (nudgeDue(watchedSecondsRef.current, wellbeing.nudgeMinutes)) { watchedSecondsRef.current = 0; setNudgeShown(true); }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [wellbeing.nudgeMinutes]);
   const [captionWriter, setCaptionWriter] = useState<{ shortId: string; duration: number } | null>(null);
   const [privacy, setPrivacy] = useState<ShortsPrivacySettings>({ ...DEFAULT_PRIVACY });
   const [savedOpen, setSavedOpen] = useState(false);
@@ -1236,6 +1258,21 @@ export default function FreshFlowShortsStream({
         return mine ? <ShortsYourShortSheet userId={user.id} shortId={mine.id} videoUrl={mine.videoUrl} caption={mine.caption ?? ""} viewCount={mine.viewCount ?? 0} allowDownload={Boolean(mine.allowDownload)} onToggleDownload={() => void changeShortDownloadPermission(mine)} onAddToCollection={() => { setYourShortId(null); setCollectionShortId(mine.id); }} onClose={() => setYourShortId(null)} /> : null;
       })() : null}
       {collectionShortId && user && !isGuest ? <ShortsCollectionsSheet userId={user.id} shortId={collectionShortId} onClose={() => setCollectionShortId(null)} /> : null}
+      {wellbeingOpen ? <ShortsWellbeingSheet value={wellbeing} onChange={changeWellbeing} onClose={() => setWellbeingOpen(false)} /> : null}
+      {nudgeShown ? (
+        <div className="fresh-flow-wellbeing-banner" role="status">
+          <span>{nudgeText(wellbeing.nudgeMinutes)}</span>
+          <button type="button" onClick={() => setNudgeShown(false)}>Keep watching</button>
+        </div>
+      ) : null}
+      {showCalmEnd(wellbeing, hasMore, currentIndex, shorts.length) && !calmDismissed ? (
+        <div className="fresh-flow-calm-end" role="status">
+          <strong>You're all caught up</strong>
+          <span>That's everything for now. Come back later for new Shorts.</span>
+          <button type="button" onClick={() => { setCalmDismissed(true); containerRef.current?.scrollTo({ top: 0, behavior: "smooth" }); }}>Back to the start</button>
+          <button type="button" onClick={() => setCalmDismissed(true)}>Dismiss</button>
+        </div>
+      ) : null}
       {creditShortId && shorts.find((item) => item.id === creditShortId) ? <ShortsCreditTrailSheet shortId={creditShortId} isOwner={shorts.find((item) => item.id === creditShortId)!.authorId === user?.id} linkFor={(id) => shortDeepLink(id, window.location.origin)} onClose={() => setCreditShortId(null)} /> : null}
       {provenanceShortId && shorts.find((item) => item.id === provenanceShortId) ? (() => {
         const target = shorts.find((item) => item.id === provenanceShortId)!;
@@ -1521,6 +1558,9 @@ export default function FreshFlowShortsStream({
                     </button>
                     <button type="button" onClick={() => { setAdvancedOpen(false); setPredictionShortId(short.id); }} title="Dated predictions by the creator, with a public track record">
                       <span className="fresh-flow-menu-icon"><ShortsIcons.InfoIcon size={18} /></span> Predictions
+                    </button>
+                    <button type="button" onClick={() => { setAdvancedOpen(false); setWellbeingOpen(true); }} title="Optional reminders and a calm end of feed. Off by default">
+                      <span className="fresh-flow-menu-icon"><ShortsIcons.InfoIcon size={18} /></span> Healthy viewing
                     </button>
                     <button type="button" onClick={() => { setAdvancedOpen(false); setCreditShortId(short.id); }} title="The chain of remixes back to the original, and where this Short went">
                       <span className="fresh-flow-menu-icon"><ShortsIcons.InfoIcon size={18} /></span> Credit trail

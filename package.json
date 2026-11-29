@@ -181,6 +181,7 @@
     "test:fresh-shorts-gestures": "node --experimental-strip-types scripts/test-fresh-shorts-gestures.mjs",
     "test:fresh-shorts-credits": "node --experimental-strip-types scripts/test-fresh-shorts-credits.mjs",
     "test:fresh-shorts-share-card": "node --experimental-strip-types scripts/test-fresh-shorts-share-card.mjs",
+    "test:fresh-shorts-wellbeing": "node --experimental-strip-types scripts/test-fresh-shorts-wellbeing.mjs",
     "test:fresh-shorts-tuning": "node --experimental-strip-types scripts/test-fresh-shorts-tuning.mjs",
     "test:fresh-shorts-moments": "node --experimental-strip-types scripts/test-fresh-shorts-moments.mjs"
   },
