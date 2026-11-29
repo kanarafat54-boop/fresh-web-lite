@@ -1,7 +1,7 @@
 -- Fresh Studio Audience Lens: aggregate-only viewing totals for a creator's own Short.
 -- Additive: one new function. No table, policy or data is changed. fresh_flow_events stays owner-only;
 -- this function never returns viewer ids, session ids or individual rows.
--- NOT applied to the live project until the owner authorizes it.
+-- Applied to the live project on 2026-11-29 with the owner's go-ahead for creator analytics (remote version 20261129181834).
 
 create or replace function public.fresh_short_audience_lens(p_short_id uuid)
 returns jsonb

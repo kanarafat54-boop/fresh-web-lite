@@ -3,6 +3,7 @@ import { loadShortAudience, SHORT_AUDIENCE_OPTIONS, setShortAudience, type Short
 import ShortThumbnail from "./ShortThumbnail";
 import ShortsBottomSheet from "./ShortsBottomSheet";
 import ShortsInfoStrip from "./ShortsInfoStrip";
+import ShortsYourShortInsights from "./ShortsYourShortInsights";
 import { GlobeIcon, LockIcon } from "./shortsIcons";
 import "./shortsYourShort.css";
 
@@ -49,6 +50,8 @@ export default function ShortsYourShortSheet({ userId, shortId, videoUrl, captio
         <ShortThumbnail videoUrl={videoUrl} showDuration={false} className="shorts-your-short-thumb" />
         <div><strong>{caption.trim() || "Untitled Short"}</strong><span>{viewCount.toLocaleString()} {viewCount === 1 ? "view" : "views"}</span></div>
       </div>
+
+      <ShortsYourShortInsights shortId={shortId} viewCount={viewCount} />
 
       <h4>Who can watch</h4>
       <div className="shorts-your-short-audience" role="radiogroup" aria-label="Who can watch this Short">

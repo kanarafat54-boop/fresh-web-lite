@@ -37,6 +37,8 @@ jobs:
         run: npm run test:fresh-shorts-creator-heart
       - name: Comment reaction push contract
         run: npm run test:fresh-shorts-comment-reaction-push
+      - name: Your Short insights contract
+        run: npm run test:fresh-shorts-your-short-insights
       - name: Search Sounds category
         run: npm run test:fresh-search-sounds
       - name: Creator profile Reposts tab
