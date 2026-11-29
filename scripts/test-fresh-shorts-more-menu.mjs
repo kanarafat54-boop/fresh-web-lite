@@ -11,7 +11,7 @@ const end = stream.indexOf("\n                  </div>\n                )}", sta
 const menu = stream.slice(start, end);
 
 // Preservation: all 30 original controls remain, plus Add to collection and the creator download-permission control (32 buttons total).
-assert.equal((menu.match(/<button/g) ?? []).length, 43, "the More menu keeps every control; Remix, Add to Collection and Report now live once, in the Quick actions grid");
+assert.equal((menu.match(/<button/g) ?? []).length, 46, "the More menu keeps every control (including the three viewer caption controls); Remix, Add to Collection and Report now live once, in the Quick actions grid");
 assert.equal((menu.match(/ADVANCED_ACTIONS\.filter\(\(a\) => a\.id !== "remix"\)\.map/g) ?? []).length, 1, "Quote, Duet, Duet, Collaborate, Edit tools, Captions and Effects remain");
 assert.equal((menu.match(/<div/g) ?? []).length, 1, "the only wrapper is the Quick actions grid; every other row stays a direct child of the menu");
 
