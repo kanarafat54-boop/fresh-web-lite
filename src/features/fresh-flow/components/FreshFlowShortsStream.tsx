@@ -201,6 +201,15 @@ export default function FreshFlowShortsStream({
   const [wellbeingOpen, setWellbeingOpen] = useState(false);
   const [cinematic, setCinematic] = useState<Cinematic>(() => readCinematic(typeof window === "undefined" ? null : window.localStorage));
   const [cinematicOpen, setCinematicOpen] = useState(false);
+  const [cinemaMode, setCinemaMode] = useState(false);
+  // Cinema mode hides every control and letterboxes the video. A class on <body> reaches the nav, which lives outside this component.
+  useEffect(() => {
+    if (!cinemaMode) return undefined;
+    document.body.classList.add("fresh-cinema");
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setCinemaMode(false); };
+    window.addEventListener("keydown", onKey);
+    return () => { document.body.classList.remove("fresh-cinema"); window.removeEventListener("keydown", onKey); };
+  }, [cinemaMode]);
   const reducedMotion = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const changeCinematic = (next: Cinematic) => { setCinematic(next); if (typeof window !== "undefined") writeCinematic(window.localStorage, next); };
   const [nudgeShown, setNudgeShown] = useState(false);
@@ -1266,6 +1275,7 @@ export default function FreshFlowShortsStream({
         return mine ? <ShortsYourShortSheet userId={user.id} shortId={mine.id} videoUrl={mine.videoUrl} caption={mine.caption ?? ""} viewCount={mine.viewCount ?? 0} allowDownload={Boolean(mine.allowDownload)} onToggleDownload={() => void changeShortDownloadPermission(mine)} onAddToCollection={() => { setYourShortId(null); setCollectionShortId(mine.id); }} onClose={() => setYourShortId(null)} /> : null;
       })() : null}
       {collectionShortId && user && !isGuest ? <ShortsCollectionsSheet userId={user.id} shortId={collectionShortId} onClose={() => setCollectionShortId(null)} /> : null}
+      {cinemaMode ? <button type="button" className="fresh-flow-cinema-exit" onClick={() => setCinemaMode(false)} aria-label="Exit cinema mode">Exit cinema ✕</button> : null}
       {cinematicOpen ? <ShortsCinematicSheet value={cinematic} reducedMotion={reducedMotion} onChange={changeCinematic} onClose={() => setCinematicOpen(false)} /> : null}
       {wellbeingOpen ? <ShortsWellbeingSheet value={wellbeing} onChange={changeWellbeing} onClose={() => setWellbeingOpen(false)} /> : null}
       {nudgeShown ? (
@@ -1567,6 +1577,9 @@ export default function FreshFlowShortsStream({
                     </button>
                     <button type="button" onClick={() => { setAdvancedOpen(false); setPredictionShortId(short.id); }} title="Dated predictions by the creator, with a public track record">
                       <span className="fresh-flow-menu-icon"><ShortsIcons.InfoIcon size={18} /></span> Predictions
+                    </button>
+                    <button type="button" onClick={() => { setAdvancedOpen(false); setCinemaMode(true); }} aria-pressed={cinemaMode} title="Hide every control and letterbox the video">
+                      <span className="fresh-flow-menu-icon"><ShortsIcons.InfoIcon size={18} /></span> Cinema mode
                     </button>
                     <button type="button" onClick={() => { setAdvancedOpen(false); setCinematicOpen(true); }} title="Ambient glow and depth transitions">
                       <span className="fresh-flow-menu-icon"><ShortsIcons.InfoIcon size={18} /></span> Cinematic

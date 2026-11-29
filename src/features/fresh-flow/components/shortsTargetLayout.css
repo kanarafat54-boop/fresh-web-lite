@@ -706,3 +706,10 @@
     .fresh-flow-stream[data-depth="on"] .fresh-flow-item .fresh-flow-video { animation: fresh-depth linear both; animation-timeline: view(); }
   }
 }
+
+/* Cinema mode: controls hidden, video letterboxed. */
+body.fresh-cinema .fresh-flow-tabs, body.fresh-cinema .fresh-flow-actions, body.fresh-cinema .fresh-flow-meta, body.fresh-cinema .fresh-shorts-nav,
+body.fresh-cinema .fresh-flow-context-strip, body.fresh-cinema .fresh-flow-ambient, body.fresh-cinema .fresh-flow-header-actions { opacity: 0 !important; pointer-events: none !important; }
+body.fresh-cinema .fresh-flow-video { object-fit: contain !important; background: #000; }
+.fresh-flow-cinema-exit { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 10px); right: 12px; z-index: 70; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.35); background: rgba(0,0,0,0.6); color: #fff; font: inherit; font-size: 13px; cursor: pointer; opacity: 0.85; }
+@media (prefers-reduced-motion: no-preference) { body.fresh-cinema .fresh-flow-tabs, body.fresh-cinema .fresh-flow-actions, body.fresh-cinema .fresh-flow-meta, body.fresh-cinema .fresh-shorts-nav { transition: opacity 0.3s ease; } }
