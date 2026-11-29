@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { FlagIcon } from "../../../components/Icons";
 import * as ShortsIcons from "./shortsIcons";
 import ShortsContextPanel from "./ShortsContextPanel";
@@ -7,6 +7,7 @@ import ShortsCreditTrailSheet from "./ShortsCreditTrailSheet";
 import ShortsWellbeingSheet from "./ShortsWellbeingSheet";
 import ShortsCinematicSheet from "./ShortsCinematicSheet";
 import ShortsChapterFilmstrip from "./ShortsChapterFilmstrip";
+import ShortsSceneNote from "./ShortsSceneNote";
 import ShortsAmbientGlow from "./ShortsAmbientGlow";
 import { depthAllowed, glowAllowed, readCinematic, writeCinematic, type Cinematic } from "../core/shortsCinematic";
 import { nudgeDue, nudgeText, readWellbeing, showCalmEnd, writeWellbeing, type Wellbeing } from "../core/shortsWellbeing";
@@ -239,6 +240,8 @@ export default function FreshFlowShortsStream({
   const [yourShortId, setYourShortId] = useState<string | null>(null);
   const [momentFor, setMomentFor] = useState<{ shortId: string; index: number; time: number } | null>(null);
   const [durations, setDurations] = useState<Record<string, number>>({});
+  const currentShort = shorts[currentIndex] ?? null;
+  const currentChapters = useMemo(() => (currentShort ? normalizeChapters(currentShort.chapters, durations[currentShort.id] ?? 0) : []), [currentShort, durations]);
   const [blockSheet, setBlockSheet] = useState<{ target: { id: string; name: string } | null } | null>(null);
   const quiet = useQuietBreak(privacy, Boolean(user && !isGuest));
   useEffect(() => {
@@ -1199,6 +1202,7 @@ export default function FreshFlowShortsStream({
 
   return (
     <div className="fresh-flow-stream" data-discovery={subTab} data-depth={depthAllowed(cinematic, reducedMotion) ? "on" : "off"}>
+      {cinematic.notes && currentShort && currentChapters.length > 0 ? <ShortsSceneNote shortId={currentShort.id} chapters={currentChapters} getVideo={() => activeVideo(currentIndex)} onAsk={(label, time) => openFreshAI(buildMomentGoal({ caption: currentShort.caption ?? "", authorUsername: currentShort.authorUsername }, time, label))} /> : null}
       {glowAllowed(cinematic, reducedMotion, dataSaverActive) ? <ShortsAmbientGlow shortId={shorts[currentIndex]?.id ?? null} getVideo={() => activeVideo(currentIndex)} /> : null}
       <header className="fresh-flow-tabs fresh-flow-tabs-primary" role="tablist" aria-label="Fresh Shorts primary discovery">
         {PRIMARY_SUB_TABS.map((tab) => (

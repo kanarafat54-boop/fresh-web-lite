@@ -713,3 +713,6 @@ body.fresh-cinema .fresh-flow-context-strip, body.fresh-cinema .fresh-flow-ambie
 body.fresh-cinema .fresh-flow-video { object-fit: contain !important; background: #000; }
 .fresh-flow-cinema-exit { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 10px); right: 12px; z-index: 70; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.35); background: rgba(0,0,0,0.6); color: #fff; font: inherit; font-size: 13px; cursor: pointer; opacity: 0.85; }
 @media (prefers-reduced-motion: no-preference) { body.fresh-cinema .fresh-flow-tabs, body.fresh-cinema .fresh-flow-actions, body.fresh-cinema .fresh-flow-meta, body.fresh-cinema .fresh-shorts-nav { transition: opacity 0.3s ease; } }
+.fresh-flow-scene-note { position: fixed; left: 12px; top: calc(env(safe-area-inset-top, 0px) + 108px); z-index: 50; max-width: calc(100% - 24px); display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 12px; background: rgba(10,10,14,0.82); color: #fff; border: 1px solid rgba(255,255,255,0.25); font-size: 13px; backdrop-filter: blur(6px); }
+.fresh-flow-scene-note button { min-height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.35); background: transparent; color: #fff; font: inherit; cursor: pointer; }
+body.fresh-cinema .fresh-flow-scene-note { display: none; }
