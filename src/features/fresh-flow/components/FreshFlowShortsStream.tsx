@@ -1660,6 +1660,7 @@ export default function FreshFlowShortsStream({
           url={shortDeepLink(shareTarget.id, window.location.origin)}
           text={shareTarget.caption ? `${shareTarget.caption} — @${shareTarget.authorUsername} on Fresh` : `A Short by @${shareTarget.authorUsername} on Fresh`}
           signedIn={Boolean(user && !isGuest)}
+          short={{ id: shareTarget.id, authorName: shareTarget.authorName, authorUsername: shareTarget.authorUsername, authorVerified: shareTarget.authorVerified, caption: shareTarget.caption, soundName: shareTarget.soundName, createdAt: shareTarget.createdAt }}
           onClose={() => setShareTarget(null)}
           onShared={(channel) => recordShare(shareTarget, channel)}
         />

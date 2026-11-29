@@ -1,3 +1,4 @@
+import ShortCardBubble from "./ShortCardBubble";
 import { useEffect, useMemo, useState } from "react";
 import { findMatches, type ConnectionProfile, type ConnectionQuery } from "../../core/connections";
 import { supabase } from "../../lib/supabase";
@@ -434,7 +435,7 @@ export default function CommunicationWorkspace() {
                           maxWidth: "80%",
                         }}
                       >
-                        <p style={{ margin: 0 }}>{m.body}</p>
+                        <ShortCardBubble body={m.body} />
                         <small style={{ opacity: 0.6 }}>{new Date(m.created_at).toLocaleTimeString()}</small>
                       </div>
                     ))
