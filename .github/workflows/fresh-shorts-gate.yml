@@ -39,6 +39,8 @@ jobs:
         run: npm run test:fresh-shorts-comment-reaction-push
       - name: Your Short insights contract
         run: npm run test:fresh-shorts-your-short-insights
+      - name: Playlist series Part N of M contract
+        run: npm run test:fresh-shorts-series
       - name: Search Sounds category
         run: npm run test:fresh-search-sounds
       - name: Creator profile Reposts tab

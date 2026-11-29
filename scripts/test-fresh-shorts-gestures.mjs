@@ -14,8 +14,8 @@ assert.equal(readAutoAdvance(null), false);
 assert.doesNotThrow(() => haptic(10), "haptic is a no-op without vibration support");
 
 const src = fs.readFileSync("src/features/fresh-flow/components/FreshFlowShortsStream.tsx", "utf8");
-assert.match(src, /loop=\{!autoAdvance\}/, "looping is off while auto-advance is on");
-assert.match(src, /onEnded=\{\(\) => advanceFrom\(index\)\}/);
+assert.match(src, /loop=\{!autoAdvance( &&[^}]*)?\}/, "looping is off while auto-advance is on");
+assert.match(src, /onEnded=\{\(\) => \{[\s\S]{0,160}else advanceFrom\(index\); \}\}/, "a finished Short still advances to the next one (a playlist next part goes first)");
 assert.match(src, /setPointerCapture/, "scrubbing captures the pointer");
 assert.match(src, /fresh-flow-corner-mute/, "corner mute button exists");
 assert.match(src, /!online && shorts\.length > 0/, "offline banner shows only after Shorts have loaded");

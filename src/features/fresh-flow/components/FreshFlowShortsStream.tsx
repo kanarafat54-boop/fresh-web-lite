@@ -53,6 +53,9 @@ import { consumeOpenShortRequest } from "../core/shortsExplore";
 import ShortsTopicPage from "./ShortsTopicPage";
 import ShortsSharePanel from "./ShortsSharePanel";
 import { splitCaption, type TopicKind } from "../core/shortsTopics";
+import { partLabel, readSeriesAutoplay, seriesPosition, SERIES_AUTOPLAY_KEY, type SeriesPlaylist } from "../core/shortsSeries";
+import { loadCreatorPlaylists } from "../core/shortsPlaylists";
+import { requestOpenShort } from "../core/shortsExplore";
 import ShortsRecommendationControls from "./ShortsRecommendationControls";
 import { EMPTY_PREFS, addUnique, applyShortPrefs, hashtagsOf, loadShortPrefs, removeValue, saveShortPrefs, type ShortPrefs } from "../core/shortsPreferences";
 import { setCreatorMuted, shortDeepLink } from "../core/shortsSafety";
@@ -286,6 +289,8 @@ export default function FreshFlowShortsStream({
   const [soundBlocked, setSoundBlocked] = useState(false);
   const [playFlash, setPlayFlash] = useState<{ id: string; paused: boolean; key: number } | null>(null);
   const [heartBurst, setHeartBurst] = useState<{ id: string; key: number; x: number; y: number } | null>(null);
+  const [seriesByAuthor, setSeriesByAuthor] = useState<Record<string, SeriesPlaylist[]>>({});
+  const [seriesAutoplay, setSeriesAutoplay] = useState<boolean>(() => (typeof window === "undefined" ? true : readSeriesAutoplay(window.localStorage)));
   const [autoAdvance, setAutoAdvance] = useState<boolean>(() => (typeof window === "undefined" ? false : readAutoAdvance(window.localStorage)));
   const [holdSpeed, setHoldSpeed] = useState<string | null>(null);
   const tapPointRef = useRef<{ x: number; y: number }>({ x: 50, y: 50 });
@@ -641,6 +646,22 @@ export default function FreshFlowShortsStream({
 
   // Watch behavior for the active Short: quartiles, loop completions and skips.
   const activeShortId = shorts[currentIndex]?.id;
+  const activeAuthorId = shorts[currentIndex]?.authorId;
+  const activeSeries = activeShortId && activeAuthorId ? seriesPosition(seriesByAuthor[activeAuthorId] ?? [], activeShortId) : null;
+  function toggleSeriesAutoplay() {
+    const next = !seriesAutoplay;
+    setSeriesAutoplay(next);
+    try { window.localStorage.setItem(SERIES_AUTOPLAY_KEY, next ? "on" : "off"); } catch { /* ignore */ }
+  }
+  // Look up the creator's public playlists once, so a Short in a playlist can show "Part N of M".
+  useEffect(() => {
+    if (!activeAuthorId || activeAuthorId in seriesByAuthor) return;
+    let cancelled = false;
+    loadCreatorPlaylists(activeAuthorId)
+      .then((lists) => { if (!cancelled) setSeriesByAuthor((all) => ({ ...all, [activeAuthorId]: lists })); })
+      .catch(() => { if (!cancelled) setSeriesByAuthor((all) => ({ ...all, [activeAuthorId]: [] })); });
+    return () => { cancelled = true; };
+  }, [activeAuthorId, seriesByAuthor]);
   const activeShortTracks = activeShortId ? captionAllTracks[activeShortId] ?? [] : [];
   const pickedLanguage = activeShortId ? captionLangPick[activeShortId] : undefined;
   const activeCaptionTrack = activeShortId
@@ -1275,8 +1296,8 @@ export default function FreshFlowShortsStream({
                 src={short.videoUrl}
                 playsInline
                 muted={!soundOn || index !== currentIndex}
-                loop={!autoAdvance}
-                onEnded={() => advanceFrom(index)}
+                loop={!autoAdvance && !(index === currentIndex && seriesAutoplay && activeSeries?.nextId)}
+                onEnded={() => { if (index === currentIndex && seriesAutoplay && activeSeries?.nextId) requestOpenShort(activeSeries.nextId); else advanceFrom(index); }}
                 onLoadedMetadata={(event) => { const d = event.currentTarget.duration; if (Number.isFinite(d)) setDurations((current) => (current[short.id] === d ? current : { ...current, [short.id]: d })); }}
                 preload={preloadFor(index, currentIndex, prefetchRadius)}
                 onError={(e) => retryVideo(e.currentTarget, 0)}
@@ -1304,6 +1325,13 @@ export default function FreshFlowShortsStream({
                     </button>
                     <button type="button" className={`fresh-flow-follow-btn${followingAuthors.has(short.authorId) ? " following" : ""}`} onClick={() => void handleFollow(short)} aria-label={followingAuthors.has(short.authorId) ? `Following @${short.authorUsername}` : `Follow @${short.authorUsername}`}>{followingAuthors.has(short.authorId) ? <span aria-hidden="true">✓</span> : <ShortsIcons.NavCreateIcon size={12} strokeWidth={3.4} />}</button>
                   </div>
+                  {index === currentIndex && activeSeries && (
+                    <div className="fresh-flow-series" role="group" aria-label={`Playlist ${activeSeries.title}`}>
+                      <button type="button" disabled={!activeSeries.prevId} onClick={() => activeSeries.prevId && requestOpenShort(activeSeries.prevId)} aria-label="Previous part">‹</button>
+                      <span><strong>{partLabel(activeSeries)}</strong> · {activeSeries.title}</span>
+                      <button type="button" disabled={!activeSeries.nextId} onClick={() => activeSeries.nextId && requestOpenShort(activeSeries.nextId)} aria-label={activeSeries.nextId ? `Next part, Part ${activeSeries.part + 1}` : "No next part"}>Next ›</button>
+                    </div>
+                  )}
                   <h3 className={expandedCaptions.has(short.id) ? "expanded" : "clamped"} onClick={(event) => { if ((short.caption?.length ?? 0) <= 80 || (event.target as HTMLElement).closest("button")) return; setExpandedCaptions((current) => { const next = new Set(current); if (next.has(short.id)) next.delete(short.id); else next.add(short.id); return next; }); }}>{short.caption ? splitCaption(short.caption).map((segment, i) => segment.tag
                     ? <button key={i} type="button" className="fresh-flow-hashtag" onClick={() => setTopicPage({ kind: "hashtag", value: segment.tag as string })}>{segment.text}</button>
                     : <span key={i}>{segment.text}</span>) : "Fresh Short"}</h3>
@@ -1421,6 +1449,11 @@ export default function FreshFlowShortsStream({
                     <button type="button" onClick={() => { setAdvancedOpen(false); setPlaybackFor({ index, rate: activeVideo(index)?.playbackRate ?? 1 }); }}>
                       <span className="fresh-flow-menu-icon"><ShortsIcons.SpeedIcon size={18} /></span> Playback speed
                     </button>
+                    {activeSeries && (
+                      <button type="button" onClick={toggleSeriesAutoplay} role="switch" aria-checked={seriesAutoplay}>
+                        <span className="fresh-flow-menu-icon"><ShortsIcons.ChevronRightIcon size={18} /></span> {seriesAutoplay ? "Playlist autoplay: On" : "Playlist autoplay: Off"}
+                      </button>
+                    )}
                     <button type="button" onClick={toggleAutoAdvance} aria-pressed={autoAdvance} role="switch" aria-checked={autoAdvance}>
                       <span className="fresh-flow-menu-icon"><ShortsIcons.ChevronRightIcon size={18} /></span> {autoAdvance ? "Auto-advance: On" : "Auto-advance: Off"}
                     </button>
