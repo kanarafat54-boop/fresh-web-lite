@@ -40,9 +40,6 @@ export interface Short {
   remixOfShortId?: string | null;
   durationSeconds?: number | null;
   language?: string | null;
-  /** Creator-declared interaction style; "standard" for ordinary Shorts. */
-  interactionMode?: "standard" | "ar" | "vr" | "spatial";
-  immersiveMetadata?: { projection?: "flat" | "360" | "180" | "spatial" };
   duetOfShortId?: string | null;
   interactionMode?: ShortsInteractionMode;
   immersiveMetadata?: ImmersiveMetadata;
