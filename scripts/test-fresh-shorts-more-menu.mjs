@@ -11,14 +11,14 @@ const end = stream.indexOf("\n                  </div>\n                )}", sta
 const menu = stream.slice(start, end);
 
 // Preservation: all 30 original controls remain, plus Add to collection and the creator download-permission control (32 buttons total).
-assert.equal((menu.match(/<button/g) ?? []).length, 53, "the More menu keeps every control (including the three viewer caption controls and the playlist autoplay switch); Remix, Add to Collection and Report now live once, in the Quick actions grid");
+assert.equal((menu.match(/<button/g) ?? []).length, 54, "the More menu keeps every control (including the three viewer caption controls and the playlist autoplay switch); Remix, Add to Collection and Report now live once, in the Quick actions grid");
 assert.equal((menu.match(/ADVANCED_ACTIONS\.filter\(\(a\) => a\.id !== "remix"\)\.map/g) ?? []).length, 1, "Quote, Duet, Duet, Collaborate, Edit tools, Captions and Effects remain");
 assert.equal((menu.match(/<div/g) ?? []).length, 1, "the only wrapper is the Quick actions grid; every other row stays a direct child of the menu");
 
 // Every capability is still reachable by its original label.
 const labels = [
   "Send gift", "Ask Fresh AI", "Mute sound", "Playback speed", "Captions: On", "Write captions", "Upload captions",
-  "Context and sources", "Why am I seeing this?", "Predictions", "Origin", "Credit trail", "Healthy viewing", "Voice control", "Chapters", "Cinema mode", "Cinematic", "Review queue", "Saved Shorts", "Watch history",
+  "Context and sources", "Why am I seeing this?", "Predictions", "Origin", "Credit trail", "Healthy viewing", "Look around", "Voice control", "Chapters", "Cinema mode", "Cinematic", "Review queue", "Saved Shorts", "Watch history",
   "Add to Collection", "Privacy and safety", "Comments here: everyone", "Comments here: people I follow", "Comments here: off", "Allow downloads:",
   "Show more like this", "Show less like this", "Hide topic", "Manage recommendations", "Not interested", "Mute @", "Block @", "Blocked accounts", "Report",
 ];

@@ -9,6 +9,7 @@ import ShortsCinematicSheet from "./ShortsCinematicSheet";
 import ShortsChapterFilmstrip from "./ShortsChapterFilmstrip";
 import ShortsSceneNote from "./ShortsSceneNote";
 import ShortsVoiceControl from "./ShortsVoiceControl";
+import { canLookAround, lookTransform, panFromTilt } from "../core/shortsSpatial";
 import { readVoice, VOICE_KEY, type VoiceCommand } from "../core/shortsVoice";
 import ShortsAmbientGlow from "./ShortsAmbientGlow";
 import { depthAllowed, glowAllowed, readCinematic, writeCinematic, type Cinematic } from "../core/shortsCinematic";
@@ -206,6 +207,24 @@ export default function FreshFlowShortsStream({
   const [cinematic, setCinematic] = useState<Cinematic>(() => readCinematic(typeof window === "undefined" ? null : window.localStorage));
   const [cinematicOpen, setCinematicOpen] = useState(false);
   const [cinemaMode, setCinemaMode] = useState(false);
+  const [lookShortId, setLookShortId] = useState<string | null>(null);
+  // Look around: tilt pans a zoomed frame. Needs a tap first because iOS asks permission for motion sensors.
+  useEffect(() => {
+    if (!lookShortId || typeof window === "undefined") return undefined;
+    const video = document.querySelector<HTMLVideoElement>(`video[data-short-id="${CSS.escape(lookShortId)}"]`);
+    if (!video) return undefined;
+    const onTilt = (event: DeviceOrientationEvent) => { video.style.transform = lookTransform(panFromTilt(event.gamma)); };
+    window.addEventListener("deviceorientation", onTilt);
+    return () => { window.removeEventListener("deviceorientation", onTilt); video.style.transform = ""; };
+  }, [lookShortId]);
+  async function startLookAround(shortId: string) {
+    const Orientation = (typeof DeviceOrientationEvent === "undefined" ? null : DeviceOrientationEvent) as (typeof DeviceOrientationEvent & { requestPermission?: () => Promise<string> }) | null;
+    if (!Orientation) { pushNotification({ title: "Look around unavailable", message: "This device has no motion sensor." }); return; }
+    try {
+      if (typeof Orientation.requestPermission === "function" && (await Orientation.requestPermission()) !== "granted") { pushNotification({ title: "Look around off", message: "Motion access was not allowed." }); return; }
+    } catch { pushNotification({ title: "Look around off", message: "Motion access was not allowed." }); return; }
+    setLookShortId(shortId);
+  }
   const [voiceOn, setVoiceOn] = useState<boolean>(() => (typeof window === "undefined" ? false : readVoice(window.localStorage)));
   const setVoice = (on: boolean) => { setVoiceOn(on); try { window.localStorage.setItem(VOICE_KEY, on ? "on" : "off"); } catch { /* ignore */ } };
   const pushRef = useRef(pushNotification);
@@ -1617,6 +1636,11 @@ export default function FreshFlowShortsStream({
                     {normalizeChapters(short.chapters, durations[short.id] ?? 0).length > 0 ? (
                       <button type="button" onClick={() => { setAdvancedOpen(false); setFilmstrip({ shortId: short.id, index, time: activeVideo(index)?.currentTime ?? 0 }); }} title="Jump to a chapter by its frame">
                         <span className="fresh-flow-menu-icon"><ShortsIcons.InfoIcon size={18} /></span> Chapters
+                      </button>
+                    ) : null}
+                    {canLookAround(short) ? (
+                      <button type="button" aria-pressed={lookShortId === short.id} onClick={() => { setAdvancedOpen(false); if (lookShortId === short.id) setLookShortId(null); else void startLookAround(short.id); }} title="Tilt your phone to look around this Short">
+                        <span className="fresh-flow-menu-icon"><ShortsIcons.InfoIcon size={18} /></span> {lookShortId === short.id ? "Look around: On" : "Look around"}
                       </button>
                     ) : null}
                     <button type="button" role="switch" aria-checked={voiceOn} onClick={() => { setVoice(!voiceOn); }} title="Hands-free commands: next, previous, like, save, comments. Uses your microphone while on">
