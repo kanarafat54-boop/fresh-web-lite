@@ -3,6 +3,9 @@ import { loadShortAudience, SHORT_AUDIENCE_OPTIONS, setShortAudience, type Short
 import ShortThumbnail from "./ShortThumbnail";
 import ShortsBottomSheet from "./ShortsBottomSheet";
 import ShortsInfoStrip from "./ShortsInfoStrip";
+import ShortsCreatorMetaSection from "./ShortsCreatorMetaSection";
+import type { Chapter } from "../core/shortsMoments";
+import type { VideoKind } from "../core/shortsCreatorMeta";
 import ShortsYourShortInsights from "./ShortsYourShortInsights";
 import { GlobeIcon, LockIcon } from "./shortsIcons";
 import "./shortsYourShort.css";
@@ -16,11 +19,14 @@ type Props = {
   allowDownload: boolean;
   onToggleDownload: () => void;
   onAddToCollection: () => void;
+  /** Video length in seconds, used to keep chapters inside the video. 0 when not known yet. */
+  duration?: number;
+  onMetaSaved?: (patch: { chapters?: Chapter[]; kind?: VideoKind }) => void;
   onClose: () => void;
 };
 
 /** The creator's own controls for one Short: who can watch it, downloads, and collections. */
-export default function ShortsYourShortSheet({ userId, shortId, videoUrl, caption, viewCount, allowDownload, onToggleDownload, onAddToCollection, onClose }: Props) {
+export default function ShortsYourShortSheet({ userId, shortId, videoUrl, caption, viewCount, allowDownload, onToggleDownload, onAddToCollection, duration = 0, onMetaSaved, onClose }: Props) {
   const [audience, setAudience] = useState<ShortAudience | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -65,6 +71,8 @@ export default function ShortsYourShortSheet({ userId, shortId, videoUrl, captio
       </div>
       {message ? <p role="status">{message}</p> : null}
       {error ? <p role="alert">{error}</p> : null}
+
+      <ShortsCreatorMetaSection userId={userId} shortId={shortId} duration={duration} onSaved={(patch) => onMetaSaved?.(patch)} />
 
       <div className="shorts-your-short-row">
         <div><strong>Allow downloads</strong><span>Viewers can use Fresh's official download action.</span></div>

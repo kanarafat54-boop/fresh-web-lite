@@ -1322,7 +1322,7 @@ export default function FreshFlowShortsStream({
       })() : null}
       {yourShortId && user && !isGuest ? (() => {
         const mine = shorts.find((item) => item.id === yourShortId && item.authorId === user.id);
-        return mine ? <ShortsYourShortSheet userId={user.id} shortId={mine.id} videoUrl={mine.videoUrl} caption={mine.caption ?? ""} viewCount={mine.viewCount ?? 0} allowDownload={Boolean(mine.allowDownload)} onToggleDownload={() => void changeShortDownloadPermission(mine)} onAddToCollection={() => { setYourShortId(null); setCollectionShortId(mine.id); }} onClose={() => setYourShortId(null)} /> : null;
+        return mine ? <ShortsYourShortSheet userId={user.id} shortId={mine.id} videoUrl={mine.videoUrl} caption={mine.caption ?? ""} viewCount={mine.viewCount ?? 0} allowDownload={Boolean(mine.allowDownload)} onToggleDownload={() => void changeShortDownloadPermission(mine)} onAddToCollection={() => { setYourShortId(null); setCollectionShortId(mine.id); }} duration={durations[mine.id] ?? 0} onMetaSaved={(patch) => setShorts((current) => current.map((item) => item.id !== mine.id ? item : { ...item, ...(patch.chapters ? { chapters: patch.chapters } : {}), ...(patch.kind ? { interactionMode: patch.kind === "standard" ? "standard" as const : "spatial" as const, immersiveMetadata: patch.kind === "standard" ? undefined : { projection: patch.kind } } : {}) }))} onClose={() => setYourShortId(null)} /> : null;
       })() : null}
       {collectionShortId && user && !isGuest ? <ShortsCollectionsSheet userId={user.id} shortId={collectionShortId} onClose={() => setCollectionShortId(null)} /> : null}
       {filmstrip && shorts.find((item) => item.id === filmstrip.shortId) ? (() => {
