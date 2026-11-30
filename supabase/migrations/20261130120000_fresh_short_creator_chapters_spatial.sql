@@ -7,6 +7,9 @@
 --   revoke update (chapters, interaction_mode, immersive_metadata) on public.shorts from authenticated;
 --   alter table public.shorts drop constraint if exists shorts_chapters_shape_check, drop constraint if exists shorts_immersive_shape_check;
 
+-- `chapters` was created directly on the live database without a migration; this makes a clean replay match it. No-op where it exists.
+alter table public.shorts add column if not exists chapters jsonb not null default '[]'::jsonb;
+
 grant update (chapters, interaction_mode, immersive_metadata) on public.shorts to authenticated;
 
 alter table public.shorts drop constraint if exists shorts_chapters_shape_check;
