@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { parseTimestamp, parseCaptionFile, normalizeCues, activeCue, pickTrack } from "../src/features/fresh-flow/core/shortsCaptions.ts";
+import { parseTimestamp, parseCaptionFile, normalizeCues, activeCue, pickTrack, nextCaptionSize, nextTrackLanguage, readCaptionStyle, DEFAULT_CAPTION_STYLE } from "../src/features/fresh-flow/core/shortsCaptions.ts";
 
 // timestamps
 assert.equal(parseTimestamp("00:01.500"), 1.5);
@@ -92,3 +92,16 @@ console.log("Fresh Shorts caption tests passed.");
   assert.equal(back[0].start, 0, "never before zero");
   assert.equal(shiftCues(cues, 100, 20).length, 0);
 }
+
+// viewer caption controls: size cycle, language cycle, safe defaults without device storage
+{
+  assert.equal(nextCaptionSize("small"), "medium");
+  assert.equal(nextCaptionSize("medium"), "large");
+  assert.equal(nextCaptionSize("large"), "small", "size wraps around");
+  const tracks = [{ language: "en", cues: [] }, { language: "fr", cues: [] }, { language: "sw", cues: [] }];
+  assert.equal(nextTrackLanguage(tracks, "en"), "fr");
+  assert.equal(nextTrackLanguage(tracks, "sw"), "en", "language wraps around");
+  assert.equal(nextTrackLanguage(tracks.slice(0, 1), "en"), null, "one track has nothing to switch to");
+  assert.deepEqual(readCaptionStyle(), DEFAULT_CAPTION_STYLE, "no device storage falls back to the defaults");
+}
+console.log("caption viewer controls ok");

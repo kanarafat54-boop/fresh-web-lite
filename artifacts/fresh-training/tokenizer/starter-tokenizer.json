@@ -1,0 +1,5678 @@
+{
+  "manifest": {
+    "schema": "fresh-unified-tokenizer-artifact-v1",
+    "modelId": "fresh-unified-1",
+    "tokenizerId": "fresh-unified-tokenizer-v1",
+    "vocabSize": 32000,
+    "specialTokens": {
+      "pad": 0,
+      "bos": 1,
+      "eos": 2,
+      "sep": 3
+    },
+    "byteBase": {
+      "offset": 4,
+      "count": 256
+    },
+    "mergeCount": 942,
+    "datasetSha256": "39fe62834b7052127329b6c057e38e37929fd201122af3c45f583055d94bb775",
+    "trainingSource": "authorized-internal-synthetic-corpus",
+    "status": "starter-trained",
+    "productionReady": false,
+    "note": "Tokenizer training is real and deterministic, but this artifact is trained only on the currently available authorized corpus and is not production-quality."
+  },
+  "merges": [
+    {
+      "left": "65",
+      "right": "20",
+      "tokenId": 260,
+      "frequency": 229
+    },
+    {
+      "left": "20",
+      "right": "61",
+      "tokenId": 261,
+      "frequency": 167
+    },
+    {
+      "left": "69",
+      "right": "6e",
+      "tokenId": 262,
+      "frequency": 163
+    },
+    {
+      "left": "74",
+      "right": "20",
+      "tokenId": 263,
+      "frequency": 148
+    },
+    {
+      "left": "72",
+      "right": "65",
+      "tokenId": 264,
+      "frequency": 139
+    },
+    {
+      "left": "6f",
+      "right": "6e",
+      "tokenId": 265,
+      "frequency": 126
+    },
+    {
+      "left": "74",
+      "right": "68",
+      "tokenId": 266,
+      "frequency": 123
+    },
+    {
+      "left": "64",
+      "right": "20",
+      "tokenId": 267,
+      "frequency": 117
+    },
+    {
+      "left": "73",
+      "right": "20",
+      "tokenId": 268,
+      "frequency": 113
+    },
+    {
+      "left": "65",
+      "right": "6e",
+      "tokenId": 269,
+      "frequency": 111
+    },
+    {
+      "left": "65",
+      "right": "72",
+      "tokenId": 270,
+      "frequency": 104
+    },
+    {
+      "left": "6f",
+      "right": "72",
+      "tokenId": 271,
+      "frequency": 97
+    },
+    {
+      "left": "74",
+      "right": "69",
+      "tokenId": 272,
+      "frequency": 90
+    },
+    {
+      "left": "2c",
+      "right": "20",
+      "tokenId": 273,
+      "frequency": 80
+    },
+    {
+      "left": "79",
+      "right": "20",
+      "tokenId": 274,
+      "frequency": 65
+    },
+    {
+      "left": "6f",
+      "right": "75",
+      "tokenId": 275,
+      "frequency": 63
+    },
+    {
+      "left": "65",
+      "right": "73",
+      "tokenId": 276,
+      "frequency": 61
+    },
+    {
+      "left": "2061",
+      "right": "6e",
+      "tokenId": 277,
+      "frequency": 59
+    },
+    {
+      "left": "696e",
+      "right": "67",
+      "tokenId": 278,
+      "frequency": 55
+    },
+    {
+      "left": "61",
+      "right": "6e",
+      "tokenId": 279,
+      "frequency": 55
+    },
+    {
+      "left": "61",
+      "right": "74",
+      "tokenId": 280,
+      "frequency": 53
+    },
+    {
+      "left": "20",
+      "right": "73",
+      "tokenId": 281,
+      "frequency": 53
+    },
+    {
+      "left": "7468",
+      "right": "6520",
+      "tokenId": 282,
+      "frequency": 52
+    },
+    {
+      "left": "61",
+      "right": "6c",
+      "tokenId": 283,
+      "frequency": 52
+    },
+    {
+      "left": "7469",
+      "right": "6f6e",
+      "tokenId": 284,
+      "frequency": 51
+    },
+    {
+      "left": "20",
+      "right": "63",
+      "tokenId": 285,
+      "frequency": 51
+    },
+    {
+      "left": "70",
+      "right": "72",
+      "tokenId": 286,
+      "frequency": 49
+    },
+    {
+      "left": "20616e",
+      "right": "6420",
+      "tokenId": 287,
+      "frequency": 43
+    },
+    {
+      "left": "65",
+      "right": "6420",
+      "tokenId": 288,
+      "frequency": 42
+    },
+    {
+      "left": "2e",
+      "right": "20",
+      "tokenId": 289,
+      "frequency": 41
+    },
+    {
+      "left": "65",
+      "right": "63",
+      "tokenId": 290,
+      "frequency": 40
+    },
+    {
+      "left": "61",
+      "right": "696e",
+      "tokenId": 291,
+      "frequency": 40
+    },
+    {
+      "left": "69",
+      "right": "73",
+      "tokenId": 292,
+      "frequency": 39
+    },
+    {
+      "left": "65",
+      "right": "64",
+      "tokenId": 293,
+      "frequency": 36
+    },
+    {
+      "left": "7072",
+      "right": "6f",
+      "tokenId": 294,
+      "frequency": 35
+    },
+    {
+      "left": "69",
+      "right": "64",
+      "tokenId": 295,
+      "frequency": 35
+    },
+    {
+      "left": "20",
+      "right": "6d",
+      "tokenId": 296,
+      "frequency": 34
+    },
+    {
+      "left": "76",
+      "right": "6572",
+      "tokenId": 297,
+      "frequency": 32
+    },
+    {
+      "left": "74",
+      "right": "72",
+      "tokenId": 298,
+      "frequency": 32
+    },
+    {
+      "left": "74",
+      "right": "6f",
+      "tokenId": 299,
+      "frequency": 32
+    },
+    {
+      "left": "69",
+      "right": "63",
+      "tokenId": 300,
+      "frequency": 32
+    },
+    {
+      "left": "75",
+      "right": "6e",
+      "tokenId": 301,
+      "frequency": 30
+    },
+    {
+      "left": "6e",
+      "right": "6f",
+      "tokenId": 302,
+      "frequency": 30
+    },
+    {
+      "left": "68",
+      "right": "61",
+      "tokenId": 303,
+      "frequency": 30
+    },
+    {
+      "left": "61",
+      "right": "63",
+      "tokenId": 304,
+      "frequency": 30
+    },
+    {
+      "left": "73",
+      "right": "68",
+      "tokenId": 305,
+      "frequency": 29
+    },
+    {
+      "left": "69",
+      "right": "7320",
+      "tokenId": 306,
+      "frequency": 29
+    },
+    {
+      "left": "69",
+      "right": "6d",
+      "tokenId": 307,
+      "frequency": 29
+    },
+    {
+      "left": "70",
+      "right": "6c",
+      "tokenId": 308,
+      "frequency": 28
+    },
+    {
+      "left": "65",
+      "right": "6c",
+      "tokenId": 309,
+      "frequency": 28
+    },
+    {
+      "left": "61",
+      "right": "74696f6e",
+      "tokenId": 310,
+      "frequency": 28
+    },
+    {
+      "left": "61",
+      "right": "72",
+      "tokenId": 311,
+      "frequency": 28
+    },
+    {
+      "left": "75",
+      "right": "73",
+      "tokenId": 312,
+      "frequency": 26
+    },
+    {
+      "left": "69",
+      "right": "7a",
+      "tokenId": 313,
+      "frequency": 26
+    },
+    {
+      "left": "2061",
+      "right": "20",
+      "tokenId": 314,
+      "frequency": 26
+    },
+    {
+      "left": "20",
+      "right": "74686520",
+      "tokenId": 315,
+      "frequency": 26
+    },
+    {
+      "left": "69",
+      "right": "74",
+      "tokenId": 316,
+      "frequency": 25
+    },
+    {
+      "left": "65",
+      "right": "76",
+      "tokenId": 317,
+      "frequency": 25
+    },
+    {
+      "left": "66",
+      "right": "69",
+      "tokenId": 318,
+      "frequency": 23
+    },
+    {
+      "left": "65",
+      "right": "78",
+      "tokenId": 319,
+      "frequency": 23
+    },
+    {
+      "left": "3f",
+      "right": "0a",
+      "tokenId": 320,
+      "frequency": 23
+    },
+    {
+      "left": "2e",
+      "right": "0a",
+      "tokenId": 321,
+      "frequency": 23
+    },
+    {
+      "left": "6f",
+      "right": "6d",
+      "tokenId": 322,
+      "frequency": 22
+    },
+    {
+      "left": "65",
+      "right": "6d",
+      "tokenId": 323,
+      "frequency": 22
+    },
+    {
+      "left": "66",
+      "right": "6f72",
+      "tokenId": 324,
+      "frequency": 21
+    },
+    {
+      "left": "656e",
+      "right": "63",
+      "tokenId": 325,
+      "frequency": 21
+    },
+    {
+      "left": "2c",
+      "right": "20616e6420",
+      "tokenId": 326,
+      "frequency": 21
+    },
+    {
+      "left": "65",
+      "right": "7320",
+      "tokenId": 327,
+      "frequency": 20
+    },
+    {
+      "left": "63",
+      "right": "68",
+      "tokenId": 328,
+      "frequency": 20
+    },
+    {
+      "left": "6174",
+      "right": "6520",
+      "tokenId": 329,
+      "frequency": 20
+    },
+    {
+      "left": "61",
+      "right": "67",
+      "tokenId": 330,
+      "frequency": 20
+    },
+    {
+      "left": "61",
+      "right": "62",
+      "tokenId": 331,
+      "frequency": 20
+    },
+    {
+      "left": "73",
+      "right": "74",
+      "tokenId": 332,
+      "frequency": 19
+    },
+    {
+      "left": "6e6f",
+      "right": "7420",
+      "tokenId": 333,
+      "frequency": 19
+    },
+    {
+      "left": "696e67",
+      "right": "20",
+      "tokenId": 334,
+      "frequency": 19
+    },
+    {
+      "left": "69",
+      "right": "7468",
+      "tokenId": 335,
+      "frequency": 19
+    },
+    {
+      "left": "69",
+      "right": "6c",
+      "tokenId": 336,
+      "frequency": 19
+    },
+    {
+      "left": "63",
+      "right": "6f6e",
+      "tokenId": 337,
+      "frequency": 19
+    },
+    {
+      "left": "77",
+      "right": "697468",
+      "tokenId": 338,
+      "frequency": 18
+    },
+    {
+      "left": "71",
+      "right": "75",
+      "tokenId": 339,
+      "frequency": 18
+    },
+    {
+      "left": "65",
+      "right": "2c20",
+      "tokenId": 340,
+      "frequency": 18
+    },
+    {
+      "left": "63",
+      "right": "6c",
+      "tokenId": 341,
+      "frequency": 18
+    },
+    {
+      "left": "656e",
+      "right": "74",
+      "tokenId": 342,
+      "frequency": 17
+    },
+    {
+      "left": "20",
+      "right": "64",
+      "tokenId": 343,
+      "frequency": 17
+    },
+    {
+      "left": "7472",
+      "right": "61696e",
+      "tokenId": 344,
+      "frequency": 16
+    },
+    {
+      "left": "6f75",
+      "right": "72",
+      "tokenId": 345,
+      "frequency": 16
+    },
+    {
+      "left": "6861",
+      "right": "7420",
+      "tokenId": 346,
+      "frequency": 16
+    },
+    {
+      "left": "77",
+      "right": "68",
+      "tokenId": 347,
+      "frequency": 15
+    },
+    {
+      "left": "70",
+      "right": "6f",
+      "tokenId": 348,
+      "frequency": 15
+    },
+    {
+      "left": "6f75",
+      "right": "6c",
+      "tokenId": 349,
+      "frequency": 15
+    },
+    {
+      "left": "6f756c",
+      "right": "6420",
+      "tokenId": 350,
+      "frequency": 15
+    },
+    {
+      "left": "6f",
+      "right": "64",
+      "tokenId": 351,
+      "frequency": 15
+    },
+    {
+      "left": "6c",
+      "right": "6520",
+      "tokenId": 352,
+      "frequency": 15
+    },
+    {
+      "left": "69",
+      "right": "67",
+      "tokenId": 353,
+      "frequency": 15
+    },
+    {
+      "left": "20",
+      "right": "696e",
+      "tokenId": 354,
+      "frequency": 15
+    },
+    {
+      "left": "e2",
+      "right": "80",
+      "tokenId": 355,
+      "frequency": 14
+    },
+    {
+      "left": "75",
+      "right": "72",
+      "tokenId": 356,
+      "frequency": 14
+    },
+    {
+      "left": "75",
+      "right": "63",
+      "tokenId": 357,
+      "frequency": 14
+    },
+    {
+      "left": "70726f",
+      "right": "76",
+      "tokenId": 358,
+      "frequency": 14
+    },
+    {
+      "left": "656e",
+      "right": "7420",
+      "tokenId": 359,
+      "frequency": 14
+    },
+    {
+      "left": "656e",
+      "right": "64",
+      "tokenId": 360,
+      "frequency": 14
+    },
+    {
+      "left": "65",
+      "right": "74",
+      "tokenId": 361,
+      "frequency": 14
+    },
+    {
+      "left": "20",
+      "right": "70",
+      "tokenId": 362,
+      "frequency": 14
+    },
+    {
+      "left": "20",
+      "right": "66",
+      "tokenId": 363,
+      "frequency": 14
+    },
+    {
+      "left": "75",
+      "right": "7468",
+      "tokenId": 364,
+      "frequency": 13
+    },
+    {
+      "left": "75",
+      "right": "6c",
+      "tokenId": 365,
+      "frequency": 13
+    },
+    {
+      "left": "7265",
+      "right": "7368",
+      "tokenId": 366,
+      "frequency": 13
+    },
+    {
+      "left": "7265",
+      "right": "7175",
+      "tokenId": 367,
+      "frequency": 13
+    },
+    {
+      "left": "6f72",
+      "right": "697a",
+      "tokenId": 368,
+      "frequency": 13
+    },
+    {
+      "left": "6f",
+      "right": "6c",
+      "tokenId": 369,
+      "frequency": 13
+    },
+    {
+      "left": "6f",
+      "right": "66",
+      "tokenId": 370,
+      "frequency": 13
+    },
+    {
+      "left": "69",
+      "right": "76",
+      "tokenId": 371,
+      "frequency": 13
+    },
+    {
+      "left": "6563",
+      "right": "6b",
+      "tokenId": 372,
+      "frequency": 13
+    },
+    {
+      "left": "6520",
+      "right": "73",
+      "tokenId": 373,
+      "frequency": 13
+    },
+    {
+      "left": "65",
+      "right": "7265",
+      "tokenId": 374,
+      "frequency": 13
+    },
+    {
+      "left": "757468",
+      "right": "6f72697a",
+      "tokenId": 375,
+      "frequency": 12
+    },
+    {
+      "left": "746f",
+      "right": "20",
+      "tokenId": 376,
+      "frequency": 12
+    },
+    {
+      "left": "74",
+      "right": "7320",
+      "tokenId": 377,
+      "frequency": 12
+    },
+    {
+      "left": "6c",
+      "right": "65",
+      "tokenId": 378,
+      "frequency": 12
+    },
+    {
+      "left": "6174",
+      "right": "61",
+      "tokenId": 379,
+      "frequency": 12
+    },
+    {
+      "left": "2063",
+      "right": "6f6e",
+      "tokenId": 380,
+      "frequency": 12
+    },
+    {
+      "left": "e280",
+      "right": "99",
+      "tokenId": 381,
+      "frequency": 11
+    },
+    {
+      "left": "74696f6e",
+      "right": "20",
+      "tokenId": 382,
+      "frequency": 11
+    },
+    {
+      "left": "7265",
+      "right": "73",
+      "tokenId": 383,
+      "frequency": 11
+    },
+    {
+      "left": "6f7572",
+      "right": "63",
+      "tokenId": 384,
+      "frequency": 11
+    },
+    {
+      "left": "6e",
+      "right": "65",
+      "tokenId": 385,
+      "frequency": 11
+    },
+    {
+      "left": "6c",
+      "right": "7920",
+      "tokenId": 386,
+      "frequency": 11
+    },
+    {
+      "left": "6c",
+      "right": "6f",
+      "tokenId": 387,
+      "frequency": 11
+    },
+    {
+      "left": "656e",
+      "right": "7469",
+      "tokenId": 388,
+      "frequency": 11
+    },
+    {
+      "left": "61",
+      "right": "73",
+      "tokenId": 389,
+      "frequency": 11
+    },
+    {
+      "left": "61",
+      "right": "696c",
+      "tokenId": 390,
+      "frequency": 11
+    },
+    {
+      "left": "57",
+      "right": "68617420",
+      "tokenId": 391,
+      "frequency": 11
+    },
+    {
+      "left": "49",
+      "right": "2063",
+      "tokenId": 392,
+      "frequency": 11
+    },
+    {
+      "left": "2073",
+      "right": "68",
+      "tokenId": 393,
+      "frequency": 11
+    },
+    {
+      "left": "2061",
+      "right": "7574686f72697a",
+      "tokenId": 394,
+      "frequency": 11
+    },
+    {
+      "left": "20",
+      "right": "68",
+      "tokenId": 395,
+      "frequency": 11
+    },
+    {
+      "left": "79",
+      "right": "6f75",
+      "tokenId": 396,
+      "frequency": 10
+    },
+    {
+      "left": "74",
+      "right": "6572",
+      "tokenId": 397,
+      "frequency": 10
+    },
+    {
+      "left": "73",
+      "right": "6f757263",
+      "tokenId": 398,
+      "frequency": 10
+    },
+    {
+      "left": "73",
+      "right": "2c20",
+      "tokenId": 399,
+      "frequency": 10
+    },
+    {
+      "left": "6964",
+      "right": "656e63",
+      "tokenId": 400,
+      "frequency": 10
+    },
+    {
+      "left": "69",
+      "right": "70",
+      "tokenId": 401,
+      "frequency": 10
+    },
+    {
+      "left": "69",
+      "right": "6669",
+      "tokenId": 402,
+      "frequency": 10
+    },
+    {
+      "left": "69",
+      "right": "66",
+      "tokenId": 403,
+      "frequency": 10
+    },
+    {
+      "left": "6576",
+      "right": "6964656e63",
+      "tokenId": 404,
+      "frequency": 10
+    },
+    {
+      "left": "6520",
+      "right": "61",
+      "tokenId": 405,
+      "frequency": 10
+    },
+    {
+      "left": "65",
+      "right": "70",
+      "tokenId": 406,
+      "frequency": 10
+    },
+    {
+      "left": "64",
+      "right": "7563",
+      "tokenId": 407,
+      "frequency": 10
+    },
+    {
+      "left": "61",
+      "right": "696d",
+      "tokenId": 408,
+      "frequency": 10
+    },
+    {
+      "left": "492063",
+      "right": "616e",
+      "tokenId": 409,
+      "frequency": 10
+    },
+    {
+      "left": "46",
+      "right": "72657368",
+      "tokenId": 410,
+      "frequency": 10
+    },
+    {
+      "left": "207368",
+      "right": "6f756c6420",
+      "tokenId": 411,
+      "frequency": 10
+    },
+    {
+      "left": "2061",
+      "right": "63",
+      "tokenId": 412,
+      "frequency": 10
+    },
+    {
+      "left": "20",
+      "right": "7468",
+      "tokenId": 413,
+      "frequency": 10
+    },
+    {
+      "left": "7265",
+      "right": "6d",
+      "tokenId": 414,
+      "frequency": 9
+    },
+    {
+      "left": "70726f",
+      "right": "647563",
+      "tokenId": 415,
+      "frequency": 9
+    },
+    {
+      "left": "70",
+      "right": "6572",
+      "tokenId": 416,
+      "frequency": 9
+    },
+    {
+      "left": "6f75",
+      "right": "7420",
+      "tokenId": 417,
+      "frequency": 9
+    },
+    {
+      "left": "6f64",
+      "right": "656c",
+      "tokenId": 418,
+      "frequency": 9
+    },
+    {
+      "left": "6d",
+      "right": "65",
+      "tokenId": 419,
+      "frequency": 9
+    },
+    {
+      "left": "6973",
+      "right": "74",
+      "tokenId": 420,
+      "frequency": 9
+    },
+    {
+      "left": "69",
+      "right": "7420",
+      "tokenId": 421,
+      "frequency": 9
+    },
+    {
+      "left": "68",
+      "right": "65636b",
+      "tokenId": 422,
+      "frequency": 9
+    },
+    {
+      "left": "66",
+      "right": "657265",
+      "tokenId": 423,
+      "frequency": 9
+    },
+    {
+      "left": "66657265",
+      "right": "6e",
+      "tokenId": 424,
+      "frequency": 9
+    },
+    {
+      "left": "6573",
+      "right": "7420",
+      "tokenId": 425,
+      "frequency": 9
+    },
+    {
+      "left": "6520",
+      "right": "696e",
+      "tokenId": 426,
+      "frequency": 9
+    },
+    {
+      "left": "61",
+      "right": "64",
+      "tokenId": 427,
+      "frequency": 9
+    },
+    {
+      "left": "79",
+      "right": "70",
+      "tokenId": 428,
+      "frequency": 8
+    },
+    {
+      "left": "766572",
+      "right": "73",
+      "tokenId": 429,
+      "frequency": 8
+    },
+    {
+      "left": "74",
+      "right": "6578",
+      "tokenId": 430,
+      "frequency": 8
+    },
+    {
+      "left": "7265",
+      "right": "6c",
+      "tokenId": 431,
+      "frequency": 8
+    },
+    {
+      "left": "72",
+      "right": "7970",
+      "tokenId": 432,
+      "frequency": 8
+    },
+    {
+      "left": "70726f76",
+      "right": "6964",
+      "tokenId": 433,
+      "frequency": 8
+    },
+    {
+      "left": "70",
+      "right": "70",
+      "tokenId": 434,
+      "frequency": 8
+    },
+    {
+      "left": "6f",
+      "right": "77",
+      "tokenId": 435,
+      "frequency": 8
+    },
+    {
+      "left": "6973",
+      "right": "68",
+      "tokenId": 436,
+      "frequency": 8
+    },
+    {
+      "left": "69",
+      "right": "72",
+      "tokenId": 437,
+      "frequency": 8
+    },
+    {
+      "left": "6669",
+      "right": "72",
+      "tokenId": 438,
+      "frequency": 8
+    },
+    {
+      "left": "666572656e",
+      "right": "63",
+      "tokenId": 439,
+      "frequency": 8
+    },
+    {
+      "left": "6573",
+      "right": "2c20",
+      "tokenId": 440,
+      "frequency": 8
+    },
+    {
+      "left": "616c",
+      "right": "20",
+      "tokenId": 441,
+      "frequency": 8
+    },
+    {
+      "left": "61696e",
+      "right": "20",
+      "tokenId": 442,
+      "frequency": 8
+    },
+    {
+      "left": "61",
+      "right": "7420",
+      "tokenId": 443,
+      "frequency": 8
+    },
+    {
+      "left": "2e20",
+      "right": "54",
+      "tokenId": 444,
+      "frequency": 8
+    },
+    {
+      "left": "2073",
+      "right": "6563",
+      "tokenId": 445,
+      "frequency": 8
+    },
+    {
+      "left": "20",
+      "right": "77",
+      "tokenId": 446,
+      "frequency": 8
+    },
+    {
+      "left": "20",
+      "right": "31",
+      "tokenId": 447,
+      "frequency": 8
+    },
+    {
+      "left": "7768",
+      "right": "656e",
+      "tokenId": 448,
+      "frequency": 7
+    },
+    {
+      "left": "76",
+      "right": "6520",
+      "tokenId": 449,
+      "frequency": 7
+    },
+    {
+      "left": "756e",
+      "right": "63",
+      "tokenId": 450,
+      "frequency": 7
+    },
+    {
+      "left": "74",
+      "right": "656420",
+      "tokenId": 451,
+      "frequency": 7
+    },
+    {
+      "left": "72657175",
+      "right": "69",
+      "tokenId": 452,
+      "frequency": 7
+    },
+    {
+      "left": "7265",
+      "right": "64",
+      "tokenId": 453,
+      "frequency": 7
+    },
+    {
+      "left": "72",
+      "right": "6f6d",
+      "tokenId": 454,
+      "frequency": 7
+    },
+    {
+      "left": "72",
+      "right": "61",
+      "tokenId": 455,
+      "frequency": 7
+    },
+    {
+      "left": "7072",
+      "right": "6976",
+      "tokenId": 456,
+      "frequency": 7
+    },
+    {
+      "left": "706f",
+      "right": "696e",
+      "tokenId": 457,
+      "frequency": 7
+    },
+    {
+      "left": "6c6f",
+      "right": "63",
+      "tokenId": 458,
+      "frequency": 7
+    },
+    {
+      "left": "6964",
+      "right": "656e7469",
+      "tokenId": 459,
+      "frequency": 7
+    },
+    {
+      "left": "6573",
+      "right": "73",
+      "tokenId": 460,
+      "frequency": 7
+    },
+    {
+      "left": "656e63",
+      "right": "727970",
+      "tokenId": 461,
+      "frequency": 7
+    },
+    {
+      "left": "656d",
+      "right": "6f72",
+      "tokenId": 462,
+      "frequency": 7
+    },
+    {
+      "left": "656c",
+      "right": "70",
+      "tokenId": 463,
+      "frequency": 7
+    },
+    {
+      "left": "65",
+      "right": "2e",
+      "tokenId": 464,
+      "frequency": 7
+    },
+    {
+      "left": "64",
+      "right": "6573",
+      "tokenId": 465,
+      "frequency": 7
+    },
+    {
+      "left": "636c",
+      "right": "61696d",
+      "tokenId": 466,
+      "frequency": 7
+    },
+    {
+      "left": "63",
+      "right": "6f6d",
+      "tokenId": 467,
+      "frequency": 7
+    },
+    {
+      "left": "62",
+      "right": "6520",
+      "tokenId": 468,
+      "frequency": 7
+    },
+    {
+      "left": "62",
+      "right": "65",
+      "tokenId": 469,
+      "frequency": 7
+    },
+    {
+      "left": "6172",
+      "right": "7920",
+      "tokenId": 470,
+      "frequency": 7
+    },
+    {
+      "left": "616e",
+      "right": "20",
+      "tokenId": 471,
+      "frequency": 7
+    },
+    {
+      "left": "616c",
+      "right": "75",
+      "tokenId": 472,
+      "frequency": 7
+    },
+    {
+      "left": "6162",
+      "right": "6c6520",
+      "tokenId": 473,
+      "frequency": 7
+    },
+    {
+      "left": "49",
+      "right": "2073686f756c6420",
+      "tokenId": 474,
+      "frequency": 7
+    },
+    {
+      "left": "41",
+      "right": "20",
+      "tokenId": 475,
+      "frequency": 7
+    },
+    {
+      "left": "2e0a",
+      "right": "492063616e",
+      "tokenId": 476,
+      "frequency": 7
+    },
+    {
+      "left": "2073",
+      "right": "74",
+      "tokenId": 477,
+      "frequency": 7
+    },
+    {
+      "left": "2063",
+      "right": "6865636b",
+      "tokenId": 478,
+      "frequency": 7
+    },
+    {
+      "left": "20617574686f72697a",
+      "right": "656420",
+      "tokenId": 479,
+      "frequency": 7
+    },
+    {
+      "left": "2061",
+      "right": "72",
+      "tokenId": 480,
+      "frequency": 7
+    },
+    {
+      "left": "77697468",
+      "right": "20",
+      "tokenId": 481,
+      "frequency": 6
+    },
+    {
+      "left": "756e",
+      "right": "696669",
+      "tokenId": 482,
+      "frequency": 6
+    },
+    {
+      "left": "75",
+      "right": "64",
+      "tokenId": 483,
+      "frequency": 6
+    },
+    {
+      "left": "746f",
+      "right": "6f6c",
+      "tokenId": 484,
+      "frequency": 6
+    },
+    {
+      "left": "7469",
+      "right": "6c",
+      "tokenId": 485,
+      "frequency": 6
+    },
+    {
+      "left": "7468",
+      "right": "6572",
+      "tokenId": 486,
+      "frequency": 6
+    },
+    {
+      "left": "74",
+      "right": "7920",
+      "tokenId": 487,
+      "frequency": 6
+    },
+    {
+      "left": "73",
+      "right": "70",
+      "tokenId": 488,
+      "frequency": 6
+    },
+    {
+      "left": "70726976",
+      "right": "61746520",
+      "tokenId": 489,
+      "frequency": 6
+    },
+    {
+      "left": "706f696e",
+      "right": "7420",
+      "tokenId": 490,
+      "frequency": 6
+    },
+    {
+      "left": "706f",
+      "right": "73",
+      "tokenId": 491,
+      "frequency": 6
+    },
+    {
+      "left": "6f72",
+      "right": "20",
+      "tokenId": 492,
+      "frequency": 6
+    },
+    {
+      "left": "6e6f",
+      "right": "74",
+      "tokenId": 493,
+      "frequency": 6
+    },
+    {
+      "left": "696d",
+      "right": "706c",
+      "tokenId": 494,
+      "frequency": 6
+    },
+    {
+      "left": "69",
+      "right": "6f6e",
+      "tokenId": 495,
+      "frequency": 6
+    },
+    {
+      "left": "6861",
+      "right": "7368",
+      "tokenId": 496,
+      "frequency": 6
+    },
+    {
+      "left": "65766964656e63",
+      "right": "6520",
+      "tokenId": 497,
+      "frequency": 6
+    },
+    {
+      "left": "6576",
+      "right": "616c75",
+      "tokenId": 498,
+      "frequency": 6
+    },
+    {
+      "left": "6573",
+      "right": "74",
+      "tokenId": 499,
+      "frequency": 6
+    },
+    {
+      "left": "6570",
+      "right": "656e64",
+      "tokenId": 500,
+      "frequency": 6
+    },
+    {
+      "left": "65",
+      "right": "7420",
+      "tokenId": 501,
+      "frequency": 6
+    },
+    {
+      "left": "65",
+      "right": "2e20",
+      "tokenId": 502,
+      "frequency": 6
+    },
+    {
+      "left": "64",
+      "right": "6570656e64",
+      "tokenId": 503,
+      "frequency": 6
+    },
+    {
+      "left": "64",
+      "right": "617461",
+      "tokenId": 504,
+      "frequency": 6
+    },
+    {
+      "left": "63",
+      "right": "72",
+      "tokenId": 505,
+      "frequency": 6
+    },
+    {
+      "left": "6163",
+      "right": "7420",
+      "tokenId": 506,
+      "frequency": 6
+    },
+    {
+      "left": "61",
+      "right": "6b",
+      "tokenId": 507,
+      "frequency": 6
+    },
+    {
+      "left": "2c20",
+      "right": "7265",
+      "tokenId": 508,
+      "frequency": 6
+    },
+    {
+      "left": "206d",
+      "right": "6f64656c",
+      "tokenId": 509,
+      "frequency": 6
+    },
+    {
+      "left": "2063",
+      "right": "6c",
+      "tokenId": 510,
+      "frequency": 6
+    },
+    {
+      "left": "2061",
+      "right": "70",
+      "tokenId": 511,
+      "frequency": 6
+    },
+    {
+      "left": "20",
+      "right": "666f72",
+      "tokenId": 512,
+      "frequency": 6
+    },
+    {
+      "left": "77697468",
+      "right": "6f757420",
+      "tokenId": 513,
+      "frequency": 5
+    },
+    {
+      "left": "77",
+      "right": "65",
+      "tokenId": 514,
+      "frequency": 5
+    },
+    {
+      "left": "76",
+      "right": "69",
+      "tokenId": 515,
+      "frequency": 5
+    },
+    {
+      "left": "76",
+      "right": "61696c",
+      "tokenId": 516,
+      "frequency": 5
+    },
+    {
+      "left": "7573",
+      "right": "6520",
+      "tokenId": 517,
+      "frequency": 5
+    },
+    {
+      "left": "75",
+      "right": "7265",
+      "tokenId": 518,
+      "frequency": 5
+    },
+    {
+      "left": "747261696e",
+      "right": "696e6720",
+      "tokenId": 519,
+      "frequency": 5
+    },
+    {
+      "left": "747261696e",
+      "right": "696e67",
+      "tokenId": 520,
+      "frequency": 5
+    },
+    {
+      "left": "7469",
+      "right": "766520",
+      "tokenId": 521,
+      "frequency": 5
+    },
+    {
+      "left": "7469",
+      "right": "63",
+      "tokenId": 522,
+      "frequency": 5
+    },
+    {
+      "left": "7468",
+      "right": "617420",
+      "tokenId": 523,
+      "frequency": 5
+    },
+    {
+      "left": "74",
+      "right": "61696e",
+      "tokenId": 524,
+      "frequency": 5
+    },
+    {
+      "left": "7368",
+      "right": "6f756c6420",
+      "tokenId": 525,
+      "frequency": 5
+    },
+    {
+      "left": "7320",
+      "right": "74686520",
+      "tokenId": 526,
+      "frequency": 5
+    },
+    {
+      "left": "73",
+      "right": "75",
+      "tokenId": 527,
+      "frequency": 5
+    },
+    {
+      "left": "73",
+      "right": "6f",
+      "tokenId": 528,
+      "frequency": 5
+    },
+    {
+      "left": "73",
+      "right": "6572",
+      "tokenId": 529,
+      "frequency": 5
+    },
+    {
+      "left": "73",
+      "right": "2e",
+      "tokenId": 530,
+      "frequency": 5
+    },
+    {
+      "left": "70",
+      "right": "75",
+      "tokenId": 531,
+      "frequency": 5
+    },
+    {
+      "left": "70",
+      "right": "7265",
+      "tokenId": 532,
+      "frequency": 5
+    },
+    {
+      "left": "6f75",
+      "right": "6e",
+      "tokenId": 533,
+      "frequency": 5
+    },
+    {
+      "left": "6f",
+      "right": "766572",
+      "tokenId": 534,
+      "frequency": 5
+    },
+    {
+      "left": "6f",
+      "right": "70",
+      "tokenId": 535,
+      "frequency": 5
+    },
+    {
+      "left": "6f",
+      "right": "20",
+      "tokenId": 536,
+      "frequency": 5
+    },
+    {
+      "left": "6d",
+      "right": "656d6f72",
+      "tokenId": 537,
+      "frequency": 5
+    },
+    {
+      "left": "6c",
+      "right": "79",
+      "tokenId": 538,
+      "frequency": 5
+    },
+    {
+      "left": "6c",
+      "right": "6963",
+      "tokenId": 539,
+      "frequency": 5
+    },
+    {
+      "left": "696e67",
+      "right": "2c20",
+      "tokenId": 540,
+      "frequency": 5
+    },
+    {
+      "left": "696c",
+      "right": "6974",
+      "tokenId": 541,
+      "frequency": 5
+    },
+    {
+      "left": "6967",
+      "right": "6e",
+      "tokenId": 542,
+      "frequency": 5
+    },
+    {
+      "left": "6967",
+      "right": "68",
+      "tokenId": 543,
+      "frequency": 5
+    },
+    {
+      "left": "6964656e7469",
+      "right": "66",
+      "tokenId": 544,
+      "frequency": 5
+    },
+    {
+      "left": "666972",
+      "right": "6d",
+      "tokenId": 545,
+      "frequency": 5
+    },
+    {
+      "left": "6564",
+      "right": "2e",
+      "tokenId": 546,
+      "frequency": 5
+    },
+    {
+      "left": "6563",
+      "right": "7420",
+      "tokenId": 547,
+      "frequency": 5
+    },
+    {
+      "left": "6520",
+      "right": "74686520",
+      "tokenId": 548,
+      "frequency": 5
+    },
+    {
+      "left": "65",
+      "right": "2e0a",
+      "tokenId": 549,
+      "frequency": 5
+    },
+    {
+      "left": "65",
+      "right": "2c20616e6420",
+      "tokenId": 550,
+      "frequency": 5
+    },
+    {
+      "left": "61727920",
+      "right": "736f757263",
+      "tokenId": 551,
+      "frequency": 5
+    },
+    {
+      "left": "616e",
+      "right": "67",
+      "tokenId": 552,
+      "frequency": 5
+    },
+    {
+      "left": "616e",
+      "right": "64",
+      "tokenId": 553,
+      "frequency": 5
+    },
+    {
+      "left": "6167",
+      "right": "6520",
+      "tokenId": 554,
+      "frequency": 5
+    },
+    {
+      "left": "61",
+      "right": "6d",
+      "tokenId": 555,
+      "frequency": 5
+    },
+    {
+      "left": "49",
+      "right": "66",
+      "tokenId": 556,
+      "frequency": 5
+    },
+    {
+      "left": "4672657368",
+      "right": "20",
+      "tokenId": 557,
+      "frequency": 5
+    },
+    {
+      "left": "41",
+      "right": "49",
+      "tokenId": 558,
+      "frequency": 5
+    },
+    {
+      "left": "32",
+      "right": "20",
+      "tokenId": 559,
+      "frequency": 5
+    },
+    {
+      "left": "2e2054",
+      "right": "68",
+      "tokenId": 560,
+      "frequency": 5
+    },
+    {
+      "left": "2c",
+      "right": "20616e",
+      "tokenId": 561,
+      "frequency": 5
+    },
+    {
+      "left": "2c20616e",
+      "right": "64",
+      "tokenId": 562,
+      "frequency": 5
+    },
+    {
+      "left": "206d",
+      "right": "6520",
+      "tokenId": 563,
+      "frequency": 5
+    },
+    {
+      "left": "2068",
+      "right": "656c70",
+      "tokenId": 564,
+      "frequency": 5
+    },
+    {
+      "left": "2064",
+      "right": "617461",
+      "tokenId": 565,
+      "frequency": 5
+    },
+    {
+      "left": "20636865636b",
+      "right": "706f696e7420",
+      "tokenId": 566,
+      "frequency": 5
+    },
+    {
+      "left": "20616e",
+      "right": "20",
+      "tokenId": 567,
+      "frequency": 5
+    },
+    {
+      "left": "206163",
+      "right": "74",
+      "tokenId": 568,
+      "frequency": 5
+    },
+    {
+      "left": "2061",
+      "right": "62",
+      "tokenId": 569,
+      "frequency": 5
+    },
+    {
+      "left": "e28099",
+      "right": "7420",
+      "tokenId": 570,
+      "frequency": 4
+    },
+    {
+      "left": "796f75",
+      "right": "20",
+      "tokenId": 571,
+      "frequency": 4
+    },
+    {
+      "left": "7920",
+      "right": "74686520",
+      "tokenId": 572,
+      "frequency": 4
+    },
+    {
+      "left": "79",
+      "right": "20616e6420",
+      "tokenId": 573,
+      "frequency": 4
+    },
+    {
+      "left": "77",
+      "right": "61",
+      "tokenId": 574,
+      "frequency": 4
+    },
+    {
+      "left": "7573",
+      "right": "6572",
+      "tokenId": 575,
+      "frequency": 4
+    },
+    {
+      "left": "756e696669",
+      "right": "6564",
+      "tokenId": 576,
+      "frequency": 4
+    },
+    {
+      "left": "756e63",
+      "right": "6572",
+      "tokenId": 577,
+      "frequency": 4
+    },
+    {
+      "left": "756e636572",
+      "right": "7461696e",
+      "tokenId": 578,
+      "frequency": 4
+    },
+    {
+      "left": "75",
+      "right": "6d",
+      "tokenId": 579,
+      "frequency": 4
+    },
+    {
+      "left": "747261696e696e67",
+      "right": "2d",
+      "tokenId": 580,
+      "frequency": 4
+    },
+    {
+      "left": "747261696e696e672d",
+      "right": "7265717569",
+      "tokenId": 581,
+      "frequency": 4
+    },
+    {
+      "left": "7469",
+      "right": "6d",
+      "tokenId": 582,
+      "frequency": 4
+    },
+    {
+      "left": "7468",
+      "right": "65",
+      "tokenId": 583,
+      "frequency": 4
+    },
+    {
+      "left": "746578",
+      "right": "7420",
+      "tokenId": 584,
+      "frequency": 4
+    },
+    {
+      "left": "746578",
+      "right": "74",
+      "tokenId": 585,
+      "frequency": 4
+    },
+    {
+      "left": "74",
+      "right": "7572",
+      "tokenId": 586,
+      "frequency": 4
+    },
+    {
+      "left": "74",
+      "right": "2061",
+      "tokenId": 587,
+      "frequency": 4
+    },
+    {
+      "left": "7320",
+      "right": "6d",
+      "tokenId": 588,
+      "frequency": 4
+    },
+    {
+      "left": "73",
+      "right": "77",
+      "tokenId": 589,
+      "frequency": 4
+    },
+    {
+      "left": "73",
+      "right": "65",
+      "tokenId": 590,
+      "frequency": 4
+    },
+    {
+      "left": "73",
+      "right": "2e20",
+      "tokenId": 591,
+      "frequency": 4
+    },
+    {
+      "left": "726f6d",
+      "right": "20696e",
+      "tokenId": 592,
+      "frequency": 4
+    },
+    {
+      "left": "72657175",
+      "right": "65737420",
+      "tokenId": 593,
+      "frequency": 4
+    },
+    {
+      "left": "72656d",
+      "right": "61696e",
+      "tokenId": 594,
+      "frequency": 4
+    },
+    {
+      "left": "7265",
+      "right": "63",
+      "tokenId": 595,
+      "frequency": 4
+    },
+    {
+      "left": "72",
+      "right": "6974",
+      "tokenId": 596,
+      "frequency": 4
+    },
+    {
+      "left": "7070",
+      "right": "6f72",
+      "tokenId": 597,
+      "frequency": 4
+    },
+    {
+      "left": "706c",
+      "right": "6963",
+      "tokenId": 598,
+      "frequency": 4
+    },
+    {
+      "left": "706c",
+      "right": "61696e20",
+      "tokenId": 599,
+      "frequency": 4
+    },
+    {
+      "left": "70",
+      "right": "6172",
+      "tokenId": 600,
+      "frequency": 4
+    },
+    {
+      "left": "6f72",
+      "right": "6b",
+      "tokenId": 601,
+      "frequency": 4
+    },
+    {
+      "left": "6f",
+      "right": "62",
+      "tokenId": 602,
+      "frequency": 4
+    },
+    {
+      "left": "6e65",
+      "right": "77",
+      "tokenId": 603,
+      "frequency": 4
+    },
+    {
+      "left": "6e",
+      "right": "61",
+      "tokenId": 604,
+      "frequency": 4
+    },
+    {
+      "left": "6e61",
+      "right": "7469766520",
+      "tokenId": 605,
+      "frequency": 4
+    },
+    {
+      "left": "6c6f63",
+      "right": "6b",
+      "tokenId": 606,
+      "frequency": 4
+    },
+    {
+      "left": "6c65",
+      "right": "67",
+      "tokenId": 607,
+      "frequency": 4
+    },
+    {
+      "left": "6c",
+      "right": "696e",
+      "tokenId": 608,
+      "frequency": 4
+    },
+    {
+      "left": "6c",
+      "right": "20",
+      "tokenId": 609,
+      "frequency": 4
+    },
+    {
+      "left": "6964",
+      "right": "64",
+      "tokenId": 610,
+      "frequency": 4
+    },
+    {
+      "left": "6963",
+      "right": "74696f6e",
+      "tokenId": 611,
+      "frequency": 4
+    },
+    {
+      "left": "67",
+      "right": "657420",
+      "tokenId": 612,
+      "frequency": 4
+    },
+    {
+      "left": "666f72",
+      "right": "6520",
+      "tokenId": 613,
+      "frequency": 4
+    },
+    {
+      "left": "666572656e63",
+      "right": "652c20",
+      "tokenId": 614,
+      "frequency": 4
+    },
+    {
+      "left": "6578",
+      "right": "706f73",
+      "tokenId": 615,
+      "frequency": 4
+    },
+    {
+      "left": "6576616c75",
+      "right": "6174696f6e",
+      "tokenId": 616,
+      "frequency": 4
+    },
+    {
+      "left": "656e63727970",
+      "right": "74656420",
+      "tokenId": 617,
+      "frequency": 4
+    },
+    {
+      "left": "652c20",
+      "right": "64",
+      "tokenId": 618,
+      "frequency": 4
+    },
+    {
+      "left": "6520",
+      "right": "636f6e",
+      "tokenId": 619,
+      "frequency": 4
+    },
+    {
+      "left": "646573",
+      "right": "69676e",
+      "tokenId": 620,
+      "frequency": 4
+    },
+    {
+      "left": "64",
+      "right": "6572",
+      "tokenId": 621,
+      "frequency": 4
+    },
+    {
+      "left": "6372",
+      "right": "69",
+      "tokenId": 622,
+      "frequency": 4
+    },
+    {
+      "left": "6368",
+      "right": "65636b",
+      "tokenId": 623,
+      "frequency": 4
+    },
+    {
+      "left": "63",
+      "right": "7265",
+      "tokenId": 624,
+      "frequency": 4
+    },
+    {
+      "left": "63",
+      "right": "61",
+      "tokenId": 625,
+      "frequency": 4
+    },
+    {
+      "left": "6265",
+      "right": "666f726520",
+      "tokenId": 626,
+      "frequency": 4
+    },
+    {
+      "left": "6174696f6e",
+      "right": "2c20",
+      "tokenId": 627,
+      "frequency": 4
+    },
+    {
+      "left": "616e",
+      "right": "7420",
+      "tokenId": 628,
+      "frequency": 4
+    },
+    {
+      "left": "616e",
+      "right": "63",
+      "tokenId": 629,
+      "frequency": 4
+    },
+    {
+      "left": "616c",
+      "right": "2063",
+      "tokenId": 630,
+      "frequency": 4
+    },
+    {
+      "left": "6163",
+      "right": "68",
+      "tokenId": 631,
+      "frequency": 4
+    },
+    {
+      "left": "6162",
+      "right": "6c65",
+      "tokenId": 632,
+      "frequency": 4
+    },
+    {
+      "left": "6162",
+      "right": "696c6974",
+      "tokenId": 633,
+      "frequency": 4
+    },
+    {
+      "left": "61",
+      "right": "7920",
+      "tokenId": 634,
+      "frequency": 4
+    },
+    {
+      "left": "492073686f756c6420",
+      "right": "6e6f7420",
+      "tokenId": 635,
+      "frequency": 4
+    },
+    {
+      "left": "48",
+      "right": "6f77",
+      "tokenId": 636,
+      "frequency": 4
+    },
+    {
+      "left": "3f0a",
+      "right": "43",
+      "tokenId": 637,
+      "frequency": 4
+    },
+    {
+      "left": "2d",
+      "right": "73",
+      "tokenId": 638,
+      "frequency": 4
+    },
+    {
+      "left": "2073",
+      "right": "696d706c",
+      "tokenId": 639,
+      "frequency": 4
+    },
+    {
+      "left": "2070",
+      "right": "7265",
+      "tokenId": 640,
+      "frequency": 4
+    },
+    {
+      "left": "2070",
+      "right": "61",
+      "tokenId": 641,
+      "frequency": 4
+    },
+    {
+      "left": "2064",
+      "right": "69",
+      "tokenId": 642,
+      "frequency": 4
+    },
+    {
+      "left": "206172",
+      "right": "6520",
+      "tokenId": 643,
+      "frequency": 4
+    },
+    {
+      "left": "2061",
+      "right": "7661696c",
+      "tokenId": 644,
+      "frequency": 4
+    },
+    {
+      "left": "20",
+      "right": "6b",
+      "tokenId": 645,
+      "frequency": 4
+    },
+    {
+      "left": "20",
+      "right": "697320",
+      "tokenId": 646,
+      "frequency": 4
+    },
+    {
+      "left": "20",
+      "right": "3d",
+      "tokenId": 647,
+      "frequency": 4
+    },
+    {
+      "left": "e280",
+      "right": "94",
+      "tokenId": 648,
+      "frequency": 3
+    },
+    {
+      "left": "79",
+      "right": "6f7572",
+      "tokenId": 649,
+      "frequency": 3
+    },
+    {
+      "left": "79",
+      "right": "6e",
+      "tokenId": 650,
+      "frequency": 3
+    },
+    {
+      "left": "79",
+      "right": "2c20616e6420",
+      "tokenId": 651,
+      "frequency": 3
+    },
+    {
+      "left": "79",
+      "right": "2061",
+      "tokenId": 652,
+      "frequency": 3
+    },
+    {
+      "left": "7769746820",
+      "right": "6c6567",
+      "tokenId": 653,
+      "frequency": 3
+    },
+    {
+      "left": "7768",
+      "right": "65",
+      "tokenId": 654,
+      "frequency": 3
+    },
+    {
+      "left": "776865",
+      "right": "74686572",
+      "tokenId": 655,
+      "frequency": 3
+    },
+    {
+      "left": "7765",
+      "right": "696768",
+      "tokenId": 656,
+      "frequency": 3
+    },
+    {
+      "left": "77",
+      "right": "6f",
+      "tokenId": 657,
+      "frequency": 3
+    },
+    {
+      "left": "77",
+      "right": "68617420",
+      "tokenId": 658,
+      "frequency": 3
+    },
+    {
+      "left": "766572",
+      "right": "6966",
+      "tokenId": 659,
+      "frequency": 3
+    },
+    {
+      "left": "76",
+      "right": "61",
+      "tokenId": 660,
+      "frequency": 3
+    },
+    {
+      "left": "7661",
+      "right": "756c",
+      "tokenId": 661,
+      "frequency": 3
+    },
+    {
+      "left": "7573",
+      "right": "6520696e",
+      "tokenId": 662,
+      "frequency": 3
+    },
+    {
+      "left": "7572",
+      "right": "6974",
+      "tokenId": 663,
+      "frequency": 3
+    },
+    {
+      "left": "756e6966696564",
+      "right": "2d",
+      "tokenId": 664,
+      "frequency": 3
+    },
+    {
+      "left": "756e69666965642d",
+      "right": "31",
+      "tokenId": 665,
+      "frequency": 3
+    },
+    {
+      "left": "756e6365727461696e",
+      "right": "747920",
+      "tokenId": 666,
+      "frequency": 3
+    },
+    {
+      "left": "756e",
+      "right": "6c",
+      "tokenId": 667,
+      "frequency": 3
+    },
+    {
+      "left": "756e",
+      "right": "646572",
+      "tokenId": 668,
+      "frequency": 3
+    },
+    {
+      "left": "75",
+      "right": "697368",
+      "tokenId": 669,
+      "frequency": 3
+    },
+    {
+      "left": "75",
+      "right": "616c",
+      "tokenId": 670,
+      "frequency": 3
+    },
+    {
+      "left": "747572",
+      "right": "6e",
+      "tokenId": 671,
+      "frequency": 3
+    },
+    {
+      "left": "747261696e696e672d7265717569",
+      "right": "726564",
+      "tokenId": 672,
+      "frequency": 3
+    },
+    {
+      "left": "7472",
+      "right": "6164",
+      "tokenId": 673,
+      "frequency": 3
+    },
+    {
+      "left": "74726164",
+      "right": "696374696f6e",
+      "tokenId": 674,
+      "frequency": 3
+    },
+    {
+      "left": "746f",
+      "right": "7265",
+      "tokenId": 675,
+      "frequency": 3
+    },
+    {
+      "left": "74696c",
+      "right": "206120",
+      "tokenId": 676,
+      "frequency": 3
+    },
+    {
+      "left": "74686572",
+      "right": "207468",
+      "tokenId": 677,
+      "frequency": 3
+    },
+    {
+      "left": "74686572207468",
+      "right": "616e",
+      "tokenId": 678,
+      "frequency": 3
+    },
+    {
+      "left": "746572",
+      "right": "707265",
+      "tokenId": 679,
+      "frequency": 3
+    },
+    {
+      "left": "7420",
+      "right": "697320",
+      "tokenId": 680,
+      "frequency": 3
+    },
+    {
+      "left": "74",
+      "right": "73",
+      "tokenId": 681,
+      "frequency": 3
+    },
+    {
+      "left": "74",
+      "right": "656e7420",
+      "tokenId": 682,
+      "frequency": 3
+    },
+    {
+      "left": "74",
+      "right": "656e74",
+      "tokenId": 683,
+      "frequency": 3
+    },
+    {
+      "left": "74",
+      "right": "2e",
+      "tokenId": 684,
+      "frequency": 3
+    },
+    {
+      "left": "7377",
+      "right": "6572",
+      "tokenId": 685,
+      "frequency": 3
+    },
+    {
+      "left": "7375",
+      "right": "70706f72",
+      "tokenId": 686,
+      "frequency": 3
+    },
+    {
+      "left": "7374",
+      "right": "6f72",
+      "tokenId": 687,
+      "frequency": 3
+    },
+    {
+      "left": "7374",
+      "right": "61746520",
+      "tokenId": 688,
+      "frequency": 3
+    },
+    {
+      "left": "7370",
+      "right": "6563",
+      "tokenId": 689,
+      "frequency": 3
+    },
+    {
+      "left": "736572",
+      "right": "766572",
+      "tokenId": 690,
+      "frequency": 3
+    },
+    {
+      "left": "7320",
+      "right": "73",
+      "tokenId": 691,
+      "frequency": 3
+    },
+    {
+      "left": "7320",
+      "right": "6f6e",
+      "tokenId": 692,
+      "frequency": 3
+    },
+    {
+      "left": "73",
+      "right": "796e",
+      "tokenId": 693,
+      "frequency": 3
+    },
+    {
+      "left": "73",
+      "right": "6b",
+      "tokenId": 694,
+      "frequency": 3
+    },
+    {
+      "left": "73",
+      "right": "6520",
+      "tokenId": 695,
+      "frequency": 3
+    },
+    {
+      "left": "73",
+      "right": "20616e6420",
+      "tokenId": 696,
+      "frequency": 3
+    },
+    {
+      "left": "726f6d",
+      "right": "20",
+      "tokenId": 697,
+      "frequency": 3
+    },
+    {
+      "left": "726974",
+      "right": "652061",
+      "tokenId": 698,
+      "frequency": 3
+    },
+    {
+      "left": "72657368",
+      "right": "2d",
+      "tokenId": 699,
+      "frequency": 3
+    },
+    {
+      "left": "726573682d",
+      "right": "756e69666965642d31",
+      "tokenId": 700,
+      "frequency": 3
+    },
+    {
+      "left": "72656d",
+      "right": "61696e20",
+      "tokenId": 701,
+      "frequency": 3
+    },
+    {
+      "left": "72656c",
+      "right": "6576",
+      "tokenId": 702,
+      "frequency": 3
+    },
+    {
+      "left": "726564",
+      "right": "656e7469",
+      "tokenId": 703,
+      "frequency": 3
+    },
+    {
+      "left": "726564656e7469",
+      "right": "616c",
+      "tokenId": 704,
+      "frequency": 3
+    },
+    {
+      "left": "7265",
+      "right": "747320",
+      "tokenId": 705,
+      "frequency": 3
+    },
+    {
+      "left": "7265",
+      "right": "67",
+      "tokenId": 706,
+      "frequency": 3
+    },
+    {
+      "left": "7261",
+      "right": "74686572207468616e",
+      "tokenId": 707,
+      "frequency": 3
+    },
+    {
+      "left": "72",
+      "right": "756e",
+      "tokenId": 708,
+      "frequency": 3
+    },
+    {
+      "left": "72",
+      "right": "6f72",
+      "tokenId": 709,
+      "frequency": 3
+    },
+    {
+      "left": "72",
+      "right": "6163",
+      "tokenId": 710,
+      "frequency": 3
+    },
+    {
+      "left": "7075",
+      "right": "7420",
+      "tokenId": 711,
+      "frequency": 3
+    },
+    {
+      "left": "70726f",
+      "right": "62",
+      "tokenId": 712,
+      "frequency": 3
+    },
+    {
+      "left": "7072",
+      "right": "696d",
+      "tokenId": 713,
+      "frequency": 3
+    },
+    {
+      "left": "7072696d",
+      "right": "61727920736f757263",
+      "tokenId": 714,
+      "frequency": 3
+    },
+    {
+      "left": "706c",
+      "right": "61696e",
+      "tokenId": 715,
+      "frequency": 3
+    },
+    {
+      "left": "706c61696e",
+      "right": "7465787420",
+      "tokenId": 716,
+      "frequency": 3
+    },
+    {
+      "left": "70",
+      "right": "6f72",
+      "tokenId": 717,
+      "frequency": 3
+    },
+    {
+      "left": "70",
+      "right": "65",
+      "tokenId": 718,
+      "frequency": 3
+    },
+    {
+      "left": "6f75",
+      "right": "67",
+      "tokenId": 719,
+      "frequency": 3
+    },
+    {
+      "left": "6f7567",
+      "right": "68",
+      "tokenId": 720,
+      "frequency": 3
+    },
+    {
+      "left": "6f72",
+      "right": "6967",
+      "tokenId": 721,
+      "frequency": 3
+    },
+    {
+      "left": "6f726967",
+      "right": "696e",
+      "tokenId": 722,
+      "frequency": 3
+    },
+    {
+      "left": "6f6e",
+      "right": "6c7920",
+      "tokenId": 723,
+      "frequency": 3
+    },
+    {
+      "left": "6f6e",
+      "right": "6520",
+      "tokenId": 724,
+      "frequency": 3
+    },
+    {
+      "left": "6f6e",
+      "right": "2074686520",
+      "tokenId": 725,
+      "frequency": 3
+    },
+    {
+      "left": "6e6f",
+      "right": "77",
+      "tokenId": 726,
+      "frequency": 3
+    },
+    {
+      "left": "6e65",
+      "right": "766572",
+      "tokenId": 727,
+      "frequency": 3
+    },
+    {
+      "left": "6e65",
+      "right": "6564",
+      "tokenId": 728,
+      "frequency": 3
+    },
+    {
+      "left": "6d",
+      "right": "616c",
+      "tokenId": 729,
+      "frequency": 3
+    },
+    {
+      "left": "6d616c",
+      "right": "6c",
+      "tokenId": 730,
+      "frequency": 3
+    },
+    {
+      "left": "6d",
+      "right": "20",
+      "tokenId": 731,
+      "frequency": 3
+    },
+    {
+      "left": "6c6f63",
+      "right": "616c",
+      "tokenId": 732,
+      "frequency": 3
+    },
+    {
+      "left": "697a",
+      "right": "6572",
+      "tokenId": 733,
+      "frequency": 3
+    },
+    {
+      "left": "697374",
+      "right": "696e67",
+      "tokenId": 734,
+      "frequency": 3
+    },
+    {
+      "left": "697374696e67",
+      "right": "75697368",
+      "tokenId": 735,
+      "frequency": 3
+    },
+    {
+      "left": "696e",
+      "right": "74",
+      "tokenId": 736,
+      "frequency": 3
+    },
+    {
+      "left": "696e",
+      "right": "6520",
+      "tokenId": 737,
+      "frequency": 3
+    },
+    {
+      "left": "696d",
+      "right": "61676520",
+      "tokenId": 738,
+      "frequency": 3
+    },
+    {
+      "left": "696669",
+      "right": "656420",
+      "tokenId": 739,
+      "frequency": 3
+    },
+    {
+      "left": "6966",
+      "right": "20",
+      "tokenId": 740,
+      "frequency": 3
+    },
+    {
+      "left": "6964656e746966",
+      "right": "792074686520",
+      "tokenId": 741,
+      "frequency": 3
+    },
+    {
+      "left": "69",
+      "right": "656e74",
+      "tokenId": 742,
+      "frequency": 3
+    },
+    {
+      "left": "66",
+      "right": "756c",
+      "tokenId": 743,
+      "frequency": 3
+    },
+    {
+      "left": "66",
+      "right": "726573682d756e69666965642d31",
+      "tokenId": 744,
+      "frequency": 3
+    },
+    {
+      "left": "66",
+      "right": "6163",
+      "tokenId": 745,
+      "frequency": 3
+    },
+    {
+      "left": "6578",
+      "right": "706c6963",
+      "tokenId": 746,
+      "frequency": 3
+    },
+    {
+      "left": "6578",
+      "right": "706572",
+      "tokenId": 747,
+      "frequency": 3
+    },
+    {
+      "left": "6576",
+      "right": "6963",
+      "tokenId": 748,
+      "frequency": 3
+    },
+    {
+      "left": "657320",
+      "right": "74686520",
+      "tokenId": 749,
+      "frequency": 3
+    },
+    {
+      "left": "6573",
+      "right": "7320",
+      "tokenId": 750,
+      "frequency": 3
+    },
+    {
+      "left": "6573",
+      "right": "2e",
+      "tokenId": 751,
+      "frequency": 3
+    },
+    {
+      "left": "656e",
+      "right": "73",
+      "tokenId": 752,
+      "frequency": 3
+    },
+    {
+      "left": "656d",
+      "right": "656e74",
+      "tokenId": 753,
+      "frequency": 3
+    },
+    {
+      "left": "656d",
+      "right": "62",
+      "tokenId": 754,
+      "frequency": 3
+    },
+    {
+      "left": "656c",
+      "right": "6c",
+      "tokenId": 755,
+      "frequency": 3
+    },
+    {
+      "left": "656420",
+      "right": "746f20",
+      "tokenId": 756,
+      "frequency": 3
+    },
+    {
+      "left": "6564",
+      "right": "2c20",
+      "tokenId": 757,
+      "frequency": 3
+    },
+    {
+      "left": "652073",
+      "right": "6f",
+      "tokenId": 758,
+      "frequency": 3
+    },
+    {
+      "left": "65",
+      "right": "77",
+      "tokenId": 759,
+      "frequency": 3
+    },
+    {
+      "left": "65",
+      "right": "66",
+      "tokenId": 760,
+      "frequency": 3
+    },
+    {
+      "left": "65",
+      "right": "6172",
+      "tokenId": 761,
+      "frequency": 3
+    },
+    {
+      "left": "64657369676e",
+      "right": "656420746f20",
+      "tokenId": 762,
+      "frequency": 3
+    },
+    {
+      "left": "646570656e64",
+      "right": "656e7420",
+      "tokenId": 763,
+      "frequency": 3
+    },
+    {
+      "left": "64617461",
+      "right": "20",
+      "tokenId": 764,
+      "frequency": 3
+    },
+    {
+      "left": "6420",
+      "right": "74686520",
+      "tokenId": 765,
+      "frequency": 3
+    },
+    {
+      "left": "64",
+      "right": "65766963",
+      "tokenId": 766,
+      "frequency": 3
+    },
+    {
+      "left": "637269",
+      "right": "626520",
+      "tokenId": 767,
+      "frequency": 3
+    },
+    {
+      "left": "636f6d",
+      "right": "706c",
+      "tokenId": 768,
+      "frequency": 3
+    },
+    {
+      "left": "6368",
+      "right": "65732074686520",
+      "tokenId": 769,
+      "frequency": 3
+    },
+    {
+      "left": "6368",
+      "right": "616e67",
+      "tokenId": 770,
+      "frequency": 3
+    },
+    {
+      "left": "63",
+      "right": "6f72",
+      "tokenId": 771,
+      "frequency": 3
+    },
+    {
+      "left": "63",
+      "right": "657373",
+      "tokenId": 772,
+      "frequency": 3
+    },
+    {
+      "left": "62",
+      "right": "6163",
+      "tokenId": 773,
+      "frequency": 3
+    },
+    {
+      "left": "626163",
+      "right": "6b",
+      "tokenId": 774,
+      "frequency": 3
+    },
+    {
+      "left": "6174",
+      "right": "636865732074686520",
+      "tokenId": 775,
+      "frequency": 3
+    },
+    {
+      "left": "6173",
+      "right": "6520",
+      "tokenId": 776,
+      "frequency": 3
+    },
+    {
+      "left": "616e",
+      "right": "74",
+      "tokenId": 777,
+      "frequency": 3
+    },
+    {
+      "left": "616e",
+      "right": "6420",
+      "tokenId": 778,
+      "frequency": 3
+    },
+    {
+      "left": "6162696c6974",
+      "right": "7920",
+      "tokenId": 779,
+      "frequency": 3
+    },
+    {
+      "left": "6162",
+      "right": "6c",
+      "tokenId": 780,
+      "frequency": 3
+    },
+    {
+      "left": "5768617420",
+      "right": "73686f756c6420",
+      "tokenId": 781,
+      "frequency": 3
+    },
+    {
+      "left": "5768617420",
+      "right": "697320",
+      "tokenId": 782,
+      "frequency": 3
+    },
+    {
+      "left": "57",
+      "right": "726974652061",
+      "tokenId": 783,
+      "frequency": 3
+    },
+    {
+      "left": "4966",
+      "right": "2074686520",
+      "tokenId": 784,
+      "frequency": 3
+    },
+    {
+      "left": "49",
+      "right": "e28099",
+      "tokenId": 785,
+      "frequency": 3
+    },
+    {
+      "left": "3f0a",
+      "right": "41",
+      "tokenId": 786,
+      "frequency": 3
+    },
+    {
+      "left": "33",
+      "right": "44",
+      "tokenId": 787,
+      "frequency": 3
+    },
+    {
+      "left": "2e0a492063616e",
+      "right": "e280997420",
+      "tokenId": 788,
+      "frequency": 3
+    },
+    {
+      "left": "2e0a",
+      "right": "53",
+      "tokenId": 789,
+      "frequency": 3
+    },
+    {
+      "left": "2c20616e64",
+      "right": "2061",
+      "tokenId": 790,
+      "frequency": 3
+    },
+    {
+      "left": "207468",
+      "right": "617420",
+      "tokenId": 791,
+      "frequency": 3
+    },
+    {
+      "left": "20736563",
+      "right": "7265747320",
+      "tokenId": 792,
+      "frequency": 3
+    },
+    {
+      "left": "206d6f64656c",
+      "right": "20",
+      "tokenId": 793,
+      "frequency": 3
+    },
+    {
+      "left": "2068656c70",
+      "right": "20",
+      "tokenId": 794,
+      "frequency": 3
+    },
+    {
+      "left": "2066",
+      "right": "756e63",
+      "tokenId": 795,
+      "frequency": 3
+    },
+    {
+      "left": "2064",
+      "right": "6f20",
+      "tokenId": 796,
+      "frequency": 3
+    },
+    {
+      "left": "20636f6e",
+      "right": "6669726d",
+      "tokenId": 797,
+      "frequency": 3
+    },
+    {
+      "left": "20636c",
+      "right": "61696d",
+      "tokenId": 798,
+      "frequency": 3
+    },
+    {
+      "left": "206172",
+      "right": "6368",
+      "tokenId": 799,
+      "frequency": 3
+    },
+    {
+      "left": "206162",
+      "right": "6f757420",
+      "tokenId": 800,
+      "frequency": 3
+    },
+    {
+      "left": "2061",
+      "right": "7320",
+      "tokenId": 801,
+      "frequency": 3
+    },
+    {
+      "left": "2031",
+      "right": "2f",
+      "tokenId": 802,
+      "frequency": 3
+    },
+    {
+      "left": "20",
+      "right": "65766964656e636520",
+      "tokenId": 803,
+      "frequency": 3
+    },
+    {
+      "left": "e28099",
+      "right": "7320",
+      "tokenId": 804,
+      "frequency": 2
+    },
+    {
+      "left": "e28099",
+      "right": "73",
+      "tokenId": 805,
+      "frequency": 2
+    },
+    {
+      "left": "796f7520",
+      "right": "7265",
+      "tokenId": 806,
+      "frequency": 2
+    },
+    {
+      "left": "7920616e6420",
+      "right": "636f6e",
+      "tokenId": 807,
+      "frequency": 2
+    },
+    {
+      "left": "7920",
+      "right": "64",
+      "tokenId": 808,
+      "frequency": 2
+    },
+    {
+      "left": "7920",
+      "right": "636f6e",
+      "tokenId": 809,
+      "frequency": 2
+    },
+    {
+      "left": "7920",
+      "right": "467265736820",
+      "tokenId": 810,
+      "frequency": 2
+    },
+    {
+      "left": "79",
+      "right": "7468",
+      "tokenId": 811,
+      "frequency": 2
+    },
+    {
+      "left": "79",
+      "right": "7374",
+      "tokenId": 812,
+      "frequency": 2
+    },
+    {
+      "left": "797374",
+      "right": "656d",
+      "tokenId": 813,
+      "frequency": 2
+    },
+    {
+      "left": "79",
+      "right": "3f0a",
+      "tokenId": 814,
+      "frequency": 2
+    },
+    {
+      "left": "79",
+      "right": "2e20",
+      "tokenId": 815,
+      "frequency": 2
+    },
+    {
+      "left": "78",
+      "right": "706c61696e20",
+      "tokenId": 816,
+      "frequency": 2
+    },
+    {
+      "left": "78",
+      "right": "203d",
+      "tokenId": 817,
+      "frequency": 2
+    },
+    {
+      "left": "776974686f757420",
+      "right": "6578706f73",
+      "tokenId": 818,
+      "frequency": 2
+    },
+    {
+      "left": "776974686f7574206578706f73",
+      "right": "696e6720",
+      "tokenId": 819,
+      "frequency": 2
+    },
+    {
+      "left": "77697468206c6567",
+      "right": "69",
+      "tokenId": 820,
+      "frequency": 2
+    },
+    {
+      "left": "77697468206c656769",
+      "right": "74696d",
+      "tokenId": 821,
+      "frequency": 2
+    },
+    {
+      "left": "77697468206c65676974696d",
+      "right": "61746520",
+      "tokenId": 822,
+      "frequency": 2
+    },
+    {
+      "left": "77686574686572",
+      "right": "2074686520",
+      "tokenId": 823,
+      "frequency": 2
+    },
+    {
+      "left": "7768656e",
+      "right": "20617661696c",
+      "tokenId": 824,
+      "frequency": 2
+    },
+    {
+      "left": "7768",
+      "right": "6963",
+      "tokenId": 825,
+      "frequency": 2
+    },
+    {
+      "left": "77686963",
+      "right": "68",
+      "tokenId": 826,
+      "frequency": 2
+    },
+    {
+      "left": "7768",
+      "right": "6174",
+      "tokenId": 827,
+      "frequency": 2
+    },
+    {
+      "left": "77686174",
+      "right": "206120",
+      "tokenId": 828,
+      "frequency": 2
+    },
+    {
+      "left": "7765696768",
+      "right": "7473",
+      "tokenId": 829,
+      "frequency": 2
+    },
+    {
+      "left": "7761",
+      "right": "7320",
+      "tokenId": 830,
+      "frequency": 2
+    },
+    {
+      "left": "7669",
+      "right": "6f72",
+      "tokenId": 831,
+      "frequency": 2
+    },
+    {
+      "left": "7669",
+      "right": "6577",
+      "tokenId": 832,
+      "frequency": 2
+    },
+    {
+      "left": "76657273",
+      "right": "7573",
+      "tokenId": 833,
+      "frequency": 2
+    },
+    {
+      "left": "76657273",
+      "right": "69",
+      "tokenId": 834,
+      "frequency": 2
+    },
+    {
+      "left": "76657273",
+      "right": "6174696f6e",
+      "tokenId": 835,
+      "frequency": 2
+    },
+    {
+      "left": "7665726966",
+      "right": "6963",
+      "tokenId": 836,
+      "frequency": 2
+    },
+    {
+      "left": "76657269666963",
+      "right": "6174696f6e",
+      "tokenId": 837,
+      "frequency": 2
+    },
+    {
+      "left": "766572",
+      "right": "696669656420",
+      "tokenId": 838,
+      "frequency": 2
+    },
+    {
+      "left": "766572",
+      "right": "6167",
+      "tokenId": 839,
+      "frequency": 2
+    },
+    {
+      "left": "7665726167",
+      "right": "652073",
+      "tokenId": 840,
+      "frequency": 2
+    },
+    {
+      "left": "7665726167652073",
+      "right": "7065",
+      "tokenId": 841,
+      "frequency": 2
+    },
+    {
+      "left": "7661756c",
+      "right": "7420697320",
+      "tokenId": 842,
+      "frequency": 2
+    },
+    {
+      "left": "76",
+      "right": "6f",
+      "tokenId": 843,
+      "frequency": 2
+    },
+    {
+      "left": "76",
+      "right": "6973",
+      "tokenId": 844,
+      "frequency": 2
+    },
+    {
+      "left": "76",
+      "right": "656e7420",
+      "tokenId": 845,
+      "frequency": 2
+    },
+    {
+      "left": "75736572",
+      "right": "2064617461",
+      "tokenId": 846,
+      "frequency": 2
+    },
+    {
+      "left": "75736520696e",
+      "right": "20",
+      "tokenId": 847,
+      "frequency": 2
+    },
+    {
+      "left": "75736520696e20",
+      "right": "706c61696e20",
+      "tokenId": 848,
+      "frequency": 2
+    },
+    {
+      "left": "75736520696e20706c61696e20",
+      "right": "6c",
+      "tokenId": 849,
+      "frequency": 2
+    },
+    {
+      "left": "75736520696e20706c61696e206c",
+      "right": "616e67",
+      "tokenId": 850,
+      "frequency": 2
+    },
+    {
+      "left": "75736520696e20706c61696e206c616e67",
+      "right": "75",
+      "tokenId": 851,
+      "frequency": 2
+    },
+    {
+      "left": "75736520696e20706c61696e206c616e6775",
+      "right": "6167",
+      "tokenId": 852,
+      "frequency": 2
+    },
+    {
+      "left": "7573",
+      "right": "7420",
+      "tokenId": 853,
+      "frequency": 2
+    },
+    {
+      "left": "7573",
+      "right": "696f6e",
+      "tokenId": 854,
+      "frequency": 2
+    },
+    {
+      "left": "757265",
+      "right": "6420",
+      "tokenId": 855,
+      "frequency": 2
+    },
+    {
+      "left": "7572",
+      "right": "6520",
+      "tokenId": 856,
+      "frequency": 2
+    },
+    {
+      "left": "756e696669",
+      "right": "656420",
+      "tokenId": 857,
+      "frequency": 2
+    },
+    {
+      "left": "756e6365727461696e747920",
+      "right": "726174686572207468616e",
+      "tokenId": 858,
+      "frequency": 2
+    },
+    {
+      "left": "756e",
+      "right": "74696c206120",
+      "tokenId": 859,
+      "frequency": 2
+    },
+    {
+      "left": "756e",
+      "right": "737570706f72",
+      "tokenId": 860,
+      "frequency": 2
+    },
+    {
+      "left": "756d",
+      "right": "6d",
+      "tokenId": 861,
+      "frequency": 2
+    },
+    {
+      "left": "7564",
+      "right": "69",
+      "tokenId": 862,
+      "frequency": 2
+    },
+    {
+      "left": "75",
+      "right": "74",
+      "tokenId": 863,
+      "frequency": 2
+    },
+    {
+      "left": "7475726e",
+      "right": "2074686520",
+      "tokenId": 864,
+      "frequency": 2
+    },
+    {
+      "left": "747261696e696e672d7265717569726564",
+      "right": "2e",
+      "tokenId": 865,
+      "frequency": 2
+    },
+    {
+      "left": "747261696e",
+      "right": "656420",
+      "tokenId": 866,
+      "frequency": 2
+    },
+    {
+      "left": "747261696e",
+      "right": "20",
+      "tokenId": 867,
+      "frequency": 2
+    },
+    {
+      "left": "7472",
+      "right": "7563",
+      "tokenId": 868,
+      "frequency": 2
+    },
+    {
+      "left": "7472",
+      "right": "6963",
+      "tokenId": 869,
+      "frequency": 2
+    },
+    {
+      "left": "74726963",
+      "right": "7420",
+      "tokenId": 870,
+      "frequency": 2
+    },
+    {
+      "left": "746f6f6c",
+      "right": "7320",
+      "tokenId": 871,
+      "frequency": 2
+    },
+    {
+      "left": "746f20",
+      "right": "67657420",
+      "tokenId": 872,
+      "frequency": 2
+    },
+    {
+      "left": "746f",
+      "right": "6d",
+      "tokenId": 873,
+      "frequency": 2
+    },
+    {
+      "left": "746f",
+      "right": "6b",
+      "tokenId": 874,
+      "frequency": 2
+    },
+    {
+      "left": "746f6b",
+      "right": "656e",
+      "tokenId": 875,
+      "frequency": 2
+    },
+    {
+      "left": "746f6b656e",
+      "right": "697a6572",
+      "tokenId": 876,
+      "frequency": 2
+    },
+    {
+      "left": "74696f6e20",
+      "right": "697320",
+      "tokenId": 877,
+      "frequency": 2
+    },
+    {
+      "left": "74696f6e",
+      "right": "2c20",
+      "tokenId": 878,
+      "frequency": 2
+    },
+    {
+      "left": "74696c",
+      "right": "6c20",
+      "tokenId": 879,
+      "frequency": 2
+    },
+    {
+      "left": "7469",
+      "right": "6d65",
+      "tokenId": 880,
+      "frequency": 2
+    },
+    {
+      "left": "746865",
+      "right": "746963",
+      "tokenId": 881,
+      "frequency": 2
+    },
+    {
+      "left": "7468",
+      "right": "6f64",
+      "tokenId": 882,
+      "frequency": 2
+    },
+    {
+      "left": "74657874",
+      "right": "2c20",
+      "tokenId": 883,
+      "frequency": 2
+    },
+    {
+      "left": "746572",
+      "right": "6e",
+      "tokenId": 884,
+      "frequency": 2
+    },
+    {
+      "left": "74656e7420",
+      "right": "697320",
+      "tokenId": 885,
+      "frequency": 2
+    },
+    {
+      "left": "74",
+      "right": "776f",
+      "tokenId": 886,
+      "frequency": 2
+    },
+    {
+      "left": "74",
+      "right": "696e6720",
+      "tokenId": 887,
+      "frequency": 2
+    },
+    {
+      "left": "74",
+      "right": "696e67",
+      "tokenId": 888,
+      "frequency": 2
+    },
+    {
+      "left": "74",
+      "right": "6573",
+      "tokenId": 889,
+      "frequency": 2
+    },
+    {
+      "left": "746573",
+      "right": "747320",
+      "tokenId": 890,
+      "frequency": 2
+    },
+    {
+      "left": "74",
+      "right": "6173",
+      "tokenId": 891,
+      "frequency": 2
+    },
+    {
+      "left": "746173",
+      "right": "6b",
+      "tokenId": 892,
+      "frequency": 2
+    },
+    {
+      "left": "74",
+      "right": "206120",
+      "tokenId": 893,
+      "frequency": 2
+    },
+    {
+      "left": "73796e",
+      "right": "746865746963",
+      "tokenId": 894,
+      "frequency": 2
+    },
+    {
+      "left": "73746f72",
+      "right": "6167",
+      "tokenId": 895,
+      "frequency": 2
+    },
+    {
+      "left": "7374",
+      "right": "7564",
+      "tokenId": 896,
+      "frequency": 2
+    },
+    {
+      "left": "7374",
+      "right": "6570",
+      "tokenId": 897,
+      "frequency": 2
+    },
+    {
+      "left": "7370",
+      "right": "6163",
+      "tokenId": 898,
+      "frequency": 2
+    },
+    {
+      "left": "736f757263",
+      "right": "65732c20",
+      "tokenId": 899,
+      "frequency": 2
+    },
+    {
+      "left": "736f",
+      "right": "2074686520",
+      "tokenId": 900,
+      "frequency": 2
+    },
+    {
+      "left": "73686f756c6420",
+      "right": "6e6f7420",
+      "tokenId": 901,
+      "frequency": 2
+    },
+    {
+      "left": "7368",
+      "right": "6f",
+      "tokenId": 902,
+      "frequency": 2
+    },
+    {
+      "left": "7368",
+      "right": "6970",
+      "tokenId": 903,
+      "frequency": 2
+    },
+    {
+      "left": "736572",
+      "right": "76",
+      "tokenId": 904,
+      "frequency": 2
+    },
+    {
+      "left": "732074686520",
+      "right": "6d",
+      "tokenId": 905,
+      "frequency": 2
+    },
+    {
+      "left": "73",
+      "right": "746f7265",
+      "tokenId": 906,
+      "frequency": 2
+    },
+    {
+      "left": "73",
+      "right": "7420",
+      "tokenId": 907,
+      "frequency": 2
+    },
+    {
+      "left": "73",
+      "right": "6d616c6c",
+      "tokenId": 908,
+      "frequency": 2
+    },
+    {
+      "left": "736d616c6c",
+      "right": "65737420",
+      "tokenId": 909,
+      "frequency": 2
+    },
+    {
+      "left": "73",
+      "right": "6973",
+      "tokenId": 910,
+      "frequency": 2
+    },
+    {
+      "left": "73",
+      "right": "63",
+      "tokenId": 911,
+      "frequency": 2
+    },
+    {
+      "left": "7363",
+      "right": "6f70",
+      "tokenId": 912,
+      "frequency": 2
+    },
+    {
+      "left": "73",
+      "right": "616d",
+      "tokenId": 913,
+      "frequency": 2
+    },
+    {
+      "left": "73",
+      "right": "61",
+      "tokenId": 914,
+      "frequency": 2
+    },
+    {
+      "left": "7361",
+      "right": "66",
+      "tokenId": 915,
+      "frequency": 2
+    },
+    {
+      "left": "73",
+      "right": "3f0a",
+      "tokenId": 916,
+      "frequency": 2
+    },
+    {
+      "left": "73",
+      "right": "2e0a492063616e",
+      "tokenId": 917,
+      "frequency": 2
+    },
+    {
+      "left": "73",
+      "right": "2c",
+      "tokenId": 918,
+      "frequency": 2
+    },
+    {
+      "left": "73",
+      "right": "2061",
+      "tokenId": 919,
+      "frequency": 2
+    },
+    {
+      "left": "72756e",
+      "right": "20",
+      "tokenId": 920,
+      "frequency": 2
+    },
+    {
+      "left": "726573",
+      "right": "747269637420",
+      "tokenId": 921,
+      "frequency": 2
+    },
+    {
+      "left": "726573",
+      "right": "7420",
+      "tokenId": 922,
+      "frequency": 2
+    },
+    {
+      "left": "726573",
+      "right": "656e74",
+      "tokenId": 923,
+      "frequency": 2
+    },
+    {
+      "left": "726573656e74",
+      "right": "696e67",
+      "tokenId": 924,
+      "frequency": 2
+    },
+    {
+      "left": "726573656e74696e67",
+      "right": "20616e20",
+      "tokenId": 925,
+      "frequency": 2
+    },
+    {
+      "left": "726573656e74696e6720616e20",
+      "right": "756e737570706f72",
+      "tokenId": 926,
+      "frequency": 2
+    },
+    {
+      "left": "72657175",
+      "right": "657374",
+      "tokenId": 927,
+      "frequency": 2
+    },
+    {
+      "left": "72656d61696e20",
+      "right": "747261696e696e672d72657175697265642e",
+      "tokenId": 928,
+      "frequency": 2
+    },
+    {
+      "left": "72656c6576",
+      "right": "616e7420",
+      "tokenId": 929,
+      "frequency": 2
+    },
+    {
+      "left": "72656c",
+      "right": "69",
+      "tokenId": 930,
+      "frequency": 2
+    },
+    {
+      "left": "72656c69",
+      "right": "61626c6520",
+      "tokenId": 931,
+      "frequency": 2
+    },
+    {
+      "left": "72656c",
+      "right": "6174696f6e",
+      "tokenId": 932,
+      "frequency": 2
+    },
+    {
+      "left": "726567",
+      "right": "697374",
+      "tokenId": 933,
+      "frequency": 2
+    },
+    {
+      "left": "726567697374",
+      "right": "657265",
+      "tokenId": 934,
+      "frequency": 2
+    },
+    {
+      "left": "726567697374657265",
+      "right": "64",
+      "tokenId": 935,
+      "frequency": 2
+    },
+    {
+      "left": "7265",
+      "right": "706f72",
+      "tokenId": 936,
+      "frequency": 2
+    },
+    {
+      "left": "7265",
+      "right": "6e",
+      "tokenId": 937,
+      "frequency": 2
+    },
+    {
+      "left": "7265",
+      "right": "6420",
+      "tokenId": 938,
+      "frequency": 2
+    },
+    {
+      "left": "7265",
+      "right": "6173",
+      "tokenId": 939,
+      "frequency": 2
+    },
+    {
+      "left": "72656173",
+      "right": "6f6e",
+      "tokenId": 940,
+      "frequency": 2
+    },
+    {
+      "left": "726163",
+      "right": "6520636f6e",
+      "tokenId": 941,
+      "frequency": 2
+    },
+    {
+      "left": "7261636520636f6e",
+      "right": "64",
+      "tokenId": 942,
+      "frequency": 2
+    },
+    {
+      "left": "7261636520636f6e64",
+      "right": "69",
+      "tokenId": 943,
+      "frequency": 2
+    },
+    {
+      "left": "7261636520636f6e6469",
+      "right": "74696f6e20",
+      "tokenId": 944,
+      "frequency": 2
+    },
+    {
+      "left": "72",
+      "right": "6f77",
+      "tokenId": 945,
+      "frequency": 2
+    },
+    {
+      "left": "72",
+      "right": "6f6e",
+      "tokenId": 946,
+      "frequency": 2
+    },
+    {
+      "left": "72",
+      "right": "6f",
+      "tokenId": 947,
+      "frequency": 2
+    },
+    {
+      "left": "7175",
+      "right": "6573",
+      "tokenId": 948,
+      "frequency": 2
+    },
+    {
+      "left": "7075",
+      "right": "74",
+      "tokenId": 949,
+      "frequency": 2
+    },
+    {
+      "left": "70726f766964",
+      "right": "6572",
+      "tokenId": 950,
+      "frequency": 2
+    },
+    {
+      "left": "70726f766964",
+      "right": "6564",
+      "tokenId": 951,
+      "frequency": 2
+    },
+    {
+      "left": "70726f76",
+      "right": "656e",
+      "tokenId": 952,
+      "frequency": 2
+    },
+    {
+      "left": "70726f76656e",
+      "right": "616e63",
+      "tokenId": 953,
+      "frequency": 2
+    },
+    {
+      "left": "70726f647563",
+      "right": "74696f6e",
+      "tokenId": 954,
+      "frequency": 2
+    },
+    {
+      "left": "70726f647563",
+      "right": "6520",
+      "tokenId": 955,
+      "frequency": 2
+    },
+    {
+      "left": "70726f62",
+      "right": "6162696c69747920",
+      "tokenId": 956,
+      "frequency": 2
+    },
+    {
+      "left": "7072697661746520",
+      "right": "6d656d6f72",
+      "tokenId": 957,
+      "frequency": 2
+    },
+    {
+      "left": "7072696d61727920736f757263",
+      "right": "6520",
+      "tokenId": 958,
+      "frequency": 2
+    },
+    {
+      "left": "7072",
+      "right": "696e74",
+      "tokenId": 959,
+      "frequency": 2
+    },
+    {
+      "left": "7070",
+      "right": "656e",
+      "tokenId": 960,
+      "frequency": 2
+    },
+    {
+      "left": "7070656e",
+      "right": "7320",
+      "tokenId": 961,
+      "frequency": 2
+    },
+    {
+      "left": "706f73",
+      "right": "6974",
+      "tokenId": 962,
+      "frequency": 2
+    },
+    {
+      "left": "706f",
+      "right": "6c6963",
+      "tokenId": 963,
+      "frequency": 2
+    },
+    {
+      "left": "706c",
+      "right": "7920",
+      "tokenId": 964,
+      "frequency": 2
+    },
+    {
+      "left": "706c",
+      "right": "6f",
+      "tokenId": 965,
+      "frequency": 2
+    },
+    {
+      "left": "706572",
+      "right": "6174696f6e",
+      "tokenId": 966,
+      "frequency": 2
+    },
+    {
+      "left": "706172",
+      "right": "6520",
+      "tokenId": 967,
+      "frequency": 2
+    },
+    {
+      "left": "70",
+      "right": "68",
+      "tokenId": 968,
+      "frequency": 2
+    },
+    {
+      "left": "70",
+      "right": "6563",
+      "tokenId": 969,
+      "frequency": 2
+    },
+    {
+      "left": "6f756e",
+      "right": "7420",
+      "tokenId": 970,
+      "frequency": 2
+    },
+    {
+      "left": "6f75",
+      "right": "74206120",
+      "tokenId": 971,
+      "frequency": 2
+    },
+    {
+      "left": "6f726b",
+      "right": "73706163",
+      "tokenId": 972,
+      "frequency": 2
+    },
+    {
+      "left": "6f726967696e",
+      "right": "616c20",
+      "tokenId": 973,
+      "frequency": 2
+    },
+    {
+      "left": "6f72",
+      "right": "67",
+      "tokenId": 974,
+      "frequency": 2
+    },
+    {
+      "left": "6f7267",
+      "right": "616e",
+      "tokenId": 975,
+      "frequency": 2
+    },
+    {
+      "left": "6f7267616e",
+      "right": "697a",
+      "tokenId": 976,
+      "frequency": 2
+    },
+    {
+      "left": "6f72",
+      "right": "6520",
+      "tokenId": 977,
+      "frequency": 2
+    },
+    {
+      "left": "6f6e",
+      "right": "6c79",
+      "tokenId": 978,
+      "frequency": 2
+    },
+    {
+      "left": "6f6e",
+      "right": "652e",
+      "tokenId": 979,
+      "frequency": 2
+    },
+    {
+      "left": "6f6e",
+      "right": "65",
+      "tokenId": 980,
+      "frequency": 2
+    },
+    {
+      "left": "6f6e",
+      "right": "64",
+      "tokenId": 981,
+      "frequency": 2
+    },
+    {
+      "left": "6f6e64",
+      "right": "61727920736f757263",
+      "tokenId": 982,
+      "frequency": 2
+    },
+    {
+      "left": "6f6d",
+      "right": "707574",
+      "tokenId": 983,
+      "frequency": 2
+    },
+    {
+      "left": "6f6d",
+      "right": "65",
+      "tokenId": 984,
+      "frequency": 2
+    },
+    {
+      "left": "6f6d",
+      "right": "61696e",
+      "tokenId": 985,
+      "frequency": 2
+    },
+    {
+      "left": "6f66",
+      "right": "2074686520",
+      "tokenId": 986,
+      "frequency": 2
+    },
+    {
+      "left": "6f66",
+      "right": "206120",
+      "tokenId": 987,
+      "frequency": 2
+    },
+    {
+      "left": "6f66",
+      "right": "20",
+      "tokenId": 988,
+      "frequency": 2
+    },
+    {
+      "left": "6f64",
+      "right": "652e",
+      "tokenId": 989,
+      "frequency": 2
+    },
+    {
+      "left": "6f62",
+      "right": "73657276",
+      "tokenId": 990,
+      "frequency": 2
+    },
+    {
+      "left": "6f",
+      "right": "73",
+      "tokenId": 991,
+      "frequency": 2
+    },
+    {
+      "left": "6f",
+      "right": "7065726174696f6e",
+      "tokenId": 992,
+      "frequency": 2
+    },
+    {
+      "left": "6f",
+      "right": "6b",
+      "tokenId": 993,
+      "frequency": 2
+    },
+    {
+      "left": "6f",
+      "right": "657320",
+      "tokenId": 994,
+      "frequency": 2
+    },
+    {
+      "left": "6f657320",
+      "right": "6e6f7420",
+      "tokenId": 995,
+      "frequency": 2
+    },
+    {
+      "left": "6e6f7420",
+      "right": "626520",
+      "tokenId": 996,
+      "frequency": 2
+    },
+    {
+      "left": "6e6f",
+      "right": "736973",
+      "tokenId": 997,
+      "frequency": 2
+    },
+    {
+      "left": "6e65766572",
+      "right": "2073",
+      "tokenId": 998,
+      "frequency": 2
+    },
+    {
+      "left": "6e656564",
+      "right": "65642e",
+      "tokenId": 999,
+      "frequency": 2
+    },
+    {
+      "left": "6d65",
+      "right": "74686f64",
+      "tokenId": 1000,
+      "frequency": 2
+    },
+    {
+      "left": "6d65",
+      "right": "6173",
+      "tokenId": 1001,
+      "frequency": 2
+    },
+    {
+      "left": "6d20",
+      "right": "467265736820",
+      "tokenId": 1002,
+      "frequency": 2
+    },
+    {
+      "left": "6d20467265736820",
+      "right": "4149",
+      "tokenId": 1003,
+      "frequency": 2
+    },
+    {
+      "left": "6d",
+      "right": "616b",
+      "tokenId": 1004,
+      "frequency": 2
+    },
+    {
+      "left": "6c6963",
+      "right": "656e73",
+      "tokenId": 1005,
+      "frequency": 2
+    },
+    {
+      "left": "6c6520",
+      "right": "656c",
+      "tokenId": 1006,
+      "frequency": 2
+    },
+    {
+      "left": "6c6520656c",
+      "right": "656d656e74",
+      "tokenId": 1007,
+      "frequency": 2
+    },
+    {
+      "left": "6c65",
+      "right": "61736520",
+      "tokenId": 1008,
+      "frequency": 2
+    },
+    {
+      "left": "6c",
+      "right": "6c",
+      "tokenId": 1009,
+      "frequency": 2
+    },
+    {
+      "left": "6c",
+      "right": "6970",
+      "tokenId": 1010,
+      "frequency": 2
+    },
+    {
+      "left": "6c",
+      "right": "6172",
+      "tokenId": 1011,
+      "frequency": 2
+    },
+    {
+      "left": "6b",
+      "right": "6e6f77",
+      "tokenId": 1012,
+      "frequency": 2
+    },
+    {
+      "left": "697a",
+      "right": "652c20",
+      "tokenId": 1013,
+      "frequency": 2
+    },
+    {
+      "left": "697a",
+      "right": "6520",
+      "tokenId": 1014,
+      "frequency": 2
+    },
+    {
+      "left": "697a",
+      "right": "6174696f6e2c20",
+      "tokenId": 1015,
+      "frequency": 2
+    },
+    {
+      "left": "697420",
+      "right": "77697468",
+      "tokenId": 1016,
+      "frequency": 2
+    },
+    {
+      "left": "6974",
+      "right": "6563",
+      "tokenId": 1017,
+      "frequency": 2
+    },
+    {
+      "left": "697368",
+      "right": "656420",
+      "tokenId": 1018,
+      "frequency": 2
+    },
+    {
+      "left": "6973",
+      "right": "6f6c",
+      "tokenId": 1019,
+      "frequency": 2
+    },
+    {
+      "left": "6973",
+      "right": "20617661696c",
+      "tokenId": 1020,
+      "frequency": 2
+    },
+    {
+      "left": "697320617661696c",
+      "right": "61626c65",
+      "tokenId": 1021,
+      "frequency": 2
+    },
+    {
+      "left": "6970",
+      "right": "74696f6e20",
+      "tokenId": 1022,
+      "frequency": 2
+    },
+    {
+      "left": "696e6720",
+      "right": "697320",
+      "tokenId": 1023,
+      "frequency": 2
+    },
+    {
+      "left": "696e67",
+      "right": "2073",
+      "tokenId": 1024,
+      "frequency": 2
+    },
+    {
+      "left": "696e67",
+      "right": "20636f6e",
+      "tokenId": 1025,
+      "frequency": 2
+    },
+    {
+      "left": "696e6720636f6e",
+      "right": "746578742c20",
+      "tokenId": 1026,
+      "frequency": 2
+    },
+    {
+      "left": "696e",
+      "right": "6963",
+      "tokenId": 1027,
+      "frequency": 2
+    },
+    {
+      "left": "696e",
+      "right": "642074686520",
+      "tokenId": 1028,
+      "frequency": 2
+    },
+    {
+      "left": "6964656e7469",
+      "right": "747920",
+      "tokenId": 1029,
+      "frequency": 2
+    },
+    {
+      "left": "696464",
+      "right": "6c6520656c656d656e74",
+      "tokenId": 1030,
+      "frequency": 2
+    },
+    {
+      "left": "696464",
+      "right": "656e",
+      "tokenId": 1031,
+      "frequency": 2
+    },
+    {
+      "left": "6964",
+      "right": "6520",
+      "tokenId": 1032,
+      "frequency": 2
+    },
+    {
+      "left": "6963",
+      "right": "616c",
+      "tokenId": 1033,
+      "frequency": 2
+    },
+    {
+      "left": "69",
+      "right": "656e7420",
+      "tokenId": 1034,
+      "frequency": 2
+    },
+    {
+      "left": "68617368",
+      "right": "6573",
+      "tokenId": 1035,
+      "frequency": 2
+    },
+    {
+      "left": "68617368",
+      "right": "2066756e63",
+      "tokenId": 1036,
+      "frequency": 2
+    },
+    {
+      "left": "6861",
+      "right": "76696f72",
+      "tokenId": 1037,
+      "frequency": 2
+    },
+    {
+      "left": "6861",
+      "right": "7320",
+      "tokenId": 1038,
+      "frequency": 2
+    },
+    {
+      "left": "6861",
+      "right": "7070656e7320",
+      "tokenId": 1039,
+      "frequency": 2
+    },
+    {
+      "left": "67",
+      "right": "65737420",
+      "tokenId": 1040,
+      "frequency": 2
+    },
+    {
+      "left": "67",
+      "right": "6520",
+      "tokenId": 1041,
+      "frequency": 2
+    },
+    {
+      "left": "66756c",
+      "right": "6c7920",
+      "tokenId": 1042,
+      "frequency": 2
+    },
+    {
+      "left": "666f72",
+      "right": "206120",
+      "tokenId": 1043,
+      "frequency": 2
+    },
+    {
+      "left": "666972",
+      "right": "7374",
+      "tokenId": 1044,
+      "frequency": 2
+    },
+    {
+      "left": "6669",
+      "right": "78",
+      "tokenId": 1045,
+      "frequency": 2
+    },
+    {
+      "left": "6669",
+      "right": "6c6520",
+      "tokenId": 1046,
+      "frequency": 2
+    },
+    {
+      "left": "666572656e63",
+      "right": "6520",
+      "tokenId": 1047,
+      "frequency": 2
+    },
+    {
+      "left": "666163",
+      "right": "742e",
+      "tokenId": 1048,
+      "frequency": 2
+    },
+    {
+      "left": "66",
+      "right": "746572",
+      "tokenId": 1049,
+      "frequency": 2
+    },
+    {
+      "left": "66",
+      "right": "726f6d20696e",
+      "tokenId": 1050,
+      "frequency": 2
+    },
+    {
+      "left": "66",
+      "right": "6974",
+      "tokenId": 1051,
+      "frequency": 2
+    },
+    {
+      "left": "66",
+      "right": "6572",
+      "tokenId": 1052,
+      "frequency": 2
+    },
+    {
+      "left": "66",
+      "right": "61696c",
+      "tokenId": 1053,
+      "frequency": 2
+    },
+    {
+      "left": "6578706c6963",
+      "right": "697420",
+      "tokenId": 1054,
+      "frequency": 2
+    },
+    {
+      "left": "6578706572",
+      "right": "7420",
+      "tokenId": 1055,
+      "frequency": 2
+    },
+    {
+      "left": "6578",
+      "right": "61637420",
+      "tokenId": 1056,
+      "frequency": 2
+    },
+    {
+      "left": "6574",
+      "right": "6520",
+      "tokenId": 1057,
+      "frequency": 2
+    },
+    {
+      "left": "6574",
+      "right": "61696c",
+      "tokenId": 1058,
+      "frequency": 2
+    },
+    {
+      "left": "6573",
+      "right": "732074686520",
+      "tokenId": 1059,
+      "frequency": 2
+    },
+    {
+      "left": "6573",
+      "right": "2061",
+      "tokenId": 1060,
+      "frequency": 2
+    },
+    {
+      "left": "6572",
+      "right": "766572",
+      "tokenId": 1061,
+      "frequency": 2
+    },
+    {
+      "left": "6572",
+      "right": "726f72",
+      "tokenId": 1062,
+      "frequency": 2
+    },
+    {
+      "left": "6572",
+      "right": "61746520",
+      "tokenId": 1063,
+      "frequency": 2
+    },
+    {
+      "left": "6572",
+      "right": "2c20",
+      "tokenId": 1064,
+      "frequency": 2
+    },
+    {
+      "left": "6572",
+      "right": "206d6f64656c",
+      "tokenId": 1065,
+      "frequency": 2
+    },
+    {
+      "left": "656e74",
+      "right": "2e20",
+      "tokenId": 1066,
+      "frequency": 2
+    },
+    {
+      "left": "656e64",
+      "right": "6172",
+      "tokenId": 1067,
+      "frequency": 2
+    },
+    {
+      "left": "656e",
+      "right": "73686f",
+      "tokenId": 1068,
+      "frequency": 2
+    },
+    {
+      "left": "656e",
+      "right": "6f756768",
+      "tokenId": 1069,
+      "frequency": 2
+    },
+    {
+      "left": "656e",
+      "right": "67",
+      "tokenId": 1070,
+      "frequency": 2
+    },
+    {
+      "left": "656e",
+      "right": "20",
+      "tokenId": 1071,
+      "frequency": 2
+    },
+    {
+      "left": "656d62",
+      "right": "6572",
+      "tokenId": 1072,
+      "frequency": 2
+    },
+    {
+      "left": "656d",
+      "right": "61696c",
+      "tokenId": 1073,
+      "frequency": 2
+    },
+    {
+      "left": "656d",
+      "right": "2c20",
+      "tokenId": 1074,
+      "frequency": 2
+    },
+    {
+      "left": "656c6c",
+      "right": "206d6520",
+      "tokenId": 1075,
+      "frequency": 2
+    },
+    {
+      "left": "656c",
+      "right": "65746520",
+      "tokenId": 1076,
+      "frequency": 2
+    },
+    {
+      "left": "656c",
+      "right": "64",
+      "tokenId": 1077,
+      "frequency": 2
+    },
+    {
+      "left": "656420",
+      "right": "70",
+      "tokenId": 1078,
+      "frequency": 2
+    },
+    {
+      "left": "656420",
+      "right": "636c",
+      "tokenId": 1079,
+      "frequency": 2
+    },
+    {
+      "left": "6564",
+      "right": "6963616c",
+      "tokenId": 1080,
+      "frequency": 2
+    },
+    {
+      "left": "6564",
+      "right": "676520",
+      "tokenId": 1081,
+      "frequency": 2
+    },
+    {
+      "left": "6564",
+      "right": "20616e",
+      "tokenId": 1082,
+      "frequency": 2
+    },
+    {
+      "left": "6564",
+      "right": "2061",
+      "tokenId": 1083,
+      "frequency": 2
+    },
+    {
+      "left": "652e20",
+      "right": "50",
+      "tokenId": 1084,
+      "frequency": 2
+    },
+    {
+      "left": "6520736f",
+      "right": "2074686520",
+      "tokenId": 1085,
+      "frequency": 2
+    },
+    {
+      "left": "652073",
+      "right": "6572766572",
+      "tokenId": 1086,
+      "frequency": 2
+    },
+    {
+      "left": "6520696e",
+      "right": "666572656e636520",
+      "tokenId": 1087,
+      "frequency": 2
+    },
+    {
+      "left": "6520636f6e",
+      "right": "74656e74",
+      "tokenId": 1088,
+      "frequency": 2
+    },
+    {
+      "left": "6520",
+      "right": "6265666f726520",
+      "tokenId": 1089,
+      "frequency": 2
+    },
+    {
+      "left": "65",
+      "right": "79",
+      "tokenId": 1090,
+      "frequency": 2
+    },
+    {
+      "left": "65",
+      "right": "6564",
+      "tokenId": 1091,
+      "frequency": 2
+    },
+    {
+      "left": "65",
+      "right": "6164",
+      "tokenId": 1092,
+      "frequency": 2
+    },
+    {
+      "left": "65",
+      "right": "2c",
+      "tokenId": 1093,
+      "frequency": 2
+    },
+    {
+      "left": "64657369676e656420746f20",
+      "right": "626520",
+      "tokenId": 1094,
+      "frequency": 2
+    },
+    {
+      "left": "646570656e64",
+      "right": "73206f6e",
+      "tokenId": 1095,
+      "frequency": 2
+    },
+    {
+      "left": "64617461",
+      "right": "2c207265",
+      "tokenId": 1096,
+      "frequency": 2
+    },
+    {
+      "left": "64",
+      "right": "6f6d61696e",
+      "tokenId": 1097,
+      "frequency": 2
+    },
+    {
+      "left": "64",
+      "right": "697374696e6775697368",
+      "tokenId": 1098,
+      "frequency": 2
+    },
+    {
+      "left": "64",
+      "right": "6973",
+      "tokenId": 1099,
+      "frequency": 2
+    },
+    {
+      "left": "64",
+      "right": "6563",
+      "tokenId": 1100,
+      "frequency": 2
+    },
+    {
+      "left": "64",
+      "right": "6174",
+      "tokenId": 1101,
+      "frequency": 2
+    },
+    {
+      "left": "637269626520",
+      "right": "616e20",
+      "tokenId": 1102,
+      "frequency": 2
+    },
+    {
+      "left": "637269626520616e20",
+      "right": "696d61676520",
+      "tokenId": 1103,
+      "frequency": 2
+    },
+    {
+      "left": "637265",
+      "right": "656e73686f",
+      "tokenId": 1104,
+      "frequency": 2
+    },
+    {
+      "left": "6372",
+      "right": "697074696f6e20",
+      "tokenId": 1105,
+      "frequency": 2
+    },
+    {
+      "left": "636f6e",
+      "right": "74726164696374696f6e",
+      "tokenId": 1106,
+      "frequency": 2
+    },
+    {
+      "left": "636f6e",
+      "right": "66",
+      "tokenId": 1107,
+      "frequency": 2
+    },
+    {
+      "left": "636f6d706c",
+      "right": "6574",
+      "tokenId": 1108,
+      "frequency": 2
+    },
+    {
+      "left": "636f6d",
+      "right": "7061726520",
+      "tokenId": 1109,
+      "frequency": 2
+    },
+    {
+      "left": "636c61696d",
+      "right": "2074686520",
+      "tokenId": 1110,
+      "frequency": 2
+    },
+    {
+      "left": "636c",
+      "right": "7573696f6e",
+      "tokenId": 1111,
+      "frequency": 2
+    },
+    {
+      "left": "636c",
+      "right": "656172",
+      "tokenId": 1112,
+      "frequency": 2
+    },
+    {
+      "left": "636c",
+      "right": "61",
+      "tokenId": 1113,
+      "frequency": 2
+    },
+    {
+      "left": "636c61",
+      "right": "75736520696e20706c61696e206c616e67756167",
+      "tokenId": 1114,
+      "frequency": 2
+    },
+    {
+      "left": "6368",
+      "right": "6564",
+      "tokenId": 1115,
+      "frequency": 2
+    },
+    {
+      "left": "6361",
+      "right": "7573",
+      "tokenId": 1116,
+      "frequency": 2
+    },
+    {
+      "left": "6361",
+      "right": "70",
+      "tokenId": 1117,
+      "frequency": 2
+    },
+    {
+      "left": "63",
+      "right": "7572",
+      "tokenId": 1118,
+      "frequency": 2
+    },
+    {
+      "left": "63",
+      "right": "6f756e7420",
+      "tokenId": 1119,
+      "frequency": 2
+    },
+    {
+      "left": "63",
+      "right": "616c",
+      "tokenId": 1120,
+      "frequency": 2
+    },
+    {
+      "left": "63616c",
+      "right": "656e646172",
+      "tokenId": 1121,
+      "frequency": 2
+    },
+    {
+      "left": "6265",
+      "right": "686176696f72",
+      "tokenId": 1122,
+      "frequency": 2
+    },
+    {
+      "left": "6261636b",
+      "right": "656e64",
+      "tokenId": 1123,
+      "frequency": 2
+    },
+    {
+      "left": "62",
+      "right": "7920",
+      "tokenId": 1124,
+      "frequency": 2
+    },
+    {
+      "left": "62",
+      "right": "6c6520",
+      "tokenId": 1125,
+      "frequency": 2
+    },
+    {
+      "left": "617920",
+      "right": "73",
+      "tokenId": 1126,
+      "frequency": 2
+    },
+    {
+      "left": "6174696f6e",
+      "right": "2e20",
+      "tokenId": 1127,
+      "frequency": 2
+    },
+    {
+      "left": "6174696f6e",
+      "right": "2066",
+      "tokenId": 1128,
+      "frequency": 2
+    },
+    {
+      "left": "6174696f6e2066",
+      "right": "726f6d20696e",
+      "tokenId": 1129,
+      "frequency": 2
+    },
+    {
+      "left": "61746520",
+      "right": "74686520",
+      "tokenId": 1130,
+      "frequency": 2
+    },
+    {
+      "left": "6174",
+      "right": "656420",
+      "tokenId": 1131,
+      "frequency": 2
+    },
+    {
+      "left": "616e",
+      "right": "73",
+      "tokenId": 1132,
+      "frequency": 2
+    },
+    {
+      "left": "616c2063",
+      "right": "6f6d707574",
+      "tokenId": 1133,
+      "frequency": 2
+    },
+    {
+      "left": "616c",
+      "right": "206d",
+      "tokenId": 1134,
+      "frequency": 2
+    },
+    {
+      "left": "6167",
+      "right": "6e6f736973",
+      "tokenId": 1135,
+      "frequency": 2
+    },
+    {
+      "left": "6163",
+      "right": "636f756e7420",
+      "tokenId": 1136,
+      "frequency": 2
+    },
+    {
+      "left": "61",
+      "right": "20",
+      "tokenId": 1137,
+      "frequency": 2
+    },
+    {
+      "left": "57726974652061",
+      "right": "20",
+      "tokenId": 1138,
+      "frequency": 2
+    },
+    {
+      "left": "576861742073686f756c6420",
+      "right": "796f75",
+      "tokenId": 1139,
+      "frequency": 2
+    },
+    {
+      "left": "57",
+      "right": "68",
+      "tokenId": 1140,
+      "frequency": 2
+    },
+    {
+      "left": "4e",
+      "right": "6f",
+      "tokenId": 1141,
+      "frequency": 2
+    },
+    {
+      "left": "4d",
+      "right": "7920",
+      "tokenId": 1142,
+      "frequency": 2
+    },
+    {
+      "left": "49e28099",
+      "right": "6c6c",
+      "tokenId": 1143,
+      "frequency": 2
+    },
+    {
+      "left": "492063616e",
+      "right": "2068656c7020",
+      "tokenId": 1144,
+      "frequency": 2
+    },
+    {
+      "left": "492063616e2068656c7020",
+      "right": "77697468206c65676974696d61746520",
+      "tokenId": 1145,
+      "frequency": 2
+    },
+    {
+      "left": "49",
+      "right": "2061",
+      "tokenId": 1146,
+      "frequency": 2
+    },
+    {
+      "left": "486f77",
+      "right": "2073686f756c6420",
+      "tokenId": 1147,
+      "frequency": 2
+    },
+    {
+      "left": "486f77",
+      "right": "20646f20",
+      "tokenId": 1148,
+      "frequency": 2
+    },
+    {
+      "left": "46",
+      "right": "696e642074686520",
+      "tokenId": 1149,
+      "frequency": 2
+    },
+    {
+      "left": "45",
+      "right": "78706c61696e20",
+      "tokenId": 1150,
+      "frequency": 2
+    },
+    {
+      "left": "45",
+      "right": "20",
+      "tokenId": 1151,
+      "frequency": 2
+    },
+    {
+      "left": "43",
+      "right": "616e20",
+      "tokenId": 1152,
+      "frequency": 2
+    },
+    {
+      "left": "4149",
+      "right": "2077",
+      "tokenId": 1153,
+      "frequency": 2
+    },
+    {
+      "left": "41492077",
+      "right": "6f726b73706163",
+      "tokenId": 1154,
+      "frequency": 2
+    },
+    {
+      "left": "3f0a43",
+      "right": "6865636b",
+      "tokenId": 1155,
+      "frequency": 2
+    },
+    {
+      "left": "3f0a",
+      "right": "4e6f",
+      "tokenId": 1156,
+      "frequency": 2
+    },
+    {
+      "left": "3f0a",
+      "right": "4120",
+      "tokenId": 1157,
+      "frequency": 2
+    },
+    {
+      "left": "3b",
+      "right": "20",
+      "tokenId": 1158,
+      "frequency": 2
+    },
+    {
+      "left": "3a",
+      "right": "20",
+      "tokenId": 1159,
+      "frequency": 2
+    },
+    {
+      "left": "39",
+      "right": "30",
+      "tokenId": 1160,
+      "frequency": 2
+    },
+    {
+      "left": "35",
+      "right": "203d",
+      "tokenId": 1161,
+      "frequency": 2
+    },
+    {
+      "left": "3220",
+      "right": "7461736b",
+      "tokenId": 1162,
+      "frequency": 2
+    },
+    {
+      "left": "32",
+      "right": "2c20",
+      "tokenId": 1163,
+      "frequency": 2
+    },
+    {
+      "left": "2e2054",
+      "right": "72",
+      "tokenId": 1164,
+      "frequency": 2
+    },
+    {
+      "left": "2e20",
+      "right": "55",
+      "tokenId": 1165,
+      "frequency": 2
+    },
+    {
+      "left": "2e20",
+      "right": "53",
+      "tokenId": 1166,
+      "frequency": 2
+    },
+    {
+      "left": "2e20",
+      "right": "49662074686520",
+      "tokenId": 1167,
+      "frequency": 2
+    },
+    {
+      "left": "2e0a",
+      "right": "4120",
+      "tokenId": 1168,
+      "frequency": 2
+    },
+    {
+      "left": "2d",
+      "right": "62",
+      "tokenId": 1169,
+      "frequency": 2
+    },
+    {
+      "left": "2c207265",
+      "right": "7475726e2074686520",
+      "tokenId": 1170,
+      "frequency": 2
+    },
+    {
+      "left": "2c20",
+      "right": "7768696368",
+      "tokenId": 1171,
+      "frequency": 2
+    },
+    {
+      "left": "2077",
+      "right": "61",
+      "tokenId": 1172,
+      "frequency": 2
+    },
+    {
+      "left": "207374",
+      "right": "6174",
+      "tokenId": 1173,
+      "frequency": 2
+    },
+    {
+      "left": "2073696d706c",
+      "right": "6520",
+      "tokenId": 1174,
+      "frequency": 2
+    },
+    {
+      "left": "20736563",
+      "right": "75726974",
+      "tokenId": 1175,
+      "frequency": 2
+    },
+    {
+      "left": "20736563",
+      "right": "6f6e6461727920736f757263",
+      "tokenId": 1176,
+      "frequency": 2
+    },
+    {
+      "left": "2073",
+      "right": "75",
+      "tokenId": 1177,
+      "frequency": 2
+    },
+    {
+      "left": "2073",
+      "right": "637265656e73686f",
+      "tokenId": 1178,
+      "frequency": 2
+    },
+    {
+      "left": "207061",
+      "right": "7468",
+      "tokenId": 1179,
+      "frequency": 2
+    },
+    {
+      "left": "2070",
+      "right": "6172",
+      "tokenId": 1180,
+      "frequency": 2
+    },
+    {
+      "left": "206d",
+      "right": "65646963616c",
+      "tokenId": 1181,
+      "frequency": 2
+    },
+    {
+      "left": "206d",
+      "right": "652e0a",
+      "tokenId": 1182,
+      "frequency": 2
+    },
+    {
+      "left": "206d",
+      "right": "65",
+      "tokenId": 1183,
+      "frequency": 2
+    },
+    {
+      "left": "206d",
+      "right": "6174636865732074686520",
+      "tokenId": 1184,
+      "frequency": 2
+    },
+    {
+      "left": "206b",
+      "right": "6d",
+      "tokenId": 1185,
+      "frequency": 2
+    },
+    {
+      "left": "20666f72",
+      "right": "206d652e0a",
+      "tokenId": 1186,
+      "frequency": 2
+    },
+    {
+      "left": "2066",
+      "right": "726f6d20",
+      "tokenId": 1187,
+      "frequency": 2
+    },
+    {
+      "left": "2066",
+      "right": "6c6970",
+      "tokenId": 1188,
+      "frequency": 2
+    },
+    {
+      "left": "206469",
+      "right": "61676e6f736973",
+      "tokenId": 1189,
+      "frequency": 2
+    },
+    {
+      "left": "2061726520",
+      "right": "6e6f7420",
+      "tokenId": 1190,
+      "frequency": 2
+    },
+    {
+      "left": "2061726368",
+      "right": "69746563",
+      "tokenId": 1191,
+      "frequency": 2
+    },
+    {
+      "left": "206170",
+      "right": "70726f76",
+      "tokenId": 1192,
+      "frequency": 2
+    },
+    {
+      "left": "206170",
+      "right": "70726f",
+      "tokenId": 1193,
+      "frequency": 2
+    },
+    {
+      "left": "20616374",
+      "right": "75616c",
+      "tokenId": 1194,
+      "frequency": 2
+    },
+    {
+      "left": "206120",
+      "right": "6c6963656e73",
+      "tokenId": 1195,
+      "frequency": 2
+    },
+    {
+      "left": "2061",
+      "right": "20636c61696d",
+      "tokenId": 1196,
+      "frequency": 2
+    },
+    {
+      "left": "2061",
+      "right": "2063",
+      "tokenId": 1197,
+      "frequency": 2
+    },
+    {
+      "left": "20312f",
+      "right": "3220",
+      "tokenId": 1198,
+      "frequency": 2
+    },
+    {
+      "left": "2031",
+      "right": "2e",
+      "tokenId": 1199,
+      "frequency": 2
+    },
+    {
+      "left": "20",
+      "right": "65766964656e63",
+      "tokenId": 1200,
+      "frequency": 2
+    },
+    {
+      "left": "20",
+      "right": "36",
+      "tokenId": 1201,
+      "frequency": 2
+    }
+  ]
+}

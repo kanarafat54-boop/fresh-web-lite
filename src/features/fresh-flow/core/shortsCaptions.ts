@@ -118,6 +118,31 @@ export function writeCaptionsOn(on: boolean): void {
   try { localStorage.setItem(CAPTIONS_PREF_KEY, on ? "1" : "0"); } catch { /* device storage unavailable */ }
 }
 
+export type CaptionSize = "small" | "medium" | "large";
+export type CaptionStyle = { size: CaptionSize; background: boolean };
+export const CAPTION_STYLE_KEY = "fresh-shorts-caption-style";
+export const CAPTION_SIZES: CaptionSize[] = ["small", "medium", "large"];
+export const DEFAULT_CAPTION_STYLE: CaptionStyle = { size: "medium", background: true };
+export function nextCaptionSize(size: CaptionSize): CaptionSize {
+  return CAPTION_SIZES[(CAPTION_SIZES.indexOf(size) + 1) % CAPTION_SIZES.length];
+}
+export function readCaptionStyle(): CaptionStyle {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CAPTION_STYLE_KEY) ?? "null");
+    const size = CAPTION_SIZES.includes(raw?.size) ? raw.size : DEFAULT_CAPTION_STYLE.size;
+    return { size, background: typeof raw?.background === "boolean" ? raw.background : DEFAULT_CAPTION_STYLE.background };
+  } catch { return { ...DEFAULT_CAPTION_STYLE }; }
+}
+export function writeCaptionStyle(style: CaptionStyle): void {
+  try { localStorage.setItem(CAPTION_STYLE_KEY, JSON.stringify(style)); } catch { /* device storage unavailable */ }
+}
+/** Next language track in the list, wrapping around. */
+export function nextTrackLanguage(tracks: CaptionTrack[], current: string | null): string | null {
+  if (tracks.length < 2) return null;
+  const index = tracks.findIndex((t) => t.language === current);
+  return tracks[(index + 1) % tracks.length].language;
+}
+
 /** Longest line of caption text before it is wrapped into the next cue. */
 export const CUE_WRAP = 80;
 const MIN_CUE_SECONDS = 0.8;

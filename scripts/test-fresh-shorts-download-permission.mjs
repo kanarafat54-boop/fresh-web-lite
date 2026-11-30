@@ -45,3 +45,17 @@ assert.match(handler, /cannot stop a viewer from saving a publicly accessible me
 assert.match(api, /__fresh_short_download/);
 
 console.log("fresh-shorts-download-permission: ok");
+
+// Create flow: "Allow downloads" is a per-Short switch, off by default, and only ever sets the flag when on.
+{
+  const fs = await import("node:fs");
+  const assert = (await import("node:assert/strict")).default;
+  const camera = fs.readFileSync("src/features/fresh-flow/components/ShortsCreateCamera.tsx", "utf8");
+  const publish = fs.readFileSync("src/features/creator/core/publishFreshShort.ts", "utf8");
+  assert.match(camera, /useState\(false\);?\s*\n?.*allowDownload|const \[allowDownload, setAllowDownload\] = useState\(false\)/, "Allow downloads starts off");
+  assert.match(camera, /role="switch" checked=\{allowDownload\}/, "the switch is an accessible control");
+  assert.match(camera, /publishFreshShort\(\{[^}]*allowDownload \}\)/, "the choice is sent when publishing");
+  assert.match(publish, /if \(input\.allowDownload === true\) row\.allow_download = true;/, "the flag is only set when the creator turned it on");
+  assert.match(publish, /delete copy\.allow_download/, "publishing still works on a database without the column");
+  console.log("Create-flow download switch tests passed.");
+}

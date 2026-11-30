@@ -1,0 +1,25 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { WELLBEING_OFF, normalizeWellbeing, nudgeDue, readWellbeing, showCalmEnd, writeWellbeing } from "../src/features/fresh-flow/core/shortsWellbeing.ts";
+
+assert.deepEqual(normalizeWellbeing(null), WELLBEING_OFF, "off by default");
+assert.deepEqual(normalizeWellbeing({ nudgeMinutes: 7, calmEnd: "yes" }), WELLBEING_OFF, "unknown values fall back to off");
+assert.deepEqual(normalizeWellbeing({ nudgeMinutes: 30, calmEnd: true }), { nudgeMinutes: 30, calmEnd: true });
+assert.equal(nudgeDue(10_000, 0), false, "never nudges when off");
+assert.equal(nudgeDue(899, 15), false);
+assert.equal(nudgeDue(900, 15), true);
+assert.equal(showCalmEnd(WELLBEING_OFF, false, 4, 5), false, "off by default");
+const on = { nudgeMinutes: 0, calmEnd: true };
+assert.equal(showCalmEnd(on, true, 4, 5), false, "more Shorts can still load");
+assert.equal(showCalmEnd(on, false, 3, 5), false, "not on the last Short yet");
+assert.equal(showCalmEnd(on, false, 4, 5), true);
+assert.equal(showCalmEnd(on, false, 0, 0), false, "an empty feed is not 'caught up'");
+const store = new Map();
+const mem = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+writeWellbeing(mem, { nudgeMinutes: 60, calmEnd: true });
+assert.deepEqual(readWellbeing(mem), { nudgeMinutes: 60, calmEnd: true });
+assert.deepEqual(readWellbeing({ getItem() { throw new Error("blocked"); } }), WELLBEING_OFF);
+const ui = fs.readFileSync("src/features/fresh-flow/components/FreshFlowShortsStream.tsx", "utf8");
+assert.match(ui, /ShortsWellbeingSheet/);
+assert.doesNotMatch(ui.slice(ui.indexOf("fresh-flow-wellbeing-banner")), /pause\(\)[^\n]{0,40}nudge/, "the nudge never pauses playback");
+console.log("Shorts healthy-viewing tests passed.");
