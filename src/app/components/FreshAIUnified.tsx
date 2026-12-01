@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useLayout } from "../contexts/useLayout";
+import { useTheme } from "../providers/ThemeProvider";
 import { supabase } from "../../lib/supabase";
 import { createFreshAIWorkspaceContext } from "../../core/fresh-ai/FreshAIWorkspaceContext";
 import { getFreshAICapability, type FreshAICapabilityId } from "../../core/fresh-ai/FreshAICapabilityRegistry";
@@ -27,7 +28,7 @@ type SpeechWindow = Window & {
 
 
 type Turn = { role: "user" | "assistant"; content: string; createdAt: string };
-type Evidence = { title: string; snippet?: string };
+type Evidence = { title: string; snippet?: string; url?: string };
 type Attachment = { id: string; name: string; mimeType: string; size: number; url?: string };
 type DimensionalArtifact = {
   engine: string;
@@ -66,7 +67,6 @@ function isModeAvailable(candidate: FreshAIMode): boolean {
 }
 const capabilities = [
   ["◈", "Research", "Find, compare and verify information", "research", "Research"],
-  ["✧", "Astra", "Multimodal perception and future device intelligence", "astra", "Chat"],
   ["✦", "Create", "Images, media and native artifacts", "creation", "Create"],
   ["⌘", "Build", "Code, systems and engineering", "code", "Build"],
   ["◇", "Analyze", "Understand files, data and context", "vision", "Chat"],
@@ -78,6 +78,7 @@ const capabilities = [
 
 export default function FreshAIUnified() {
   const { activeRoute } = useLayout();
+  const { theme, toggle } = useTheme();
   const context = useMemo(() => createFreshAIWorkspaceContext(activeRoute ?? "/"), [activeRoute]);
   const normalizedRoute = (activeRoute ?? "").replace(/\/$/, "").toLowerCase();
   const isAI = ["ai", "/ai", "fresh-ai", "/fresh-ai"].includes(normalizedRoute);
@@ -88,7 +89,6 @@ export default function FreshAIUnified() {
   const [mode, setMode] = useState<FreshAIMode>("Chat");
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [astraAnalyzingId, setAstraAnalyzingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [evidence, setEvidence] = useState<Evidence[]>([]);
   const [image, setImage] = useState<AskPayload["image"]>();
@@ -253,43 +253,6 @@ export default function FreshAIUnified() {
       setError(reason instanceof Error ? reason.message : "Fresh AI could not attach the selected files.");
     } finally {
       setUploading(false);
-    }
-  }
-
-  async function analyzeImageAttachment(file: Attachment) {
-    if (!["image/png", "image/jpeg", "image/webp"].includes(file.mimeType) || astraAnalyzingId) return;
-    const approved = window.confirm(`Allow Fresh AI Astra to analyze “${file.name}”? The image will be processed by a configured Fresh-owned vision engine when one is available.`);
-    if (!approved) return;
-    setAstraAnalyzingId(file.id);
-    setError(null);
-    try {
-      const { data } = await supabase.auth.getSession();
-      const token = data.session?.access_token;
-      if (!token) throw new Error("Sign in to analyze images with Astra.");
-      const response = await fetch("/api/ai/astra/vision", {
-        method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-        body: JSON.stringify({ assetId: file.id, consentGranted: true }),
-      });
-      const payload = await response.json() as {
-        result?: { summary?: string; worldState?: { entities?: Array<{ label: string; confidence: number }>; uncertainty?: string[] } };
-        error?: string;
-      };
-      if (!response.ok || !payload.result) throw new Error(payload.error || "Astra image understanding is unavailable.");
-      const entities = payload.result.worldState?.entities ?? [];
-      const uncertainty = payload.result.worldState?.uncertainty ?? [];
-      const detail = [
-        `Astra image analysis — ${file.name}`,
-        payload.result.summary || "No scene summary was returned.",
-        entities.length ? `Detected: ${entities.map((entity) => `${entity.label} (${Math.round(entity.confidence * 100)}%)`).join(", ")}` : "No entities were returned.",
-        uncertainty.length ? `Uncertainty: ${uncertainty.join(" ")}` : "",
-      ].filter(Boolean).join("\n\n");
-      setTurns((current) => [...current, { role: "assistant", content: detail, createdAt: new Date().toISOString() }]);
-      setSource("Fresh AI · Astra Vision");
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Astra could not analyze this image.");
-    } finally {
-      setAstraAnalyzingId(null);
     }
   }
 
@@ -502,14 +465,14 @@ export default function FreshAIUnified() {
     </article>
   ));
 
-  const evidencePanel = evidence.length > 0 ? <aside className="fresh-ai-unified-evidence"><strong>✓ Verified evidence · {evidence.length}</strong>{evidence.map((item, index) => <div key={`${item.title}-${index}`}><span>{item.title}</span>{item.snippet ? <small>{item.snippet}</small> : null}</div>)}</aside> : null;
+  const evidencePanel = evidence.length > 0 ? <aside className="fresh-ai-unified-evidence"><strong>Sources used · {evidence.length}</strong><small>Search excerpts are not independently verified claims.</small>{evidence.map((item, index) => <div key={`${item.url ?? item.title}-${index}`}>{item.url ? <a href={item.url} target="_blank" rel="noreferrer">{item.title}</a> : <span>{item.title}</span>}{item.snippet ? <small>{item.snippet}</small> : null}</div>)}</aside> : null;
   const artifactPanel = artifact ? <aside className="fresh-ai-unified-evidence"><strong>◇ Fresh Native · {artifact.dimension}D · {artifact.engine}</strong>{artifact.previewDataUrl ? <img src={artifact.previewDataUrl} alt={`${artifact.dimension}D Fresh native artifact preview`} /> : null}<small>{artifact.title} · {artifact.kind} · {artifact.mimeType}</small><pre>{JSON.stringify(artifact.data, null, 2)}</pre></aside> : null;
   const imagePanel = image ? <div className="fresh-ai-unified-image">{image.url || image.dataUrl ? <img src={image.url || image.dataUrl} alt="Generated by Fresh AI" /> : null}<small>{image.model} · {image.size}{image.assetId ? " · saved to Fresh media" : ""}</small></div> : null;
   const actionPanel = pendingAction ? <aside className="fresh-ai-action-approval"><strong>Action approval required</strong><span>Fresh prepared a governed action but did not execute it without your approval.</span><div><button type="button" onClick={approvePendingAction} disabled={loading}>Approve & execute</button><button type="button" onClick={cancelPendingAction} disabled={loading}>Cancel</button></div></aside> : null;
   const errorPanel = error ? <div className="fresh-ai-unified-error"><b>Fresh AI couldn't complete that request.</b><span>{error}</span><button type="button" onClick={() => { const userTurn = [...turns].reverse().find((turn) => turn.role === "user"); setError(null); if (userTurn) void submit(userTurn.content); }}>Retry</button></div> : null;
 
   const body = <div className="fresh-ai-unified-shell">
-    <header><div className="fresh-ai-unified-brand"><button className="fresh-ai-unified-orb" type="button" onClick={() => setConstellation((current) => !current)} aria-label="Open Fresh AI capabilities"><span>✦</span></button><div><strong>Fresh AI</strong><small>One intelligence. Everywhere.</small></div></div><div className="fresh-ai-unified-actions"><span>{context.featureName}</span><button className="fresh-ai-home-return" type="button" onClick={() => { window.location.assign("/"); }} aria-label="Back to Fresh Home" title="Back to Fresh Home">⌂ <span>Back to Home</span></button>{!isAI ? <button type="button" onClick={() => setOpen(false)} aria-label="Close">×</button> : null}</div></header>
+    <header><div className="fresh-ai-unified-brand"><button className="fresh-ai-unified-orb" type="button" onClick={() => setConstellation((current) => !current)} aria-label="Open Fresh AI capabilities"><span>✦</span></button><div><strong>Fresh AI</strong><small>One intelligence. Everywhere.</small></div></div><div className="fresh-ai-unified-actions"><span>{context.featureName}</span><button className="fresh-ai-home-return" type="button" onClick={() => { window.location.assign("/"); }} aria-label="Back to Fresh Home" title="Back to Fresh Home">⌂ <span>Back to Home</span></button><button type="button" onClick={toggle} aria-label="Toggle theme">{theme === "dark" ? "☀" : "☾"}</button>{!isAI ? <button type="button" onClick={() => setOpen(false)} aria-label="Close">×</button> : null}</div></header>
     {capabilityPanel}
     <div className="fresh-ai-unified-context"><span className="fresh-ai-context-diamond">◇</span>{context.surface}<span>·</span>{context.featureName}<span>·</span>{conversationId ? `Session ${conversationId.slice(0, 8)}` : "New session"}</div>
     <section className="fresh-ai-unified-messages" ref={messagesRef} onScroll={onScroll}>{messageList}{loading ? <div className="fresh-ai-progress"><span className="fresh-ai-progress-diamond">◇</span><div><b>Fresh is working</b><small>Understanding · retrieving · checking · preparing</small></div></div> : null}{evidencePanel}{artifactPanel}{imagePanel}{actionPanel}{errorPanel}<div ref={endRef} /></section>
@@ -535,7 +498,7 @@ export default function FreshAIUnified() {
       </div>
       <form onSubmit={ask}><button className="fresh-ai-add" type="button" onClick={() => setConstellation((current) => !current)} aria-label="Open capabilities">＋</button><textarea ref={inputRef} rows={1} value={draft} onChange={(event) => { setDraft(event.target.value); resizeInput(); }} onKeyDown={keyDown} placeholder="Message Fresh AI…" /><button className={`fresh-ai-voice ${voice ? "active" : ""}`} type="button" onClick={startVoiceInput} aria-label={voice ? "Stop voice input" : "Start voice input"} title={voice ? "Stop voice input" : "Speak to Fresh AI"}>{voice ? "◉" : "◌"}</button><button className="fresh-ai-send" type="submit" disabled={!draft.trim() || loading || uploading} aria-label="Send">↑</button></form>
       <div className="fresh-ai-composer-tools"><label className="fresh-ai-attach">⌕ {uploading ? "Uploading…" : "Attach"}<input type="file" multiple onChange={(event) => { void uploadFiles(event.target.files); event.currentTarget.value = ""; }} /></label><div className="fresh-ai-mode-strip">{modes.map((item) => { const available = isModeAvailable(item); return <button key={item} className={mode === item ? "active" : ""} type="button" disabled={!available} title={available ? `${item} mode` : `${item} mode is in development and is not executable yet`} aria-label={`${item} mode — ${available ? "available" : "in development"}`} onClick={() => setMode(item)}>{item}{available ? "" : " · Soon"}</button>; })}</div><span>{loading ? "Fresh is working…" : uploading ? "Securing files…" : "Enter to send · Shift+Enter for newline"}</span>{loading ? <button type="button" onClick={stop}>Stop</button> : null}</div>
-      {attachments.length > 0 ? <div className="fresh-ai-composer-attachments" aria-label="Attached files">{attachments.map((file) => <span key={file.id}>◇ {file.name}{["image/png", "image/jpeg", "image/webp"].includes(file.mimeType) ? <button type="button" onClick={() => void analyzeImageAttachment(file)} disabled={Boolean(astraAnalyzingId)}>{astraAnalyzingId === file.id ? "Astra analyzing…" : "Analyze with Astra"}</button> : null}</span>)}</div> : null}
+      {attachments.length > 0 ? <div className="fresh-ai-composer-attachments" aria-label="Attached files">{attachments.map((file) => <span key={file.id}>◇ {file.name}</span>)}</div> : null}
       <small className="fresh-ai-unified-status"><span>✦</span> {source || "Fresh AI"} · Runtime evolving · Vault {vaultUnlocked ? "unlocked · at-rest E2EE" : "locked"} · Weights training-required · Beyond-SI doctrine</small>
     </div>
   </div>;
