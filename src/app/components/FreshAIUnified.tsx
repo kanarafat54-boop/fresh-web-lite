@@ -56,6 +56,7 @@ const modes = ["Chat", "Research", "Create", "Build", "Learn", "Act"] as const;
 type FreshAIMode = (typeof modes)[number];
 
 const ASTRA_CAPABILITY = { label: "Astra", id: "astra" } as const;
+const ASTRA_VISION_ENDPOINT = "/api/ai/astra/vision";
 const modeCapabilityIds: Record<FreshAIMode, FreshAICapabilityId> = {
   Chat: "conversation",
   Research: "research",
@@ -269,7 +270,7 @@ export default function FreshAIUnified() {
       const { data } = await supabase.auth.getSession();
       const token = data.session?.access_token;
       if (!token) throw new Error("Sign in to analyze images with Astra.");
-      const response = await fetch(`/api/ai/${ASTRA_CAPABILITY.id}/vision`, {
+      const response = await fetch(ASTRA_VISION_ENDPOINT, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
         body: JSON.stringify({ assetId: file.id, consentGranted: true }),
