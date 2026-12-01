@@ -5,6 +5,7 @@ const ask = read("api/ai/ask.ts");
 const stream = read("api/ai/stream.ts");
 const conversations = read("api/ai/conversations.ts");
 const client = read("src/app/components/FreshAIUnified.tsx");
+const conversationService = read("src/features/ai/services/conversationService.ts");
 const vault = read("src/core/crypto/FreshSecureVault.ts");
 
 const required = [
@@ -16,6 +17,9 @@ const required = [
   [conversations, "Server never decrypts", "Server must not decrypt client envelopes."],
   [client, "sealRecentTurns", "Client must perform conversation sealing."],
   [client, "conversationService.sealForStorage", "Client must seal both user and assistant turns."],
+  [client, "if (!response.ok)", "Client must detect a failed seal response."],
+  [conversationService, 'turn.content.startsWith("fresh-e2ee-v1:pending:")', "Pending markers must be handled as incomplete, not displayed as raw IDs."],
+  [conversationService, "[Secure history was not sealed; original text is unavailable]", "Pending markers must be rendered honestly without leaking internal request IDs."],
   [client, "[open, isAI, vaultUnlocked]", "History hydration must retry when the vault unlocks."],
   [client, "vaultUnlocked && !hasUnreadableEncrypted", "Unreadable sealed history must not be marked fully loaded."],
   [vault, "generateMasterKey", "Vault must generate client-side master key material."],
