@@ -62,6 +62,15 @@ class ConversationService {
   ): Promise<Array<{ role: "user" | "assistant"; content: string; createdAt: string; encrypted: boolean }>> {
     const opened = [];
     for (const turn of turns) {
+      if (turn.content.startsWith("fresh-e2ee-v1:pending:")) {
+        opened.push({
+          role: turn.role,
+          content: "[Secure history was not sealed; original text is unavailable]",
+          createdAt: turn.createdAt,
+          encrypted: false,
+        });
+        continue;
+      }
       try {
         const result = await freshSecureVault.open(turn.content, "fresh-ai-conversation");
         opened.push({
