@@ -31,6 +31,8 @@ jobs:
         run: npm run test:fresh-research-synthesis
       - name: Fresh external media retrieval and attribution contract
         run: npm run test:fresh-external-media-search
+      - name: Fresh search Sounds contract
+        run: npm run test:fresh-search-sounds
       - name: Fresh platform constitution contract
         run: npm run test:fresh-platform-constitution
       - name: Production routing contract
