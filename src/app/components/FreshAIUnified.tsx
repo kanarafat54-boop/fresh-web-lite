@@ -128,17 +128,25 @@ export default function FreshAIUnified() {
         if (!response.ok) return;
         const payload = await response.json() as { conversation?: { id: string } | null; turns?: Array<{ role: "user" | "assistant"; content: string; created_at: string }> };
         if (cancelled) return;
-        historyLoadedRef.current = true;
-        if (!payload.conversation) return;
+        if (!payload.conversation) {
+          if (vaultUnlocked) historyLoadedRef.current = true;
+          return;
+        }
         setConversationId(payload.conversation.id);
         const rawTurns = (payload.turns ?? []).map((turn) => ({ role: turn.role, content: turn.content, createdAt: turn.created_at }));
         const opened = await conversationService.openTurns(rawTurns);
         if (cancelled) return;
         setTurns(opened.map((turn) => ({ role: turn.role, content: turn.content, createdAt: turn.createdAt })));
+        const hasUnreadableEncrypted = opened.some((turn) =>
+          turn.encrypted && turn.content === "[Encrypted — unlock vault to read]",
+        );
+        // Do not mark history complete while locked or while an ephemeral/wrong key
+        // leaves sealed turns unreadable. A later vault unlock must retry decryption.
+        if (vaultUnlocked && !hasUnreadableEncrypted) historyLoadedRef.current = true;
       } catch {}
     })();
     return () => { cancelled = true; };
-  }, [open, isAI]);
+  }, [open, isAI, vaultUnlocked]);
 
   useEffect(() => {
     if (!open || isAI) return;
