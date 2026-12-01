@@ -271,34 +271,50 @@ export async function POST(req: Request): Promise<Response> {
     const model = typeof b.model === "string" ? b.model : "fresh-auto";
     if (!goal) return json({ error: "A goal is required" }, 400);
     if (goal.length > 4000) return json({ error: "Keep the request under 4,000 characters" }, 400);
+    const shortsContextCheck = b.mode === "shorts-context-check";
     // Resolve safe arithmetic in Fresh's deterministic kernel before retrieval, TRUEMODE web comparison, or model inference.
     // Native English normalization and explicitly matched word problems run before general inference.
     const englishAnalysis = analyzeFreshEnglish(goal);
     if (englishAnalysis?.kind === "word-problem") {
       const calculation = resolveFreshDeterministicMath(englishAnalysis.intent.normalizedExpression);
       if (calculation?.kind === "computed") {
-        return json({ requestId, answer: `Result: ${calculation.exact}`, intent: "answer", status: "completed", model: "fresh-native-english+deterministic-kernel", provider: "fresh-native", evidence: [], confidence: "verified", truthStatus: "VERIFIED_COMPUTATION", verification: { method: "english-pattern-parser+exact-rational-ast", verified: true }, proof: { mode: "VERIFIED_COMPUTATION", originalQuestion: englishAnalysis.intent.original, normalizedExpression: englishAnalysis.intent.normalizedExpression, exactResult: calculation.exact, numerator: calculation.numerator, denominator: calculation.denominator, operation: englishAnalysis.intent.operation, provenance: "Fresh bounded English word-problem parser and deterministic arithmetic kernel." }, inference: { modelId: "fresh-unified-1", status: "not-required", reason: "The explicit arithmetic word problem was resolved by Fresh native deterministic language and math engines." }, workspace: workspaceContext });
+        const answer = `Result: ${calculation.exact}`;
+        const user = await auth(req);
+        const uid = user?.id ?? null;
+        const conversationId = shortsContextCheck ? null : await conversationLedger(uid, b.conversationId, route, workspaceContext, model, goal, requestId, [], answer);
+        return json({ requestId, conversationId, answer, intent: "answer", status: "completed", model: "fresh-native-english+deterministic-kernel", provider: "fresh-native", evidence: [], confidence: "verified", truthStatus: "VERIFIED_COMPUTATION", verification: { method: "english-pattern-parser+exact-rational-ast", verified: true }, proof: { mode: "VERIFIED_COMPUTATION", originalQuestion: englishAnalysis.intent.original, normalizedExpression: englishAnalysis.intent.normalizedExpression, exactResult: calculation.exact, numerator: calculation.numerator, denominator: calculation.denominator, operation: englishAnalysis.intent.operation, provenance: "Fresh bounded English word-problem parser and deterministic arithmetic kernel." }, inference: { modelId: "fresh-unified-1", status: "not-required", reason: "The explicit arithmetic word problem was resolved by Fresh native deterministic language and math engines." }, workspace: workspaceContext });
       }
       if (calculation?.kind === "error") return json({ requestId, error: calculation.error, answer: calculation.error, status: "invalid-expression", truthStatus: "UNRESOLVED", workspace: workspaceContext }, 400);
     }
     if (englishAnalysis?.kind === "grammar") {
       const answer = englishAnalysis.suggestions.length ? englishAnalysis.suggestions.map(item => `Suggested correction: ${item.suggestion}`).join("\\n") : "I didn't detect any of the limited grammar issues this checker currently recognizes. This is not a full grammar review.";
-      return json({ requestId, answer, intent: "answer", status: "completed", model: "fresh-native-english", provider: "fresh-native", evidence: [], confidence: "bounded-rule-check", truthStatus: "VERIFIED_COMPUTATION", verification: { method: "bounded-subject-verb-agreement-rules", verified: true }, proof: { mode: "LIMITED_GRAMMAR_SUGGESTIONS", suggestions: englishAnalysis.suggestions, limitation: "This checker recognizes only a small set of subject-verb agreement patterns." }, inference: { modelId: "fresh-unified-1", status: "not-required", reason: "The requested limited grammar checks were handled by deterministic rules." }, workspace: workspaceContext });
+      const user = await auth(req);
+      const uid = user?.id ?? null;
+      const conversationId = shortsContextCheck ? null : await conversationLedger(uid, b.conversationId, route, workspaceContext, model, goal, requestId, [], answer);
+      return json({ requestId, conversationId, answer, intent: "answer", status: "completed", model: "fresh-native-english", provider: "fresh-native", evidence: [], confidence: "bounded-rule-check", truthStatus: "VERIFIED_COMPUTATION", verification: { method: "bounded-subject-verb-agreement-rules", verified: true }, proof: { mode: "LIMITED_GRAMMAR_SUGGESTIONS", suggestions: englishAnalysis.suggestions, limitation: "This checker recognizes only a small set of subject-verb agreement patterns." }, inference: { modelId: "fresh-unified-1", status: "not-required", reason: "The requested limited grammar checks were handled by deterministic rules." }, workspace: workspaceContext });
     }
     const deterministicMath = resolveFreshDeterministicMath(goal);
     if (deterministicMath?.kind === "computed") {
-      return json({ requestId, answer: `Result: ${deterministicMath.exact}`, intent: "answer", status: "completed", model: "fresh-deterministic-kernel", provider: "fresh-native", evidence: [], confidence: "verified", truthStatus: "VERIFIED_COMPUTATION", verification: { method: "exact-rational-ast", verified: true }, proof: { mode: "VERIFIED_COMPUTATION", expression: deterministicMath.expression, exactResult: deterministicMath.exact, numerator: deterministicMath.numerator, denominator: deterministicMath.denominator, provenance: "Fresh deterministic arithmetic kernel; no external model or web source used." }, inference: { modelId: "fresh-unified-1", status: "not-required", reason: "The supported calculation was resolved by the deterministic kernel before model inference." }, workspace: workspaceContext });
+      const answer = `Result: ${deterministicMath.exact}`;
+      const user = await auth(req);
+      const uid = user?.id ?? null;
+      const conversationId = shortsContextCheck ? null : await conversationLedger(uid, b.conversationId, route, workspaceContext, model, goal, requestId, [], answer);
+      return json({ requestId, conversationId, answer, intent: "answer", status: "completed", model: "fresh-deterministic-kernel", provider: "fresh-native", evidence: [], confidence: "verified", truthStatus: "VERIFIED_COMPUTATION", verification: { method: "exact-rational-ast", verified: true }, proof: { mode: "VERIFIED_COMPUTATION", expression: deterministicMath.expression, exactResult: deterministicMath.exact, numerator: deterministicMath.numerator, denominator: deterministicMath.denominator, provenance: "Fresh deterministic arithmetic kernel; no external model or web source used." }, inference: { modelId: "fresh-unified-1", status: "not-required", reason: "The supported calculation was resolved by the deterministic kernel before model inference." }, workspace: workspaceContext });
     }
     if (deterministicMath?.kind === "error") {
       return json({ requestId, error: deterministicMath.error, answer: deterministicMath.error, intent: "answer", status: "invalid-expression", model: "fresh-deterministic-kernel", truthStatus: "UNRESOLVED", proof: { mode: "DETERMINISTIC_PARSE_ERROR", expression: deterministicMath.expression }, workspace: workspaceContext }, 400);
     }
 
-    const shortsContextCheck = b.mode === "shorts-context-check";
     const nativeArtifact = shortsContextCheck ? null : generateFreshNativeDimensionalArtifact(goal);
     if (nativeArtifact) {
+      const answer = `Fresh AI generated this using its native ${nativeArtifact.dimension}D engine. No external AI model API was required.`;
+      const user = await auth(req);
+      const uid = user?.id ?? null;
+      const conversationId = await conversationLedger(uid, b.conversationId, route, workspaceContext, model, goal, requestId, [], answer);
       return json({
         requestId,
-        answer: `Fresh AI generated this using its native ${nativeArtifact.dimension}D engine. No external AI model API was required.`,
+        conversationId,
+        answer,
         intent: "create",
         status: "completed",
         model: "fresh-native-dimensional",
