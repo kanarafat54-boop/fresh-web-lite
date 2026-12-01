@@ -161,7 +161,7 @@ export function buildQuiz(input: TurnIntoInput, max = 5): Quiz {
   const chapters = input.chapters.filter((c) => oneLine(c.label, 80));
   const labels = chapters.map((c) => oneLine(c.label, 80));
   const times = chapters.map((c) => formatMomentTime(c.time));
-  for (const [i, c] of chapters.entries()) {
+  for (const i of chapters.keys()) {
     out.push(makeQuestion(`Which chapter starts at ${times[i]}?`, labels[i], labels, rand));
     out.push(makeQuestion(`When does the chapter "${labels[i]}" start?`, times[i], times, rand));
   }
