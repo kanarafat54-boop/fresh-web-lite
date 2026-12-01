@@ -38,4 +38,7 @@ assert.ok(parsed.card.context.some((r) => r.label === "Origin"), "origin row sur
 const stream = fs.readFileSync("src/features/fresh-flow/components/FreshFlowShortsStream.tsx", "utf8");
 assert.match(stream, /fresh-flow-origin-chip/);
 assert.match(stream, /originLine=\{originMarks\[shareTarget\.id\]/);
+const at = (needle) => stream.indexOf(needle);
+assert.ok(at("ensureOriginMark(currentShort.id") > at("const currentShort = shorts[currentIndex]"), "effects using currentShort come after its declaration");
+assert.ok(at("ensureOriginMark(shareTarget.id") > at("const [shareTarget, setShareTarget]"), "effects using shareTarget come after its declaration");
 console.log("Shorts origin mark tests passed.");

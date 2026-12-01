@@ -244,8 +244,6 @@ export default function FreshFlowShortsStream({
   const pushRef = useRef(pushNotification);
   pushRef.current = pushNotification;
   const voiceUnavailable = useCallback((reason: string) => { setVoiceOn(false); pushRef.current({ title: "Voice control off", message: reason }); }, []);
-  useEffect(() => { if (currentShort) ensureOriginMark(currentShort.id, currentShort.authorId, currentShort.authorUsername ?? null); }, [currentShort, ensureOriginMark]);
-  useEffect(() => { if (shareTarget) ensureOriginMark(shareTarget.id, shareTarget.authorId, shareTarget.authorUsername ?? null); }, [shareTarget, ensureOriginMark]);
   const [filmstrip, setFilmstrip] = useState<{ shortId: string; index: number; time: number } | null>(null);
   // Cinema mode hides every control and letterboxes the video. A class on <body> reaches the nav, which lives outside this component.
   useEffect(() => {
@@ -417,6 +415,8 @@ export default function FreshFlowShortsStream({
   const [openCreatorId, setOpenCreatorId] = useState<string | null>(null);
   const [reportTarget, setReportTarget] = useState<Short | null>(null);
   const [shareTarget, setShareTarget] = useState<Short | null>(null);
+  useEffect(() => { if (currentShort) ensureOriginMark(currentShort.id, currentShort.authorId, currentShort.authorUsername ?? null); }, [currentShort, ensureOriginMark]);
+  useEffect(() => { if (shareTarget) ensureOriginMark(shareTarget.id, shareTarget.authorId, shareTarget.authorUsername ?? null); }, [shareTarget, ensureOriginMark]);
   const [recoOpen, setRecoOpen] = useState(false);
   const [expandedCaptions, setExpandedCaptions] = useState<Set<string>>(new Set());
   const [playbackFor, setPlaybackFor] = useState<{ index: number; rate: number } | null>(null);
