@@ -32,9 +32,10 @@ try {
     registryId: "fresh-trusted-sources-v1",
     evidence: [{ url: "https://publisher.example/article", retrievedAt: new Date().toISOString() }],
   }));
+  const beforeSecret = fs.readFileSync(ledger, "utf8");
   const secretResult = run("--record", secretCandidate);
   assert.notEqual(secretResult.status, 0, "credential-shaped content must be rejected");
-  assert.equal(fs.readFileSync(ledger, "utf8"), fs.readFileSync(ledger, "utf8"), "rejected content must not append to ledger");
+  assert.equal(fs.readFileSync(ledger, "utf8"), beforeSecret, "rejected content must not append to ledger");
 
   const beforeRollback = fs.readFileSync(ledger, "utf8");
   const rollback = run("--rollback", firstResult.versionId, "--reason", "Test rollback event");
