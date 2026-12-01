@@ -74,3 +74,26 @@ later gate.
 Run `npm run test:fresh-trusted-source-registry` to test empty-registry fail-closed
 behavior, same-owner source grouping, stale evidence, unregistered publishers, and
 contradiction detection.
+
+## Immutable knowledge provenance and rollback ledger (v1)
+
+`scripts/fresh-knowledge-version-ledger.mjs` provides an offline, append-only audit artifact
+for candidate knowledge versions. It records a content SHA-256, candidate ID, trusted-registry
+version ID, evidence URLs and retrieval timestamps, and a hash-linked event history. A later
+rollback event references an earlier immutable version; it does not delete or rewrite prior
+records. Tampered history fails closed. Credential-shaped content is rejected before recording.
+
+Example (local review artifact only):
+
+```sh
+node scripts/fresh-knowledge-version-ledger.mjs --ledger ./artifacts/knowledge-ledger.jsonl --record ./candidate-version.json
+node scripts/fresh-knowledge-version-ledger.mjs --ledger ./artifacts/knowledge-ledger.jsonl --rollback kv-<version-id> --reason "Evidence superseded"
+npm run test:fresh-knowledge-version-ledger
+```
+
+This ledger is deliberately not connected to Supabase, runtime retrieval, or model training.
+A recorded version remains `quarantined`; `servingEligible`, `trainingEligible`, and
+`promotionAuthorized` remain false. A rollback event is an audit record only and does not
+change production serving state. A future runtime integration requires a reviewed database
+schema, authenticated owner authorization, transaction-safe promotion/rollback, audit
+retention, and isolated migration/RLS tests.
