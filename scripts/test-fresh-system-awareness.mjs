@@ -23,12 +23,12 @@ assert.equal(kampala.localDate, "2026-12-01");
 assert.equal(kampala.temporalIntent, "current");
 assert.equal(kampala.session.conversationTurnCount, 2);
 assert.equal(kampala.session.latestTurnRole, "assistant");
-assert.match(formatFreshSystemAwareness(kampala), /Africa\\/Kampala/);
+assert.match(formatFreshSystemAwareness(kampala), /Africa\/Kampala/);
 
 const fallback = createFreshSystemAwareness("Tell me a story", [], { now, timeZone: "not/a-real-zone" });
 assert.equal(fallback.timeZone, "UTC");
 assert.equal(fallback.timeZoneSource, "utc-default");
 assert.equal(fallback.localDateTime, null);
-assert.match(formatFreshSystemAwareness(fallback), /Local date\\/time unavailable/);
+assert.match(formatFreshSystemAwareness(fallback), /Local date\/time unavailable/);
 
 console.log("Fresh AI system-awareness tests passed.");
