@@ -192,7 +192,8 @@
     "test:fresh-shorts-tuning": "node --experimental-strip-types scripts/test-fresh-shorts-tuning.mjs",
     "test:fresh-shorts-moments": "node --experimental-strip-types scripts/test-fresh-shorts-moments.mjs",
     "validate:fresh-learning-evidence": "node scripts/validate-fresh-learning-evidence.mjs",
-    "test:fresh-learning-evidence": "node scripts/test-fresh-learning-evidence.mjs"
+    "test:fresh-learning-evidence": "node scripts/test-fresh-learning-evidence.mjs",
+    "test:fresh-trusted-source-registry": "node scripts/test-fresh-trusted-source-registry.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.13.0",
