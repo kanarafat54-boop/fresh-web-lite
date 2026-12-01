@@ -195,7 +195,8 @@
     "test:fresh-shorts-moments": "node --experimental-strip-types scripts/test-fresh-shorts-moments.mjs",
     "test:falc-core": "node scripts/test-falc-core.mjs",
     "test:fresh-research-synthesis": "node scripts/test-fresh-research-synthesis.mjs",
-    "test:fresh-external-media-search": "node scripts/test-fresh-external-media-search.mjs"
+    "test:fresh-external-media-search": "node scripts/test-fresh-external-media-search.mjs",
+    "test:fresh-research-provenance": "node scripts/test-fresh-research-provenance.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.13.0",
