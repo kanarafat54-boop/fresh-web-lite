@@ -313,7 +313,7 @@ export async function POST(req: Request): Promise<Response> {
     const uid = user?.id ?? null;
     const stored = await loadConversation(uid, b.conversationId);
     const clientTurns = Array.isArray(b.conversation)
-      ? b.conversation.filter((x) => x && typeof x.content === "string" && (x.role === "user" || x.role === "assistant")).slice(-12)
+      ? b.conversation.filter((x) => x && typeof x.content === "string" && (x.role === "user" || x.role === "assistant") && !x.content.startsWith("fresh-e2ee-v1:") && x.content !== "[Encrypted — unlock vault to read]").slice(-12)
       : [];
     const conversation = [...stored.turns, ...clientTurns].slice(-12);
     const requestedTimeZone = typeof b.timeZone === "string" ? b.timeZone : req.headers.get("x-fresh-time-zone") ?? undefined;
