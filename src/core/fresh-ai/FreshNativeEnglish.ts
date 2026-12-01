@@ -25,11 +25,11 @@ const TENS: Record<string, number> = { twenty: 20, thirty: 30, forty: 40, fifty:
 const NUMBER_WORD = /^(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|and|-)$/i;
 
 function parseNumberWords(words: string[]): number | null {
-  if (!words.length || words.some(word => !NUMBER_WORD.test(word))) return null;
+  if (!words.length || words.some(word => word !== " " && word !== "-" && !NUMBER_WORD.test(word))) return null;
   let total = 0, group = 0, lastWasAnd = false;
   for (const raw of words) {
     const word = raw.toLowerCase();
-    if (word === "-") continue;
+    if (word === "-" || word === " ") continue;
     if (word === "and") { if (lastWasAnd) return null; lastWasAnd = true; continue; }
     lastWasAnd = false;
     if (word in SMALL) group += SMALL[word];
