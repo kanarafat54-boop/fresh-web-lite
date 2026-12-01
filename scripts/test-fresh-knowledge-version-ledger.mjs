@@ -25,6 +25,17 @@ try {
   assert.equal(firstResult.servingChanged, false);
   assert.equal(firstResult.promotionAuthorized, false);
 
+  const secretCandidate = path.join(dir, "secret.json");
+  fs.writeFileSync(secretCandidate, JSON.stringify({
+    candidateId: "candidate-secret",
+    content: "Leaked token sk-proj-123456789012345678901234567890",
+    registryId: "fresh-trusted-sources-v1",
+    evidence: [{ url: "https://publisher.example/article", retrievedAt: new Date().toISOString() }],
+  }));
+  const secretResult = run("--record", secretCandidate);
+  assert.notEqual(secretResult.status, 0, "credential-shaped content must be rejected");
+  assert.equal(fs.readFileSync(ledger, "utf8"), fs.readFileSync(ledger, "utf8"), "rejected content must not append to ledger");
+
   const beforeRollback = fs.readFileSync(ledger, "utf8");
   const rollback = run("--rollback", firstResult.versionId, "--reason", "Test rollback event");
   assert.equal(rollback.status, 0, rollback.stderr);
