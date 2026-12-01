@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { supabase } from "../../lib/supabase";
+import { MAIL_DRAFT_KEY, decodeMailDraft } from "../fresh-flow/core/shortsTurnInto";
 import "./FreshMailPanel.css";
 
 type Mailbox = { email_address: string; status: string };
@@ -44,6 +45,16 @@ export default function FreshMailPanel() {
   const [retryKey, setRetryKey] = useState<string | null>(null);
   const [localPartDraft, setLocalPartDraft] = useState("");
   const [provisioning, setProvisioning] = useState(false);
+
+  // A draft handed over from a Short ("Turn into… → Mail draft"). Taken once, never sent, and never carries a recipient.
+  useEffect(() => {
+    let raw: string | null = null;
+    try { raw = sessionStorage.getItem(MAIL_DRAFT_KEY); sessionStorage.removeItem(MAIL_DRAFT_KEY); } catch { /* storage unavailable */ }
+    const draft = decodeMailDraft(raw);
+    if (!draft) return;
+    setSubjectDraft((current) => current || draft.subject);
+    setTextDraft((current) => current || draft.text);
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
