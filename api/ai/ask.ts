@@ -13,6 +13,7 @@ import { retrieveFreshPlatformKnowledge } from "../../src/core/fresh-ai/FreshAIP
 import { createFreshAIServerSupabase, generateFreshAIImage, getFreshAIPersistenceStatus, isFreshAIImageEngineConfigured, persistFreshAIMedia } from "../../src/core/fresh-ai/FreshAIServerServices.js";
 import { generateFreshNativeDimensionalArtifact } from "../../src/core/fresh-ai/FreshNativeDimensionalEngines.js";
 import { inferFreshUnified, type FreshUnifiedInferenceResult } from "../../src/core/fresh-ai/FreshUnifiedModelInference.js";
+import { resolveFreshDeterministicMath } from "../../src/core/fresh-ai/FreshDeterministicMath.js";
 import "../../src/core/ara6/agents/defaultAgents.js";
 export const config = { maxDuration: 60 };
 type Body = { goal?: string; route?: string; approve?: boolean; conversationId?: string; conversation?: FreshConversationTurn[]; workspaceContext?: FreshAIWorkspaceContext; model?: string; voiceModel?: string; mode?: string; image?: { size?: "1024x1024" | "1024x1536" | "1536x1024" | "auto"; quality?: "low" | "medium" | "high" | "auto" } };
@@ -268,6 +269,14 @@ export async function POST(req: Request): Promise<Response> {
     const model = typeof b.model === "string" ? b.model : "fresh-auto";
     if (!goal) return json({ error: "A goal is required" }, 400);
     if (goal.length > 4000) return json({ error: "Keep the request under 4,000 characters" }, 400);
+    // Resolve safe arithmetic in Fresh's deterministic kernel before retrieval, TRUEMODE web comparison, or model inference.
+    const deterministicMath = resolveFreshDeterministicMath(goal);
+    if (deterministicMath?.kind === "computed") {
+      return json({ requestId, answer: `Result: ${deterministicMath.exact}`, intent: "answer", status: "completed", model: "fresh-deterministic-kernel", provider: "fresh-native", evidence: [], confidence: "verified", truthStatus: "VERIFIED_COMPUTATION", verification: { method: "exact-rational-ast", verified: true }, proof: { mode: "VERIFIED_COMPUTATION", expression: deterministicMath.expression, exactResult: deterministicMath.exact, numerator: deterministicMath.numerator, denominator: deterministicMath.denominator, provenance: "Fresh deterministic arithmetic kernel; no external model or web source used." }, inference: { modelId: "fresh-unified-1", status: "not-required", reason: "The supported calculation was resolved by the deterministic kernel before model inference." }, workspace: workspaceContext });
+    }
+    if (deterministicMath?.kind === "error") {
+      return json({ requestId, error: deterministicMath.error, answer: deterministicMath.error, intent: "answer", status: "invalid-expression", model: "fresh-deterministic-kernel", truthStatus: "UNRESOLVED", proof: { mode: "DETERMINISTIC_PARSE_ERROR", expression: deterministicMath.expression }, workspace: workspaceContext }, 400);
+    }
 
     const shortsContextCheck = b.mode === "shorts-context-check";
     const nativeArtifact = shortsContextCheck ? null : generateFreshNativeDimensionalArtifact(goal);
