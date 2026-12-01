@@ -9,6 +9,8 @@ const vault = read("src/core/crypto/FreshSecureVault.ts");
 
 const required = [
   [ask, "fresh-e2ee-v1:pending", "Ask persistence must use an E2EE pending envelope."],
+  [ask, 'x.content !== "[Encrypted — unlock vault to read]"', "Locked encrypted placeholders must not be forwarded as model context."],
+  [ask, '!x.content.startsWith("fresh-e2ee-v1:")', "Pending E2EE envelopes must not be forwarded as model context."],
   [stream, "fresh-e2ee-v1:pending", "Stream persistence must use an E2EE pending envelope."],
   [conversations, "looksSealed", "Conversation sealing endpoint must validate Fresh E2EE envelopes."],
   [conversations, "Server never decrypts", "Server must not decrypt client envelopes."],
