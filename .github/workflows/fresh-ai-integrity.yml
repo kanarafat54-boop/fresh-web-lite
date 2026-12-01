@@ -24,6 +24,8 @@ jobs:
           cache: npm
       - name: Install
         run: npm ci
+      - name: Fresh Research provenance regression
+        run: npm run test:fresh-research-provenance
       - name: Setup Python for Fresh checkpoint runtime tests
         uses: actions/setup-python@v5
         with:

@@ -28,6 +28,10 @@ function canonicalUrl(raw: string): string {
   }
 }
 
+export function canonicalResearchUrl(raw: string): string {
+  return canonicalUrl(raw);
+}
+
 function domainOf(raw: string): string {
   try {
     const host = new URL(raw).hostname.toLowerCase().replace(/^www\./, "");
