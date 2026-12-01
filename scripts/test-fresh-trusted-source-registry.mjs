@@ -32,13 +32,22 @@ assert.equal(conflict.contradictionDetected, true);
 assert.ok(conflict.reasons.includes("material-contradiction-detected"));
 assert.equal(conflict.promotionAllowed, false);
 
+const refuted = evaluateEvidence(evidence.map((item) => ({ ...item, stance: "contradicts" })), populated, { now, claimKey: "claim-refuted" });
+assert.equal(refuted.eligible, false, "a claim contradicted by every source must fail closed");
+assert.ok(refuted.reasons.includes("claim-lacks-supporting-evidence"));
+
+const missingStance = evaluateEvidence(evidence.map(({ stance, ...item }) => item), populated, { now, claimKey: "claim-unknown" });
+assert.equal(missingStance.eligible, false, "missing stance must never qualify as corroboration");
+assert.ok(missingStance.reasons.includes("evidence-stance-missing-or-invalid"));
+
 // Opposing evidence about different claims must not be conflated into one contradiction.
 const separateClaims = evaluateEvidence([
   { ...evidence[0], stance: "supports", claimKey: "claim-a" },
   { ...evidence[1], stance: "contradicts", claimKey: "claim-b" },
 ], populated, { now });
-assert.equal(separateClaims.eligible, true);
-assert.equal(separateClaims.contradictionDetected, false);
+assert.equal(separateClaims.eligible, false, "a claim with only contradictory evidence is not eligible");
+assert.equal(separateClaims.contradictionDetected, false, "different claims must not be conflated as a contradiction");
+assert.ok(separateClaims.reasons.includes("claim-lacks-supporting-evidence"));
 
 const sameOwner = { ...populated, sources: populated.sources.map((source) => ({ ...source, independenceGroup: "same-owner" })) };
 const dependent = evaluateEvidence(evidence, sameOwner, { now });
