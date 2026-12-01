@@ -188,6 +188,8 @@
     "test:fresh-shorts-voice": "node --experimental-strip-types scripts/test-fresh-shorts-voice.mjs",
     "test:fresh-shorts-spatial": "node --experimental-strip-types scripts/test-fresh-shorts-spatial.mjs",
     "test:fresh-shorts-creator-meta": "node --experimental-strip-types scripts/test-fresh-shorts-creator-meta.mjs",
+    "test:fresh-shorts-origin-mark": "node --experimental-strip-types scripts/test-fresh-shorts-origin-mark.mjs",
+    "test:fresh-shorts-sources": "node --experimental-strip-types scripts/test-fresh-shorts-sources.mjs",
     "test:fresh-shorts-tuning": "node --experimental-strip-types scripts/test-fresh-shorts-tuning.mjs",
     "test:fresh-shorts-moments": "node --experimental-strip-types scripts/test-fresh-shorts-moments.mjs"
   },

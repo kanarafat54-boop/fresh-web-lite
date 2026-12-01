@@ -14,8 +14,12 @@ export type ShortCard = { id: string; by: string; caption: string; context: Prov
 
 const clip = (value: unknown, max: number) => String(value ?? "").replace(/[\r\n]+/g, " ").trim().slice(0, max);
 
-export function buildShortCard(short: ContextShort, now?: Date): ShortCard {
-  return { id: short.id, by: `@${short.authorUsername}`, caption: clip(short.caption, MAX_CAPTION), context: buildProvenance(short, now).map((row) => ({ label: clip(row.label, 30), value: clip(row.value, 120) })) };
+/** `originLine` is the Origin mark's sentence (what the file fingerprint shows), added to the card when there is one. */
+export function buildShortCard(short: ContextShort, now?: Date, originLine?: string | null): ShortCard {
+  const context = buildProvenance(short, now).map((row) => ({ label: clip(row.label, 30), value: clip(row.value, 120) }));
+  const origin = clip(String(originLine ?? "").replace(/^Origin:\s*/i, ""), 160);
+  if (origin) context.push({ label: "Origin", value: origin });
+  return { id: short.id, by: `@${short.authorUsername}`, caption: clip(short.caption, MAX_CAPTION), context };
 }
 
 export function encodeShortCardMessage(card: ShortCard, link: string, note?: string): string {
@@ -33,7 +37,7 @@ export function parseShortCardMessage(body: string): { text: string; card: Short
     const json = body.slice(at + CARD_MARKER.length, body.trimEnd().length - 2);
     const raw = JSON.parse(json) as Partial<ShortCard>;
     if (!raw || typeof raw.id !== "string" || !UUID.test(raw.id)) return { text, card: null };
-    const context = Array.isArray(raw.context) ? raw.context.slice(0, 6).filter((r) => r && typeof r.label === "string" && typeof r.value === "string").map((r) => ({ label: clip(r.label, 30), value: clip(r.value, 120) })) : [];
+    const context = Array.isArray(raw.context) ? raw.context.slice(0, 7).filter((r) => r && typeof r.label === "string" && typeof r.value === "string").map((r) => ({ label: clip(r.label, 30), value: clip(r.value, 160) })) : [];
     return { text, card: { id: raw.id.toLowerCase(), by: clip(raw.by, 60), caption: clip(raw.caption, MAX_CAPTION), context } };
   } catch { return { text, card: null }; }
 }
