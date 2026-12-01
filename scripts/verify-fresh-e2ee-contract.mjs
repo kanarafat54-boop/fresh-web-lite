@@ -30,6 +30,25 @@ for (const [source, needle, message] of required) {
   if (!source.includes(needle)) throw new Error(message);
 }
 
+const wordProblemStart = ask.indexOf('if (englishAnalysis?.kind === "word-problem")');
+const grammarStart = ask.indexOf('if (englishAnalysis?.kind === "grammar")', wordProblemStart);
+const deterministicStart = ask.indexOf("const deterministicMath = resolveFreshDeterministicMath(goal)");
+const deterministicErrorStart = ask.indexOf('if (deterministicMath?.kind === "error")', deterministicStart);
+const artifactStart = ask.indexOf("if (nativeArtifact)");
+const conversationLoadStart = ask.indexOf("const stored = await loadConversation", artifactStart);
+if (wordProblemStart < 0 || grammarStart < 0 || !ask.slice(wordProblemStart, grammarStart).includes("conversationLedger")) {
+  throw new Error("Native English calculation must persist its user/assistant turns.");
+}
+if (grammarStart < 0 || deterministicStart < 0 || !ask.slice(grammarStart, deterministicStart).includes("conversationLedger")) {
+  throw new Error("Native grammar answers must persist their user/assistant turns.");
+}
+if (deterministicStart < 0 || deterministicErrorStart < 0 || !ask.slice(deterministicStart, deterministicErrorStart).includes("conversationLedger")) {
+  throw new Error("Deterministic math answers must persist their user/assistant turns.");
+}
+if (artifactStart < 0 || conversationLoadStart < 0 || !ask.slice(artifactStart, conversationLoadStart).includes("conversationLedger")) {
+  throw new Error("Native artifact answers must persist their user/assistant turns.");
+}
+
 if (/content:\s*goal\b/.test(ask) || /content:\s*answer\b/.test(ask)) {
   throw new Error("Ask server ledger contains a plaintext content write.");
 }
