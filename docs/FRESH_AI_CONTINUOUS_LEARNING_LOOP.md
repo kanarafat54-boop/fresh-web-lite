@@ -36,3 +36,18 @@ Fresh AI should improve from research outcomes, user corrections, tool failures,
 - The consent migration has been applied to the connected Fresh Web Lite Supabase project, and the table/RLS state was verified. New environments must still apply repository migrations. The Fresh AI UI asks for explicit confirmation before sending training consent; no client should send consent implicitly.
 - The reviewed candidate preparer is a guarded offline stage, not an autonomous online training daemon.
 - Fresh-native production model weights and a serving backend must be built, evaluated, and deployed separately.
+
+## Evidence validation and quarantine (new offline stage)
+
+Run the evidence gate with an exported JSONL candidate file:
+
+```sh
+npm run validate:fresh-learning-evidence -- --input candidates.jsonl --quarantine quarantine.jsonl --manifest quarantine-manifest.json
+npm run test:fresh-learning-evidence
+```
+
+Each factual candidate must carry at least two HTTPS evidence records, excerpts, retrieval timestamps, and distinct hostnames. Deterministic candidates must carry a passing Fresh deterministic-kernel verification and test ID. The validator checks consent, existing review status, candidate shape, freshness, URL validity, sensitive credential patterns, and instruction-like content.
+
+**Important limitation:** distinct hostnames do not prove independent ownership, source authority, or truth. No versioned trusted-source registry is currently configured. Therefore every accepted-shape candidate is still marked `quarantined`, with both `promotionAllowed` and `trainingAllowed` set to false. The tool never writes to Supabase, changes shared knowledge, starts training, or modifies model weights. Secret-bearing claims are excluded from the quarantine text output.
+
+This is a safety and evidence-intake stage, not autonomous knowledge promotion. A later implementation must add a reviewed, versioned source-trust registry, claim-level contradiction handling, calibrated evidence policies, durable audit/version records, and rollback before any automatic promotion can be considered.
