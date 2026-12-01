@@ -1,0 +1,24 @@
+import assert from "node:assert/strict";
+import { resolveFreshDeterministicMath } from "../src/core/fresh-ai/FreshDeterministicMath.ts";
+
+const cases = [
+  ["2 + 3 * 4", "14"],
+  ["(2 + 3) * 4", "20"],
+  ["0.1 + 0.2", "0.3"],
+  ["1 / 3", "1/3"],
+  ["2 ^ 10", "1024"],
+  ["-2 ^ 2", "-4"],
+  ["(3/4) + (1/4)", "1"],
+  ["10 % 3", "1"],
+];
+for (const [expression, expected] of cases) {
+  const result = resolveFreshDeterministicMath(expression);
+  assert.equal(result?.kind, "computed", expression);
+  if (result?.kind === "computed") assert.equal(result.exact, expected, expression);
+}
+assert.equal(resolveFreshDeterministicMath("How many mangoes are there?"), null);
+assert.equal(resolveFreshDeterministicMath("I have 2 apples and 3 oranges"), null);
+assert.match(resolveFreshDeterministicMath("1 / 0")?.kind === "error" ? resolveFreshDeterministicMath("1 / 0").error : "", /zero/i);
+assert.match(resolveFreshDeterministicMath("2 +")?.kind === "error" ? resolveFreshDeterministicMath("2 +").error : "", /unexpected|expected/i);
+assert.match(resolveFreshDeterministicMath("2 ** 3")?.kind === "error" ? resolveFreshDeterministicMath("2 ** 3").error : "", /expected|extra/i);
+console.log("Fresh deterministic math kernel: all checks passed.");
