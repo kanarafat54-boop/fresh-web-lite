@@ -61,6 +61,10 @@ for (let index = 0; index < lines.length; index += 1) {
     if (evidence.length < 2) flags.push(reason("insufficient-evidence", "Factual claims require at least two evidence records."));
     const hosts = new Set();
     for (const item of evidence) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) {
+        flags.push(reason("evidence-record-invalid", "Every evidence record must be an object."));
+        continue;
+      }
       try {
         const url = new URL(item.url);
         if (url.protocol !== "https:") throw new Error("https-required");
