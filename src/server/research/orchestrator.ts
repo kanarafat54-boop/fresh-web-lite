@@ -1,12 +1,12 @@
 import type { ResearchClaim } from "../../core/research/contracts.js";
 
-export type ResearchEvidence = { title: string; url: string; snippet?: string; publishedAt?: string; provider: string };
+export type ResearchEvidence = { title: string; url: string; snippet?: string; publishedAt?: string; provider: string; kind?: "video" | "music" | "image" | "news" | "web"; domain?: string };
 export type ResearchPass = { answer: string; sources: ResearchEvidence[] };
 export type ResearchSynthesis = {
   answer: string;
   sources: ResearchEvidence[];
   claims: ResearchClaim[];
-  verification: { passes: number; uniqueSources: number; uniqueDomains: number; sourceDiversity: "low" | "medium" | "high"; confidence: "low" | "medium" | "high"; independentPasses: number; contradictionsDetected: boolean };
+  verification: { passes: number; uniqueSources: number; uniqueDomains: number; newsSources: number; sourceDiversity: "low" | "medium" | "high"; confidence: "low" | "medium" | "high"; independentPasses: number; contradictionsDetected: boolean };
 };
 
 const TRACKING_PARAMS = /^(utm_.+|fbclid|gclid|mc_cid|mc_eid|ref_src|ref_url)$/i;
@@ -82,6 +82,7 @@ export function synthesizeResearch(passes: ResearchPass[]): ResearchSynthesis {
   const usable = passes.filter((pass) => pass.answer.trim() || pass.sources.length > 0);
   const sources = deduplicateSources(usable.flatMap((pass) => pass.sources));
   const domains = new Set(sources.map((source) => domainOf(source.url)).filter((domain) => domain !== "unknown"));
+  const newsSources = sources.filter((source) => source.kind === "news").length;
   const passCount = usable.length;
   // Two queries to one provider are not two independent confirmations.
   const independentPasses = domains.size;
@@ -94,5 +95,5 @@ export function synthesizeResearch(passes: ResearchPass[]): ResearchSynthesis {
   const primary = usable[0]?.answer ?? "Fresh found sources but could not produce a synthesized answer.";
   const answer = primary;
   const claims = buildClaims(sources);
-  return { answer, sources, claims, verification: { passes: passCount, uniqueSources: sources.length, uniqueDomains: domains.size, sourceDiversity, confidence, independentPasses, contradictionsDetected } };
+  return { answer, sources, claims, verification: { passes: passCount, uniqueSources: sources.length, uniqueDomains: domains.size, newsSources, sourceDiversity, confidence, independentPasses, contradictionsDetected } };
 }

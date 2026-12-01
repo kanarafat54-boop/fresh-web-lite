@@ -24,6 +24,8 @@ type FreshFlowSearchSurfaceProps = {
   onClose: () => void;
   initialTab?: SearchTab;
   initialQuery?: string;
+  scope?: string;
+  onOpenCreator?: (authorId: string) => void;
 };
 
 export default function FreshFlowSearchSurface({ onClose, initialTab, initialQuery }: FreshFlowSearchSurfaceProps) {
