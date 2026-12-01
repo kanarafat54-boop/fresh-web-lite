@@ -17,4 +17,47 @@ export async function POST(req: Request): Promise<Response> {
   try { body = await req.json() as typeof body; } catch { return json({ error: "Invalid JSON body" }, 400); }
   const query = typeof body.query === "string" ? body.query.trim() : "";
   if (!query) return json({ error: "query is required" }, 400);
-  if (query.length > 300) return json({ error#¢'VW'’×W7B&R36†&7FW'2÷"fWvW""ÒÂC“°¢6öç7B&WVW7FVBÒG—Vöb&öG’æÆ–Ö—BÓÓÒ&çVÖ&W""bbçVÖ&W"æ—4f–æ—FR†&öG’æÆ–Ö—B’òÖF‚çG'Væ2†&öG’æÆ–Ö—B’¢ƒ°¢6öç7BÆ–Ö—BÒÖF‚æÖ–â„ÖF‚æÖ‚‡&WVW7FVBÂ’Â"“°¢6öç7B&×2ÒæWrU$Å6V&6…&×2‡²¢VW'’²"äBÖVF–G—S¦Ö÷f–W2"Â&fÅµÒ#¢&–FVçF–f–W"ÇF—FÆRÆFW67&—F–öâÆ7&VF÷""Â&÷w3¢7G&–ær†Æ–Ö—B’ÂvS¢#"Â÷WGWC¢&§6öâ"Ò“°¢6öç7B6öçG&öÆÆW"ÒæWr&÷'D6öçG&öÆÆW"‚“°¢6öç7BF–ÖV÷WBÒ6WEF–ÖV÷WB‚‚’Óâ6öçG&öÆÆW"æ&÷'B‚’Â%ó“°¢G'’°¢6öç7B&W7öç6RÒv—BfWF6‚‚&‡GG3¢òö&6†—fRæ÷&röGfæ6VG6V&6‚ç‡ò"²&×2çFõ7G&–ær‚’Â²6–væÃ¢6öçG&öÆÆW"ç6–væÂÂ†VFW'3¢²66WC¢&Æ–6F–öâö§6öâ"ÒÒ“°¢–b‚&W7öç6Ræö²’&WGW&â§6öâ‡²W'&÷#¢$–çFW&æWB&6†—fRf–FVò6V&6‚&WGW&æVB…EE"²&W7öç6Rç7FGW2Â&÷f–FW#¢$–çFW&æWB&6†—fR"ÒÂS"“°¢6öç7B–ÆöBÒv—B&W7öç6Ræ§6öâ‚’2²&W7öç6Só¢²Fö73ó¢&6†—fTFö5µÒÒÓ°¢6öç7BFö72Ò‡–ÆöBç&W7öç6SòæFö72óòµÒ’æf–ÇFW"‚†Fö2’ÓâG—VöbFö2æ–FVçF–f–W"ÓÓÒ'7G&–ær"bbõå´Õ¦×£Ó’åòÕÒ²BòçFW7B†Fö2æ–FVçF–f–W"’’ç6Æ–6RƒÂÆ–Ö—B“°¢6öç7B&W7VÇG2Òv—B&öÖ—6RæÆÂ†Fö72æÖ†7–æ2†Fö2’Óâ°¢G'’°¢6öç7BÖWF6öçG&öÆÆW"ÒæWr&÷'D6öçG&öÆÆW"‚“°¢6öç7BÖWFF–ÖV÷WBÒ6WEF–ÖV÷WB‚‚’ÓâÖWF6öçG&öÆÆW"æ&÷'B‚’Âs“°¢G'’°¢6öç7BÖWF&W7öç6RÒv—BfWF6‚‚&‡GG3¢òö&6†—fRæ÷&röÖWFFFò"²Væ6öFUU$”6ö×öæVçB†Fö2æ–FVçF–f–W"27G&–ær’Â²6–væÃ¢ÖWF6öçG&öÆÆW"ç6–væÂÂ†VFW'3¢²66WC¢&Æ–6F–öâö§6öâ"ÒÒ“°¢–b‚ÖWF&W7öç6Ræö²’&WGW&âçVÆÃ°¢6öç7BÖWFFFÒv—BÖWF&W7öç6Ræ§6öâ‚’2&6†—fTÖWFFF°¢6öç7Bf–ÆRÒ†ÖWFFFæf–ÆW2óòµÒ’æf–æB‚†—FVÒ’ÓâõÂæ×BBö’çFW7B†—FVÒææÖRóò""’ÇÂö×VsGÆ…Âã#cBö’çFW7B†—FVÒæf÷&ÖBóò""’“°¢–b‚f–ÆSòææÖR’&WGW&âçVÆÃ°¢6öç7Bf–ÆVæÖRÒf–ÆRææÖRç7Æ—B‚"ò"’æÖ†Væ6öFUU$”6ö×öæVçB’æ¦ö–â‚"ò"“°¢&WGW&â°¢–C¢Fö2æ–FVçF–f–W"À¢F—FÆS¢FW‡B†ÖWFFFæÖWFFFòçF—FÆRóòFö2çF—FÆR’ÇÂ$–çFW&æWB&6†—fRf–FVò"À¢FW67&—F–öã¢FW‡B†ÖWFFFæÖWFFFòæFW67&—F–öâóòFö2æFW67&—F–öâ’À¢7&VF÷#¢FW‡B†ÖWFFFæÖWFFFòæ7&VF÷"óòFö2æ7&VF÷"’ÇÂ$7&VF÷"æ÷BÆ—7FVB"À¢FFS¢ÖWFFFæÖWFFFòæFFRóòFö2æFFRóòçVÆÂÀ¢F‡VÖ&æ–ÅW&Ã¢&‡GG3¢òö&6†—fRæ÷&r÷6W'f–6W2ö–Örò"²Væ6öFUU$”6ö×öæVçB†Fö2æ–FVçF–f–W"27G&–ær’À¢f–FVõW&Ã¢&‡GG3¢òö&6†—fRæ÷&röF÷væÆöBò"²Væ6öFUU$”6ö×öæVçB†Fö2æ–FVçF–f–W"27G&–ær’²"ò"²f–ÆVæÖRÀ¢6÷W&6UW&Ã¢&‡GG3¢òö&6†—fRæ÷&röFWF–Ç2ò"²Væ6öFUU$”6ö×öæVçB†Fö2æ–FVçF–f–W"27G&–ær’À¢&÷f–FW#¢$–çFW&æWB&6†—fR"À¢Ó°¢Òf–æÆÇ’²6ÆV%F–ÖV÷WB†ÖWFF–ÖV÷WB“²Ð¢Ò6F6‚²&WGW&âçVÆÃ²Ð¢Ò’“°¢6öç7Bf–FV÷2Ò&W7VÇG2æf–ÇFW"‚†—FVÒ“¢—FVÒ—2æöäçVÆÆ&ÆSÇG—Vöb—FVÓâÓâ—FVÒÓÒçVÆÂ“°¢&WGW&â§6öâ‡²VW'’Â&÷f–FW#¢$–çFW&æWB&6†—fR"Â&W7VÇG3¢f–FV÷2Â&W7VÇD6÷VçC¢f–FV÷2æÆVæwF‚Â6V&6†VDC¢æWrFFR‚’çFô•4õ7G&–ær‚’Ò“°¢Ò6F6‚†W'&÷"’°¢&WGW&â§6öâ‡²W'&÷#¢W'&÷"–ç7Fæ6VöbW'&÷"bbW'&÷"ææÖRÓÓÒ$&÷'DW'&÷""ò%f–FVò6V&6‚F–ÖVB÷WBâÆV6R&WG'’â"¢$–çFW&æWB&6†—fRf–FVò6V&6‚—2FV×÷&&–Ç’Væf–Æ&ÆRâ"Â&÷f–FW#¢$–çFW&æWB&6†—fR"ÒÂS"“°¢Òf–æÆÇ’²6ÆV%F–ÖV÷WB‡F–ÖV÷WB“²Ð§Ð ¦W‡÷'BFVfVÇB7&VFUfW&6VÄæöFT†æFÆW"‡²tUBÂõ5BÒ“°
+  if (query.length > 300) return json({ error: "query must be 300 characters or fewer" }, 400);
+  const requested = typeof body.limit === "number" && Number.isFinite(body.limit) ? Math.trunc(body.limit) : 8;
+  const limit = Math.min(Math.max(requested, 1), 12);
+  const params = new URLSearchParams({ q: query + " AND mediatype:movies", "fl[]": "identifier,title,description,creator,date", rows: String(limit), page: "1", output: "json" });
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12_000);
+  try {
+    const response = await fetch("https://archive.org/advancedsearch.php?" + params.toString(), { signal: controller.signal, headers: { accept: "application/json" } });
+    if (!response.ok) return json({ error: "Internet Archive video search returned HTTP " + response.status, provider: "Internet Archive" }, 502);
+    const payload = await response.json() as { response?: { docs?: ArchiveDoc[] } };
+    const docs = (payload.response?.docs ?? []).filter((doc) => typeof doc.identifier === "string" && /^[A-Za-z0-9._-]+$/.test(doc.identifier)).slice(0, limit);
+    const results = await Promise.all(docs.map(async (doc) => {
+      try {
+        const metaController = new AbortController();
+        const metaTimeout = setTimeout(() => metaController.abort(), 7000);
+        try {
+          const metaResponse = await fetch("https://archive.org/metadata/" + encodeURIComponent(doc.identifier as string), { signal: metaController.signal, headers: { accept: "application/json" } });
+          if (!metaResponse.ok) return null;
+          const metadata = await metaResponse.json() as ArchiveMetadata;
+          const file = (metadata.files ?? []).find((item) => /\.mp4$/i.test(item.name ?? "") || /mpeg4|h\.264/i.test(item.format ?? ""));
+          if (!file?.name) return null;
+          const filename = file.name.split("/").map(encodeURIComponent).join("/");
+          return {
+            id: doc.identifier,
+            title: text(metadata.metadata?.title ?? doc.title) || "Internet Archive video",
+            description: text(metadata.metadata?.description ?? doc.description),
+            creator: text(metadata.metadata?.creator ?? doc.creator) || "Creator not listed",
+            date: metadata.metadata?.date ?? doc.date ?? null,
+            thumbnailUrl: "https://archive.org/services/img/" + encodeURIComponent(doc.identifier as string),
+            videoUrl: "https://archive.org/download/" + encodeURIComponent(doc.identifier as string) + "/" + filename,
+            sourceUrl: "https://archive.org/details/" + encodeURIComponent(doc.identifier as string),
+            provider: "Internet Archive",
+          };
+        } finally { clearTimeout(metaTimeout); }
+      } catch { return null; }
+    }));
+    const videos = results.filter((item): item is NonNullable<typeof item> => item !== null);
+    return json({ query, provider: "Internet Archive", results: videos, resultCount: videos.length, searchedAt: new Date().toISOString() });
+  } catch (error) {
+    return json({ error: error instanceof Error && error.name === "AbortError" ? "Video search timed out. Please retry." : "Internet Archive video search is temporarily unavailable.", provider: "Internet Archive" }, 502);
+  } finally { clearTimeout(timeout); }
+}
+
+export default createVercelNodeHandler({ GET, POST });
