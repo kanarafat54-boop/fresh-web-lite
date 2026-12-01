@@ -48,7 +48,7 @@ if (recordPath) {
   const evidence = Array.isArray(candidate.evidence) ? candidate.evidence : [];
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(candidateId) || !content.trim() || content.length > 12000) throw new Error("Candidate ID or content is invalid");
   if (!registryId || !/^[a-z0-9-]{3,80}$/.test(registryId)) throw new Error("A versioned trusted-source registry ID is required");
-  const secretPattern = /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\\b(?:sk-proj-|sk-[A-Za-z0-9]{24,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|sb_secret_[A-Za-z0-9_]+)\\b|(?:postgres|mysql|mongodb):\\/\\/[^\\s]+:[^\\s@]+@/i;
+  const secretPattern = /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\b(?:sk-proj-|sk-[A-Za-z0-9]{24,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|sb_secret_[A-Za-z0-9_]+)\b|(?:postgres|mysql|mongodb):\/\/[^\s]+:[^\s@]+@/i;
   if (secretPattern.test(content)) throw new Error("Candidate content contains credential-shaped material and cannot enter the ledger");
   if (!evidence.length || evidence.some((e) => typeof e.url !== "string" || typeof e.retrievedAt !== "string")) throw new Error("Evidence URLs and retrieval timestamps are required");
   const versionId = `kv-${sha(candidateId + "\n" + content + "\n" + registryId).slice(0, 20)}`;
