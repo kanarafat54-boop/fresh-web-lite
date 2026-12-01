@@ -52,7 +52,7 @@ required.push(["Privacy preferences are account-syncable and remain locally usab
 required.push(["Settings do not misrepresent saved privacy preferences as enforced controls", settingsWorkspace.includes("not yet universal enforcement switches") && settingsWorkspace.includes("does not yet enforce visibility across every profile or search service")]);
 required.push(["Guest preference changes are clearly separated from registered-account persistence", settingsWorkspace.includes("if (!user || isGuest)") && settingsWorkspace.includes("saved on this device only")]);
 
-const accountMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261019120000_fresh_id_accounts_and_memberships.sql"), "utf8");
+const accountMigration = fs.readFileSync(path.join(root, "supabase/migrations/20261019101116_fresh_id_accounts_and_memberships.sql"), "utf8");
 required.push(["Multi-account workspace tables have RLS enabled", accountMigration.includes("alter table public.fresh_id_accounts enable row level security") && accountMigration.includes("alter table public.fresh_id_account_memberships enable row level security")]);
 required.push(["Browser clients cannot directly mutate account or membership rows", accountMigration.includes("revoke all privileges on table public.fresh_id_accounts from public, anon, authenticated") && accountMigration.includes("revoke all privileges on table public.fresh_id_account_memberships from public, anon, authenticated")]);
 required.push(["Account creation RPC requires an authenticated owner and creates owner membership atomically", accountMigration.includes("v_user_id uuid := auth.uid()") && accountMigration.includes("Fresh ID sign-in is required") && accountMigration.includes("values (v_account_id, v_user_id, 'owner', 'active')")]);
@@ -61,11 +61,12 @@ required.push(["Account and membership policies avoid recursive RLS checks", acc
 
 const adminApi = fs.readFileSync(path.join(root, "api/admin/users.ts"), "utf8");
 const adminPanel = fs.readFileSync(path.join(root, "src/features/admin/AdminPanel.tsx"), "utf8");
-required.push(["Platform security roles are only user/admin, not account modes", freshUserTypes.includes('UserRole = "user" | "admin"') && adminApi.includes('["user", "admin"].includes(body.role)') && !adminApi.includes('["user", "creator", "developer", "business", "admin"].includes(body.role)')]);
+const adminAccess = fs.readFileSync(path.join(root, "src/server/adminAccess.ts"), "utf8");
+required.push(["Platform security roles are only user/admin/owner, not account modes; the owner role is never assignable through the API", freshUserTypes.includes('UserRole = "user" | "admin" | "owner"') && adminAccess.includes('ASSIGNABLE_ROLES = ["user", "admin"]') && adminApi.includes("checkRoleChange") && !adminApi.includes('["user", "creator", "developer", "business", "admin"].includes(body.role)')]);
 required.push(["Admin UI does not expose workspace modes as platform roles", adminPanel.includes('<option value="user">user</option><option value="admin">admin</option>') && !adminPanel.includes('<option value="creator">creator</option>')]);
 
 required.push(["Passkey copy describes available authenticators without requiring a fingerprint sensor", fs.readFileSync(path.join(root, "src/features/fresh-id/components/AuthForm.tsx"), "utf8").includes("device PIN or screen lock") && !fs.readFileSync(path.join(root, "src/features/fresh-id/components/AuthForm.tsx"), "utf8").includes("Sign in with biometrics")]);
-required.push(["Passkey fallback remains explicit when unsupported", fs.readFileSync(path.join(root, "src/features/fresh-id/components/AuthForm.tsx"), "utf8").includes("Password sign-in remains available")]);
+required.push(["Passkey fallback remains explicit when unsupported", (/Password sign-in (?:still works|remains available)/.test(fs.readFileSync(path.join(root, "src/features/fresh-id/components/AuthForm.tsx"), "utf8")))]);
 
 required.push(["Password recovery requires confirmation and a 12-character minimum", authForm.includes('name="confirm-new-password"') && authForm.includes("newPassword !== confirmNewPassword") && authForm.includes("minLength={12}")]);
 

@@ -19,9 +19,13 @@ export interface Short {
   authorId: string;
   authorName: string;
   authorUsername: string;
+  /** True only when the creator's public profile is marked verified. */
+  authorVerified?: boolean;
   caption: string;
   soundName: string | null;
   videoUrl: string;
+  /** Creator opt-in for the official Fresh Shorts download action. */
+  allowDownload?: boolean;
   likeCount: number;
   commentCount: number;
   viewCount: number;
@@ -34,6 +38,8 @@ export interface Short {
   chapters: Chapter[];
   createdAt: string;
   remixOfShortId?: string | null;
+  durationSeconds?: number | null;
+  language?: string | null;
   duetOfShortId?: string | null;
   interactionMode?: ShortsInteractionMode;
   immersiveMetadata?: ImmersiveMetadata;

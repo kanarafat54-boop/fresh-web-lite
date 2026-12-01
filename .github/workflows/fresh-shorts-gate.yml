@@ -29,6 +29,71 @@ jobs:
       - name: Static Shorts contract
         run: npm run test:shorts
 
+      - name: Comment accessibility and preservation contract
+        run: npm run test:fresh-shorts-comment-accessibility
+      - name: Comment editing ownership and persistence contract
+        run: npm run test:fresh-shorts-comment-editing
+      - name: Creator heart on comments contract
+        run: npm run test:fresh-shorts-creator-heart
+      - name: Comment reaction push contract
+        run: npm run test:fresh-shorts-comment-reaction-push
+      - name: Your Short insights contract
+        run: npm run test:fresh-shorts-your-short-insights
+      - name: Playlist series Part N of M contract
+        run: npm run test:fresh-shorts-series
+      - name: Search Sounds category
+        run: npm run test:fresh-search-sounds
+      - name: Creator profile Reposts tab
+        run: npm run test:fresh-creator-reposts
+      - name: Comment media server limits
+        run: npm run test:fresh-comment-media-limits
+      - name: Shorts More menu grouping
+        run: npm run test:fresh-shorts-more-menu
+      - name: Shorts discovery layout and Home header ownership
+        run: npm run test:fresh-shorts-discovery-layout
+      - name: Shorts public and private collections UI
+        run: npm run test:fresh-shorts-collections
+      - name: Creator-controlled download permission and server gate
+        run: npm run test:fresh-shorts-download-permission
+
+      - name: Playlists and pinned comments contract
+        run: npm run test:fresh-shorts-playlists
+
+      - name: Shorts filters and links
+        run: |
+          npm run test:fresh-shorts-filters
+          npm run test:fresh-shorts-why
+          npm run test:fresh-user-blocks
+          npm run test:fresh-shorts-suggestions
+          npm run test:fresh-proof
+          npm run test:fresh-predictions
+          npm run test:fresh-machine-access
+          npm run test:fresh-admin-access
+          npm run test:fresh-origin-verification
+          npm run test:fresh-speech-captions
+          npm run test:fresh-web-push
+          npm run test:fresh-smoke-answer-check
+          npm run test:fresh-mail-identity
+          npm run test:fresh-moderation-review
+          npm run test:fresh-provenance
+          npm run test:fresh-notification-delivery
+          npm run test:fresh-shorts-privacy
+          npm run test:fresh-sound-reuse
+          npm run test:fresh-stateful-interaction
+          npm run test:fresh-shorts-reporting
+          npm run test:fresh-shorts-notification-state
+          npm run test:fresh-shorts-activity
+          npm run test:fresh-shorts-saved
+          npm run test:fresh-recent-searches
+          npm run test:fresh-shorts-sound
+          npm run test:fresh-shorts-history
+          npm run test:fresh-shorts-duration
+          npm run test:fresh-shorts-comment-reactions
+          npm run test:fresh-shorts-data-saver
+          npm run test:fresh-shorts-context
+          npm run test:fresh-shorts-captions
+          npm run test:fresh-shorts-safety
+
       - name: Fresh Flow performance contract
         run: node scripts/verify-fresh-flow-performance.mjs
 
@@ -42,7 +107,7 @@ jobs:
         run: npm run test:fresh-native-dimensions
 
       - name: Lint Shorts and Fresh Flow runtime changes
-        run: npx eslint src/features/shorts/core/FreshShortsRuntime.ts src/features/fresh-flow/components/FreshFlowShortsExperience.tsx src/features/fresh-flow/core/shortsTelemetry.ts src/features/fresh-flow/core/freshFlowRuntimeFabric.ts src/features/fresh-flow/core/freshFlowDiscovery.ts src/features/fresh-flow/core/freshFlowMediaPolicy.ts src/features/fresh-flow/core/freshFlowRealtime.ts src/features/fresh-flow/core/freshFlowTelemetry.ts api/shorts/telemetry.ts
+        run: npx eslint src/features/shorts/core/FreshShortsRuntime.ts src/features/fresh-flow/components/FreshFlowShortsExperience.tsx src/features/fresh-flow/core/shortsTelemetry.ts src/features/fresh-flow/core/freshFlowRuntimeFabric.ts src/features/fresh-flow/core/freshFlowDiscovery.ts src/features/fresh-flow/core/freshFlowMediaPolicy.ts src/features/fresh-flow/core/freshFlowRealtime.ts src/features/fresh-flow/core/freshFlowTelemetry.ts src/features/fresh-flow/components/ShortsCreatorProfile.tsx src/features/fresh-flow/core/shortsPlaylists.ts src/features/fresh-flow/core/loadFreshFlowShorts.ts src/features/fresh-flow/core/shortsDownloadService.ts src/features/shorts/types/short.ts src/features/comments/components/CommentPanel.tsx src/server/shortDownload.ts api/shorts/telemetry.ts api/ai/ask.ts
 
       - name: Production build
         run: npm run build

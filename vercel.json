@@ -1,12 +1,32 @@
 {
   "routes": [
     {
+      "src": "/api/blender-worker/(.*)",
+      "dest": "/api/ai/ask?__fresh_blender_worker_path=$1"
+    },
+    {
       "src": "/api/media-worker/(.*)",
       "dest": "/api/ai/ask?__fresh_media_worker_path=$1"
     },
     {
+      "src": "/api/ai/corrections",
+      "dest": "/api/ai/feedback?__fresh_corrections=1"
+    },
+    {
+      "src": "/api/machine/v1/(.*)",
+      "dest": "/api/ai/ask?__fresh_machine=$1"
+    },
+    {
+      "src": "/api/discover",
+      "dest": "/api/research/search?__fresh_discover=1"
+    },
+    {
       "src": "/api/ai/status",
       "dest": "/api/ai/ask?__fresh_ai_status=1"
+    },
+    {
+      "src": "/api/ai/astra/vision",
+      "dest": "/api/ai/ask?__fresh_astra_vision=1"
     },
     {
       "src": "/api/(.*)",

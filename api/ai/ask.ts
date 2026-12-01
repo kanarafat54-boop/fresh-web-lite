@@ -1,4 +1,7 @@
 import { createVercelNodeHandler } from "../../src/server/vercelNodeAdapter.js";
+import { createHmac } from "node:crypto";
+import { isIP } from "node:net";
+import { handleMachineGateway } from "../../src/server/machine/entry.js";
 import { handleFreshAIStatus } from "../../src/server/freshAIStatus.js";
 import { createClient } from "@supabase/supabase-js";
 import { createFreshAIIntelligenceGateway, type FreshAIResponse } from "../../src/core/fresh-ai/FreshAIIntelligenceGateway.js";
@@ -10,6 +13,8 @@ import { retrieveFreshPlatformKnowledge } from "../../src/core/fresh-ai/FreshAIP
 import { createFreshAIServerSupabase, generateFreshAIImage, getFreshAIPersistenceStatus, isFreshAIImageEngineConfigured, persistFreshAIMedia } from "../../src/core/fresh-ai/FreshAIServerServices.js";
 import { generateFreshNativeDimensionalArtifact } from "../../src/core/fresh-ai/FreshNativeDimensionalEngines.js";
 import { inferFreshUnified, type FreshUnifiedInferenceResult } from "../../src/core/fresh-ai/FreshUnifiedModelInference.js";
+import { resolveFreshDeterministicMath } from "../../src/core/fresh-ai/FreshDeterministicMath.js";
+import { analyzeFreshEnglish } from "../../src/core/fresh-ai/FreshNativeEnglish.js";
 import "../../src/core/ara6/agents/defaultAgents.js";
 export const config = { maxDuration: 60 };
 type Body = { goal?: string; route?: string; approve?: boolean; conversationId?: string; conversation?: FreshConversationTurn[]; workspaceContext?: FreshAIWorkspaceContext; model?: string; voiceModel?: string; mode?: string; image?: { size?: "1024x1024" | "1024x1536" | "1536x1024" | "auto"; quality?: "low" | "medium" | "high" | "auto" } };
@@ -36,8 +41,9 @@ async function handleMediaWorkerProxy(req: Request): Promise<Response> {
     const url = new URL(req.url);
     const suffix = url.searchParams.get("__fresh_media_worker_path") ?? "";
     const path = "/" + suffix.replace(/^\/+/, "");
-    if (!(path === "/jobs" || /^\/jobs\/[0-9a-f-]{36}$/i.test(path) || /^\/jobs\/[0-9a-f-]{36}\/output$/i.test(path))) return jsonProxy({ error: "Media worker route not found." }, 404);
-    if (!((req.method === "POST" && path === "/jobs") || (req.method === "GET" && path.startsWith("/jobs/")))) return jsonProxy({ error: "Method not allowed." }, 405);
+    const isJobPath = /^\/jobs\/[0-9a-f-]{36}$/i.test(path);
+    if (!(path === "/jobs" || path === "/renders" || path === "/capabilities" || isJobPath || /^\/jobs\/[0-9a-f-]{36}\/output$/i.test(path))) return jsonProxy({ error: "Media worker route not found." }, 404);
+    if (!((req.method === "POST" && (path === "/jobs" || path === "/renders")) || (req.method === "GET" && (path === "/capabilities" || path.startsWith("/jobs/"))) || (req.method === "DELETE" && isJobPath))) return jsonProxy({ error: "Method not allowed." }, 405);
     const authorization = req.headers.get("authorization") ?? "";
     const bearer = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
     const supabaseUrl = process.env.VITE_SUPABASE_URL, anonKey = process.env.VITE_SUPABASE_ANON_KEY;
@@ -49,21 +55,26 @@ async function handleMediaWorkerProxy(req: Request): Promise<Response> {
     const workerToken = process.env.FRESH_MEDIA_WORKER_API_TOKEN?.trim();
     if (!workerUrl || !workerToken) return jsonProxy({ error: "Fresh media processing is not configured on the server." }, 503);
     const headers = new Headers({ authorization: "Bearer " + workerToken });
+    headers.set("x-fresh-user-id", authResult.data.user.id);
     let body: string | undefined;
     if (req.method === "POST") {
       if (!(req.headers.get("content-type") ?? "").toLowerCase().includes("application/json")) return jsonProxy({ error: "A JSON media job is required." }, 415);
       body = await req.text();
-      if (body.length > 64 * 1024) return jsonProxy({ error: "Media job request is too large." }, 413);
+      if (body.length > (path === "/renders" ? 256 * 1024 : 64 * 1024)) return jsonProxy({ error: "Media job request is too large." }, 413);
       let parsed: unknown;
       try { parsed = JSON.parse(body); } catch { return jsonProxy({ error: "Invalid JSON media job." }, 400); }
-      if (!parsed || typeof parsed !== "object" || typeof (parsed as { inputUrl?: unknown }).inputUrl !== "string") return jsonProxy({ error: "inputUrl is required." }, 400);
+      if (path === "/renders") {
+        if (!parsed || typeof parsed !== "object" || typeof (parsed as { timeline?: unknown }).timeline !== "object") return jsonProxy({ error: "A timeline is required." }, 400);
+      } else if (!parsed || typeof parsed !== "object" || typeof (parsed as { inputUrl?: unknown }).inputUrl !== "string") return jsonProxy({ error: "inputUrl is required." }, 400);
       headers.set("content-type", "application/json");
+      const idempotencyKey = req.headers.get("x-idempotency-key") ?? "";
+      if (path === "/renders" && /^[A-Za-z0-9_-]{8,64}$/.test(idempotencyKey)) headers.set("x-idempotency-key", idempotencyKey);
     }
     const upstream = await fetch(workerUrl + path, { method: req.method, headers, ...(body === undefined ? {} : { body }), cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(45_000) });
     const contentType = upstream.headers.get("content-type") ?? "";
     if (contentType.includes("application/json")) {
       const payload = await upstream.json().catch(() => ({})) as Record<string, unknown>;
-      if (typeof payload.statusUrl === "string" && path === "/jobs" && payload.statusUrl.startsWith("/")) payload.statusUrl = "/api/media-worker" + payload.statusUrl;
+      if (typeof payload.statusUrl === "string" && (path === "/jobs" || path === "/renders") && payload.statusUrl.startsWith("/")) payload.statusUrl = "/api/media-worker" + payload.statusUrl;
       if (typeof payload.outputUrl === "string" && payload.outputUrl.startsWith("/jobs/")) payload.outputUrl = "/api/media-worker" + payload.outputUrl;
       return jsonProxy(payload, upstream.status);
     }
@@ -77,14 +88,89 @@ async function handleMediaWorkerProxy(req: Request): Promise<Response> {
   }
 }
 
-async function research(goal: string): Promise<Evidence[]> {
+
+async function handleBlenderWorkerProxy(req: Request): Promise<Response> {
+  const reply = (value: unknown, status = 200) => Response.json(value, { status, headers: { "cache-control": "no-store" } });
+  try {
+    const requestUrl = new URL(req.url);
+    const suffix = requestUrl.searchParams.get("__fresh_blender_worker_path") ?? "";
+    const segments = suffix.split("/").filter(Boolean);
+    const validId = (value: string) => value.length === 36 && /^[0-9a-f-]+$/i.test(value);
+    const validPath = (segments.length === 1 && segments[0] === "jobs")
+      || (segments.length === 2 && segments[0] === "jobs" && validId(segments[1]))
+      || (segments.length === 3 && segments[0] === "jobs" && validId(segments[1]) && segments[2] === "output");
+    if (!validPath) return reply({ error: "Blender worker route not found." }, 404);
+    const path = "/" + segments.join("/");
+    if (!((req.method === "POST" && path === "/jobs") || (req.method === "GET" && path.startsWith("/jobs/")))) return reply({ error: "Method not allowed." }, 405);
+    const authorization = req.headers.get("authorization") ?? "";
+    const bearer = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+    const supabaseUrl = process.env.VITE_SUPABASE_URL;
+    const anonKey = process.env.VITE_SUPABASE_ANON_KEY;
+    if (!bearer || !supabaseUrl || !anonKey) return reply({ error: "Authentication required." }, 401);
+    const authClient = createClient(supabaseUrl, anonKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+    const authResult = await authClient.auth.getUser(bearer);
+    if (authResult.error || !authResult.data.user) return reply({ error: "Authentication required." }, 401);
+    let workerUrl = process.env.FRESH_BLENDER_WORKER_URL?.trim() ?? "";
+    while (workerUrl.endsWith("/")) workerUrl = workerUrl.slice(0, -1);
+    const workerToken = process.env.FRESH_BLENDER_WORKER_API_TOKEN?.trim();
+    if (!workerUrl || !workerToken) return reply({ error: "Fresh 3D rendering is not configured on the server yet." }, 503);
+    const parsedWorkerUrl = new URL(workerUrl);
+    if (parsedWorkerUrl.protocol !== "https:") return reply({ error: "Blender worker must use HTTPS." }, 503);
+    const headers = new Headers({ authorization: "Bearer " + workerToken });
+    let body: string | undefined;
+    if (req.method === "POST") {
+      if (!(req.headers.get("content-type") ?? "").toLowerCase().includes("application/json")) return reply({ error: "A JSON scene is required." }, 415);
+      body = await req.text();
+      if (body.length > 32 * 1024) return reply({ error: "Scene request exceeds 32 KB." }, 413);
+      let parsed: unknown;
+      try { parsed = JSON.parse(body); } catch { return reply({ error: "Invalid JSON scene." }, 400); }
+      const scene = parsed && typeof parsed === "object" ? (parsed as { scene?: unknown }).scene : null;
+      if (!scene || typeof scene !== "object" || Array.isArray(scene)) return reply({ error: "scene is required." }, 400);
+      headers.set("content-type", "application/json");
+    }
+    const upstream = await fetch(workerUrl + path, {
+      method: req.method, headers, ...(body === undefined ? {} : { body }),
+      cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(45_000),
+    });
+    const contentType = upstream.headers.get("content-type") ?? "";
+    if (contentType.includes("application/json")) {
+      const payload = await upstream.json().catch(() => ({})) as Record<string, unknown>;
+      if (typeof payload.statusUrl === "string" && payload.statusUrl.startsWith("/")) payload.statusUrl = "/api/blender-worker" + payload.statusUrl;
+      if (typeof payload.outputUrl === "string" && payload.outputUrl.startsWith("/")) payload.outputUrl = "/api/blender-worker" + payload.outputUrl;
+      return reply(payload, upstream.status);
+    }
+    const outHeaders = new Headers({ "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    if (contentType) outHeaders.set("content-type", contentType);
+    const length = upstream.headers.get("content-length");
+    if (length) outHeaders.set("content-length", length);
+    return new Response(upstream.body, { status: upstream.status, headers: outHeaders });
+  } catch {
+    return reply({ error: "Fresh 3D render worker request failed. Please try again." }, 502);
+  }
+}
+
+async function research(goal: string, request: Request): Promise<Evidence[]> {
   const configured = process.env.FRESH_RESEARCH_URL?.trim();
   const origin = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000";
   const endpoint = configured || `${origin}/api/research/search`;
   const mode = /\b(news|trending|latest|today|current|right now|worldwide|global|across the world)\b/i.test(goal) ? "live" : "global";
   const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 15_000);
   try {
-    const r = await fetch(endpoint, { method: "POST", headers: { "content-type": "application/json" }, signal: ac.signal, body: JSON.stringify({ query: goal, mode, maxSources: 10 }) });
+    const headers = new Headers({ "content-type": "application/json" });
+    // Forward only the IP that Vercel itself placed on the inbound request, signed for this short-lived internal hop.
+    const clientIpHeader = request.headers.get("x-real-ip") ?? request.headers.get("x-forwarded-for") ?? "";
+    const clientIp = clientIpHeader.split(",")[0]?.trim() ?? "";
+    const signingKey = process.env.SUPABASE_SECRET_KEY_FRESHWEBLITE || process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (signingKey && isIP(clientIp)) {
+      const timestamp = String(Date.now());
+      const signature = createHmac("sha256", signingKey)
+        .update("fresh-research-forwarded-v1:" + clientIp + ":" + timestamp)
+        .digest("hex");
+      headers.set("x-fresh-research-client-ip", clientIp);
+      headers.set("x-fresh-research-client-timestamp", timestamp);
+      headers.set("x-fresh-research-client-signature", signature);
+    }
+    const r = await fetch(endpoint, { method: "POST", headers, signal: ac.signal, body: JSON.stringify({ query: goal, mode, maxSources: 10 }) });
     if (!r.ok) return [];
     const p = await r.json() as { claims?: Array<{ id?: string; text?: string; confidence?: number; sourceUrls?: string[] }>; sources?: Array<{ title?: string; url?: string; snippet?: string; publishedAt?: string }>; runId?: string };
     const sources = (p.sources ?? []).filter((source) => {
@@ -156,12 +242,25 @@ async function conversationLedger(userId: string | null, conversationId: string 
 export async function GET(req: Request): Promise<Response> {
   const url = new URL(req.url);
   if (url.searchParams.has("__fresh_ai_status")) return handleFreshAIStatus();
+  if (url.searchParams.has("__fresh_machine")) return handleMachineGateway(req);
   if (url.searchParams.has("__fresh_media_worker_path")) return handleMediaWorkerProxy(req);
+  if (url.searchParams.has("__fresh_blender_worker_path")) return handleBlenderWorkerProxy(req);
+  return json({ error: "Method not allowed." }, 405);
+}
+
+export async function DELETE(req: Request): Promise<Response> {
+  if (new URL(req.url).searchParams.has("__fresh_media_worker_path")) return handleMediaWorkerProxy(req);
   return json({ error: "Method not allowed." }, 405);
 }
 
 export async function POST(req: Request): Promise<Response> {
-  if (new URL(req.url).searchParams.has("__fresh_media_worker_path")) return handleMediaWorkerProxy(req);
+  const postUrl = new URL(req.url);
+  if (postUrl.searchParams.has("__fresh_short_download")) { const { handleShortDownload } = await import("../../src/server/shortDownload.js"); return handleShortDownload(req); }
+  if (postUrl.searchParams.has("__fresh_fingerprint")) { const { handleFingerprint } = await import("../../src/server/shortFingerprint.js"); return handleFingerprint(req); }
+  if (postUrl.searchParams.has("__fresh_push")) { const { handlePushDispatch } = await import("../../src/server/push/pushDispatch.js"); return handlePushDispatch(req); }
+  if (postUrl.searchParams.has("__fresh_media_worker_path")) return handleMediaWorkerProxy(req);
+  if (postUrl.searchParams.has("__fresh_blender_worker_path")) return handleBlenderWorkerProxy(req);
+  if (postUrl.searchParams.has("__fresh_astra_vision")) { const { handleAstraVision } = await import("../../src/server/freshAstraVision.js"); return handleAstraVision(req); }
   const requestId = crypto.randomUUID();
   try {
     const b = await req.json() as Body;
@@ -171,8 +270,30 @@ export async function POST(req: Request): Promise<Response> {
     const model = typeof b.model === "string" ? b.model : "fresh-auto";
     if (!goal) return json({ error: "A goal is required" }, 400);
     if (goal.length > 4000) return json({ error: "Keep the request under 4,000 characters" }, 400);
+    // Resolve safe arithmetic in Fresh's deterministic kernel before retrieval, TRUEMODE web comparison, or model inference.
+    // Native English normalization and explicitly matched word problems run before general inference.
+    const englishAnalysis = analyzeFreshEnglish(goal);
+    if (englishAnalysis?.kind === "word-problem") {
+      const calculation = resolveFreshDeterministicMath(englishAnalysis.intent.normalizedExpression);
+      if (calculation?.kind === "computed") {
+        return json({ requestId, answer: `Result: ${calculation.exact}`, intent: "answer", status: "completed", model: "fresh-native-english+deterministic-kernel", provider: "fresh-native", evidence: [], confidence: "verified", truthStatus: "VERIFIED_COMPUTATION", verification: { method: "english-pattern-parser+exact-rational-ast", verified: true }, proof: { mode: "VERIFIED_COMPUTATION", originalQuestion: englishAnalysis.intent.original, normalizedExpression: englishAnalysis.intent.normalizedExpression, exactResult: calculation.exact, numerator: calculation.numerator, denominator: calculation.denominator, operation: englishAnalysis.intent.operation, provenance: "Fresh bounded English word-problem parser and deterministic arithmetic kernel." }, inference: { modelId: "fresh-unified-1", status: "not-required", reason: "The explicit arithmetic word problem was resolved by Fresh native deterministic language and math engines." }, workspace: workspaceContext });
+      }
+      if (calculation?.kind === "error") return json({ requestId, error: calculation.error, answer: calculation.error, status: "invalid-expression", truthStatus: "UNRESOLVED", workspace: workspaceContext }, 400);
+    }
+    if (englishAnalysis?.kind === "grammar") {
+      const answer = englishAnalysis.suggestions.length ? englishAnalysis.suggestions.map(item => `Suggested correction: ${item.suggestion}`).join("\\n") : "I didn't detect any of the limited grammar issues this checker currently recognizes. This is not a full grammar review.";
+      return json({ requestId, answer, intent: "answer", status: "completed", model: "fresh-native-english", provider: "fresh-native", evidence: [], confidence: "bounded-rule-check", truthStatus: "VERIFIED_COMPUTATION", verification: { method: "bounded-subject-verb-agreement-rules", verified: true }, proof: { mode: "LIMITED_GRAMMAR_SUGGESTIONS", suggestions: englishAnalysis.suggestions, limitation: "This checker recognizes only a small set of subject-verb agreement patterns." }, inference: { modelId: "fresh-unified-1", status: "not-required", reason: "The requested limited grammar checks were handled by deterministic rules." }, workspace: workspaceContext });
+    }
+    const deterministicMath = resolveFreshDeterministicMath(goal);
+    if (deterministicMath?.kind === "computed") {
+      return json({ requestId, answer: `Result: ${deterministicMath.exact}`, intent: "answer", status: "completed", model: "fresh-deterministic-kernel", provider: "fresh-native", evidence: [], confidence: "verified", truthStatus: "VERIFIED_COMPUTATION", verification: { method: "exact-rational-ast", verified: true }, proof: { mode: "VERIFIED_COMPUTATION", expression: deterministicMath.expression, exactResult: deterministicMath.exact, numerator: deterministicMath.numerator, denominator: deterministicMath.denominator, provenance: "Fresh deterministic arithmetic kernel; no external model or web source used." }, inference: { modelId: "fresh-unified-1", status: "not-required", reason: "The supported calculation was resolved by the deterministic kernel before model inference." }, workspace: workspaceContext });
+    }
+    if (deterministicMath?.kind === "error") {
+      return json({ requestId, error: deterministicMath.error, answer: deterministicMath.error, intent: "answer", status: "invalid-expression", model: "fresh-deterministic-kernel", truthStatus: "UNRESOLVED", proof: { mode: "DETERMINISTIC_PARSE_ERROR", expression: deterministicMath.expression }, workspace: workspaceContext }, 400);
+    }
 
-    const nativeArtifact = generateFreshNativeDimensionalArtifact(goal);
+    const shortsContextCheck = b.mode === "shorts-context-check";
+    const nativeArtifact = shortsContextCheck ? null : generateFreshNativeDimensionalArtifact(goal);
     if (nativeArtifact) {
       return json({
         requestId,
@@ -198,8 +319,8 @@ export async function POST(req: Request): Promise<Response> {
     const nativeInferenceState: { value: FreshUnifiedInferenceResult | null } = { value: null };
     const gw = createFreshAIIntelligenceGateway({
       skills: createCoreFreshSkillRegistry(),
-      memory: memory(uid),
-      retrieve: async (x, i) => { const [web, kb] = await Promise.all([i.needsEvidence || i.intent === "research" ? research(x) : Promise.resolve([] as Awaited<ReturnType<typeof research>>), i.intent !== "chat" && isExplicitFreshPlatformQuestion(x) ? platformKnowledge(x) : Promise.resolve([] as Awaited<ReturnType<typeof research>>)]); return [...web, ...kb]; },
+      memory: memory(shortsContextCheck ? null : uid),
+      retrieve: async (x, i) => { const [web, kb] = await Promise.all([i.needsEvidence || i.intent === "research" ? research(x, req) : Promise.resolve([] as Awaited<ReturnType<typeof research>>), i.intent !== "chat" && isExplicitFreshPlatformQuestion(x) ? platformKnowledge(x) : Promise.resolve([] as Awaited<ReturnType<typeof research>>)]); return [...web, ...kb]; },
       nativeAnswer: async (input, interpretation, evidence, _reasoning, _memories, turns) => {
         const history = turns.slice(-6).map(turn => turn.role + ": " + turn.content.slice(0, 1200)).join("\n");
         const sources = evidence.slice(0, 8).map(item => "- Claim: " + item.claim.slice(0, 700) + "\n  Source: " + (item.source || "unspecified")).join("\n");
@@ -220,16 +341,17 @@ export async function POST(req: Request): Promise<Response> {
     const r: FreshAIResponse = await gw.handle({
       requestId,
       input: goal,
+      intent: shortsContextCheck ? "research" : undefined,
       route,
       userId: uid,
       conversation,
       context: { workspace: workspaceContext, model, voiceModel: b.voiceModel ?? null },
       approve: Boolean(b.approve),
-      execute: true,
+      execute: !shortsContextCheck,
     });
 
     let generatedImage: { dataUrl?: string; b64?: string; model: string; size: string; engine: "fresh-native" | "configured-image-engine" } | null = null;
-    if (requestsImage(goal, r.interpretation, b.mode)) {
+    if (!shortsContextCheck && requestsImage(goal, r.interpretation, b.mode)) {
       if (isFreshAIImageEngineConfigured() && !uid) {
         return json({ requestId, error: "Sign in to use the configured Fresh AI image-generation service.", status: "authentication-required", intent: r.interpretation.intent }, 401);
       }
@@ -243,10 +365,18 @@ export async function POST(req: Request): Promise<Response> {
     }
 
     const evidence = (r.result.claims ?? []).flatMap((x: any) => Array.isArray(x.evidence) ? x.evidence : []) as Evidence[];
-    if (FRESH_EXTERNAL_FACT_QUESTION.test(goal.trim()) && evidence.length === 0) {
-      r.result.answer = "I couldn't verify this answer from usable web sources right now. Please try again shortly, or ask me to research it again. I won't substitute Fresh Web Lite's internal documentation for external facts.";
+    const sourceEvidence = evidence.filter((item) => {
+      try {
+        const url = new URL(item.source);
+        return url.protocol === "https:" || url.protocol === "http:";
+      } catch {
+        return false;
+      }
+    });
+    if ((FRESH_EXTERNAL_FACT_QUESTION.test(goal.trim()) || r.interpretation.needsEvidence) && sourceEvidence.length === 0) {
+      r.result.answer = "I couldn't verify this answer from usable external sources right now. The available evidence did not include a valid source link, so I won't present an unsupported factual summary. Please try the research again shortly.";
     }
-    const conversationId = await conversationLedger(uid, b.conversationId, route, workspaceContext, model, goal, requestId, evidence, r.result.answer || "");
+    const conversationId = shortsContextCheck ? null : await conversationLedger(uid, b.conversationId, route, workspaceContext, model, goal, requestId, evidence, r.result.answer || "");
     let image: { dataUrl?: string; url?: string; assetId?: string; model: string; size: string; engine: "fresh-native" | "configured-image-engine" } | null = null;
     if (generatedImage) {
       if (uid && generatedImage.b64 && conversationId) {
@@ -271,8 +401,15 @@ export async function POST(req: Request): Promise<Response> {
       }
     }
 
- const persistence = await persistPipeline(requestId, uid, r.pipeline), e = evidence.map(x => ({ title: x.source, snippet: x.claim })), verification = { uniqueSources: e.length, uniqueDomains: new Set(evidence.map(x => x.source || "unknown")).size, sourceDiversity: e.length >= 6 ? "high" : e.length >= 3 ? "medium" : "low", confidence: e.length >= 3 ? "medium" : "low", contradictionsDetected: (r.result.claims ?? []).some((x: any) => x.truth === "CONTRADICTED") }, governance = { autonomousSelfModification: false, improvementProposalsRequireApproval: true, highImpactActionsRequireApproval: true, reversibleImprovementsOnly: true };
- return json({ requestId, conversationId, answer: r.result.answer, confidence: verification.confidence, source: e.length ? "Fresh AI / verified evidence" : "Fresh AI", evidence: e, pipeline: r.pipeline, governance, verification, persistence, image, inference: nativeInferenceState.value ? { modelId: nativeInferenceState.value.modelId, status: nativeInferenceState.value.status, checkpointId: nativeInferenceState.value.checkpointId, reason: nativeInferenceState.value.reason } : { modelId: "fresh-unified-1", status: "training-required", reason: "Native inference was not invoked." }, proof: { mode: "gateway", evidenceCount: e.length, provenance: "Fresh AI Intelligence Gateway → Fresh Unified inference (when configured) → Kernel → Truth/Reasoning → Verification", model }, intent: r.interpretation.intent, status: r.status, error: r.error, workspace: workspaceContext ?? null, model });
+ const persistence = await persistPipeline(requestId, uid, r.pipeline);
+ const e = sourceEvidence.map((item) => ({ title: item.sourceTitle || item.claim.slice(0, 160), url: item.source, snippet: item.sourceSnippet || item.claim, publishedAt: item.sourcePublishedAt || item.observedAt, provider: item.sourceProvider || "Fresh AI", kind: item.sourceKind || "web" as const }));
+ const canonicalUrls = new Set(e.map((item) => { const url = new URL(item.url); url.hash = ""; url.hostname = url.hostname.toLowerCase().replace(/^www\./, ""); return url.toString(); }));
+ const domains = new Set(e.map((item) => new URL(item.url).hostname.toLowerCase().replace(/^www\./, "")));
+ const contradictionsDetected = (r.result.claims ?? []).some((item: any) => item.truth === "CONTRADICTED");
+ const sourceDiversity = domains.size >= 6 ? "high" : domains.size >= 3 ? "medium" : "low";
+ const verification = { uniqueSources: canonicalUrls.size, uniqueDomains: domains.size, sourceDiversity, confidence: !contradictionsDetected && canonicalUrls.size >= 8 && domains.size >= 5 ? "high" : domains.size >= 3 ? "medium" : "low", contradictionsDetected };
+ const governance = { autonomousSelfModification: false, improvementProposalsRequireApproval: true, highImpactActionsRequireApproval: true, reversibleImprovementsOnly: true };
+ return json({ requestId, conversationId, answer: r.result.answer, confidence: verification.confidence, source: e.length ? "Fresh AI / retrieved sources" : "Fresh AI", evidence: e, pipeline: r.pipeline, governance, verification, persistence, image, inference: nativeInferenceState.value ? { modelId: nativeInferenceState.value.modelId, status: nativeInferenceState.value.status, checkpointId: nativeInferenceState.value.checkpointId, reason: nativeInferenceState.value.reason } : { modelId: "fresh-unified-1", status: "training-required", reason: "Native inference was not invoked." }, proof: { mode: "gateway", evidenceCount: e.length, provenance: "Fresh AI Intelligence Gateway → Fresh Unified inference (when configured) → Kernel → Truth/Reasoning → Verification", model }, intent: r.interpretation.intent, status: r.status, error: r.error, workspace: workspaceContext ?? null, astra: r.astra ?? null, model });
  } catch (error) { return json({ requestId, error: error instanceof Error ? error.message : "Fresh AI request failed" }, 500); } }
 
 export default createVercelNodeHandler({ GET, POST });

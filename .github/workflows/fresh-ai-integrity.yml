@@ -24,10 +24,30 @@ jobs:
           cache: npm
       - name: Install
         run: npm ci
+      - name: Setup Python for Fresh checkpoint runtime tests
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Fresh Unified run-3 artifact integrity tests
+        run: python -m unittest discover -s training -p 'test_serve_fresh_unified_v2.py' -v
       - name: Fresh AI unified contract
         run: npm run test:fresh-ai
+      - name: Fresh AI shared specialist engine fabric
+        run: npm run test:fresh-ai-engine-fabric
+      - name: Fresh AI cognitive diversity routing
+        run: npm run test:fresh-ai-cognitive-diversity
       - name: Fresh AI capability contract
         run: npm run test:fresh-ai-capabilities
+      - name: Fresh AI Astra multimodal and safety contracts
+        run: npm run test:fresh-ai-astra
+      - name: Fresh AI Astra runtime safety tests
+        run: npm run test:fresh-ai-astra-runtime
+      - name: Fresh AI Astra deterministic simulation
+        run: npm run test:fresh-ai-astra-simulation
+      - name: Fresh AI Astra vision adapter safety
+        run: npm run test:fresh-ai-astra-vision
+      - name: Fresh Astra universal mission and safety routing
+        run: npm run test:fresh-astra
       - name: Fresh AI power fabric
         run: npm run test:fresh-ai-power-fabric
       - name: Fresh AI capability runtime
@@ -40,6 +60,8 @@ jobs:
         run: npm run test:fresh-ai-image-engine
       - name: Fresh unified inference contract
         run: npm run test:fresh-unified-inference
+      - name: Fresh unified inference runtime integration
+        run: npm run test:fresh-unified-inference-runtime
       - name: TRUEMODE research to Supabase contract
         run: npm run test:truemode-chain
       - name: Fresh AI profile and creator actions
@@ -60,5 +82,7 @@ jobs:
         run: npm run test:fresh-docs-knowledge
       - name: Repository lint
         run: npm run lint
+      - name: Fresh correction review gate
+        run: npm run test:fresh-correction-review
       - name: Production build
         run: npm run build

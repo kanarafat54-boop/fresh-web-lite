@@ -1,4 +1,4 @@
-import { FilmIcon, SearchIcon, AIIcon, PlusIcon, WalletIcon, ProfileIcon } from "../../components/Icons";
+import { FilmIcon, SearchIcon, AIIcon, WalletIcon, ProfileIcon } from "../../components/Icons";
 import UniversalCommandBar from "./components/UniversalCommandBar";
 import { FeatureRegistry } from "../../app/registry/FeatureRegistry";
 import { useLayout } from "../../app/contexts/useLayout";
@@ -6,6 +6,9 @@ import { runIntelligence, type IntelligenceResponse } from "../ai/intelligence";
 import { useFreshId } from "../fresh-id/context/FreshIdContext";
 import { useEffect, useState } from "react";
 import { FeedModule } from "../feed/components/FeedModule";
+import ShortsSuggestionsRow from "../fresh-flow/components/ShortsSuggestionsRow";
+import FreshResearchResults from "./components/FreshResearchResults";
+import { requestOpenShort } from "../fresh-flow/core/shortsExplore";
 import "./HomeDashboard.css";
 
 type SearchMode = "instant" | "ai" | "research" | "private";
@@ -14,7 +17,6 @@ type SearchMode = "instant" | "ai" | "research" | "private";
 // The full ecosystem directory lives in Explore instead of competing with Home.
 const actions = [
   { id: "flow", label: "Fresh Flow", description: "Watch videos, read posts and listen.", icon: FilmIcon, route: "fresh-flow" },
-  { id: "create", label: "Create", description: "Make a post, video or project.", icon: PlusIcon, route: "studio" },
   { id: "work", label: "Work", description: "Open your tasks and workspaces.", icon: AIIcon, route: "work" },
   { id: "explore", label: "Explore", description: "Find tools and connected ecosystems.", icon: SearchIcon, route: "discovery" },
   { id: "wallet", label: "Wallet", description: "View your wallet and payment tools.", icon: WalletIcon, route: "wallet" },
@@ -35,6 +37,7 @@ export default function HomeDashboard() {
   const [result, setResult] = useState<IntelligenceResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [lastSearchQuery, setLastSearchQuery] = useState("");
   const [experienceMode, setExperienceMode] = useState<"simple" | "standard" | "advanced">("simple");
   const [showGettingStarted, setShowGettingStarted] = useState(false);
   const [showMoreActions, setShowMoreActions] = useState(false);
@@ -46,11 +49,12 @@ export default function HomeDashboard() {
 
   const name = user?.fullName || user?.username || null;
   const greeting = isAuthenticated && name ? `Good to see you, ${name}` : isAuthenticated ? "Welcome back" : "Welcome to Fresh";
-  const primaryActions = actions.filter((action) => ["flow", "create", "explore"].includes(action.id));
+  const primaryActions = actions.filter((action) => ["flow", "explore"].includes(action.id));
   const additionalActions = actions.filter((action) => !["flow", "create", "explore"].includes(action.id));
   const visibleActions = experienceMode === "simple" ? primaryActions : actions;
 
-  const handleSearch = async (query: string, mode: SearchMode) => {
+  const handleSearch = async (query: string, mode: SearchMode, forceBroader = false) => {
+    setLastSearchQuery(query);
     setError(null);
     setResult(null);
     if (mode === "instant") {
@@ -68,7 +72,7 @@ export default function HomeDashboard() {
         prompt: query,
         query,
         task: "research",
-        researchMode: mode === "private" ? "local" : "global",
+        researchMode: forceBroader ? "live" : mode === "private" ? "local" : "global",
         maxSources: mode === "research" ? 12 : 6,
       });
       setResult(response);
@@ -161,17 +165,21 @@ export default function HomeDashboard() {
       {loading && <div className="fresh-home-status" role="status">Fresh is working on that…</div>}
       {error && <div className="fresh-home-status is-error" role="alert">{error}</div>}
       {result && (
-        <section className="fresh-global-research" aria-label="Fresh search result">
-          <strong>Fresh result</strong>
-          <p>{result.text}</p>
-          {result.sources?.map((source) => (
-            <a key={`${source.url}-${source.title}`} href={source.url} target="_blank" rel="noreferrer">
-              <span>{source.title}</span>
-              {source.snippet && <small>{source.snippet}</small>}
-            </a>
-          ))}
+        <section className="fresh-home-research-workspace" aria-label="Fresh Research workspace">
+          <div className="fresh-home-research-heading">
+            <span>RESEARCH WORKSPACE</span>
+            <p>Evidence, source coverage and original reporting stay together here.</p>
+          </div>
+          <FreshResearchResults result={result} onRetryBroaderSearch={() => { if (lastSearchQuery.trim()) void handleSearch(lastSearchQuery, "research", true); }} />
         </section>
       )}
+
+      {experienceMode !== "simple" && <section className="fresh-home-suggestions" aria-label="Suggested Shorts">
+        <ShortsSuggestionsRow
+          onOpen={(shortId) => { requestOpenShort(shortId); setActiveRoute("fresh-flow-shorts"); }}
+          onSeeAll={() => setActiveRoute("fresh-flow-shorts")}
+        />
+      </section>}
 
       {experienceMode !== "simple" && <section className="fresh-home-feed" aria-label="Your Fresh feed">
         <div className="fresh-home-section-heading">
