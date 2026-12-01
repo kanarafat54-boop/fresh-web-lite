@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { build } from "esbuild";
 import { pathToFileURL } from "node:url";
 import { writeFile, mkdtemp, rm } from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -14,7 +15,14 @@ async function loadRoute(path, filename) {
   return import(pathToFileURL(modulePath).href);
 }
 try {
-  const imagesRoute = await loadRoute("api/research/images.ts", "images.mjs");
+  const mediaSearch = await loadRoute("src/server/research/externalMediaSearch.ts", "media-search.mjs");
+  const imagesRoute = { POST: mediaSearch.searchExternalImages };
+  const videosRoute = { POST: mediaSearch.searchArchiveVideos };
+  const researchRouteSource = readFileSync("api/research/search.ts", "utf8");
+  const vercelRoutes = JSON.parse(readFileSync("vercel.json", "utf8")).routes;
+  assert.match(researchRouteSource, /__fresh_research_media/);
+  assert.ok(vercelRoutes.some((route) => route.src === "/api/research/images" && route.dest.includes("__fresh_research_media=images")));
+  assert.ok(vercelRoutes.some((route) => route.src === "/api/research/videos" && route.dest.includes("__fresh_research_media=videos")));
   let calls = 0;
   globalThis.fetch = async (input) => {
     calls++;
@@ -38,7 +46,7 @@ try {
   assert.equal(imageBody.results[0].sourceUrl, "https://commons.wikimedia.org/wiki/File:Mountain.jpg");
   assert.equal(imageBody.results[0].description, "A mountain");
 
-  const videosRoute = await loadRoute("api/research/videos.ts", "videos.mjs");
+
   globalThis.fetch = async (input) => {
     const url = String(input);
     if (url.startsWith("https://archive.org/advancedsearch.php?")) {

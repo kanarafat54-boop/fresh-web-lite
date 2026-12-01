@@ -1,4 +1,5 @@
 import type { ResearchClaim } from "../../core/research/contracts.js";
+import { FRESH_NOTES } from "../../core/research/claimEvidence.js";
 
 export type ResearchEvidence = { title: string; url: string; snippet?: string; publishedAt?: string; provider: string; kind?: "video" | "music" | "image" | "news" | "web"; domain?: string };
 export type ResearchPass = { answer: string; sources: ResearchEvidence[] };
@@ -92,8 +93,8 @@ export function synthesizeResearch(passes: ResearchPass[]): ResearchSynthesis {
   const contradictionsDetected = false;
   // Without claim-level verification, Fresh must not emit a high-confidence result.
   const confidence = sources.length >= 5 && domains.size >= 3 ? "medium" : "low";
-  const primary = usable[0]?.answer ?? "Fresh found sources but could not produce a synthesized answer.";
-  const answer = primary;
+  const primary = usable[0]?.answer ?? FRESH_NOTES.noAnswer;
+  const answer = contradictionsDetected ? `${primary}\n\n${FRESH_NOTES.conflict}` : primary;
   const claims = buildClaims(sources);
   return { answer, sources, claims, verification: { passes: passCount, uniqueSources: sources.length, uniqueDomains: domains.size, newsSources, sourceDiversity, confidence, independentPasses, contradictionsDetected } };
 }

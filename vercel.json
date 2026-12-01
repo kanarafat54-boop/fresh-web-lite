@@ -29,6 +29,14 @@
       "dest": "/api/ai/ask?__fresh_astra_vision=1"
     },
     {
+      "src": "/api/research/videos",
+      "dest": "/api/research/search?__fresh_research_media=videos"
+    },
+    {
+      "src": "/api/research/images",
+      "dest": "/api/research/search?__fresh_research_media=images"
+    },
+    {
       "src": "/api/(.*)",
       "dest": "/api/$1"
     },
