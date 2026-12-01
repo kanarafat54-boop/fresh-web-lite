@@ -18,7 +18,7 @@ await assert.rejects(() => core.recordExperience({
   eventId: "event-raw", eventType: "conversation_observation", sourceType: "authorized_conversation",
   objective: "Learn a new word", confidence: 0.9, metadata: { transcript: "private conversation" },
   authorization: { granted: true, scope: "learning-capture" },
-}), /raw content/i);
+}), /unsupported metadata field/i);
 const captured = await core.recordExperience({
   eventId: "event-safe", userId: "user-1", eventType: "speech_observation", sourceType: "authorized_speech",
   objective: "Identify a spoken Luganda word", confidence: 0.82,
