@@ -403,7 +403,16 @@ export default function FreshAIUnified() {
           }),
         });
         if (!trainingResponse.ok) {
-          setError("Your rating was saved, but the training correction could not be stored. It has not been used for training.");
+          let message = "Your rating was saved, but the training correction could not be stored. It has not been used for training.";
+          try {
+            const payload = await trainingResponse.json() as { error?: unknown };
+            if (typeof payload.error === "string" && payload.error.trim()) {
+              message = payload.error.trim() + " Your rating was saved; the correction has not been used for training.";
+            }
+          } catch {
+            // Keep the safe fallback when the server does not return readable JSON.
+          }
+          setError(message);
           return;
         }
       }
