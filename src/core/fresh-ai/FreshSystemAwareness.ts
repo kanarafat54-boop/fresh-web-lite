@@ -93,3 +93,24 @@ export function formatFreshSystemAwareness(context: FreshSystemAwareness): strin
     "Use this snapshot for date/time reasoning. Distinguish it from retrieved historical facts. If the user's intended time zone or a required date is missing, ask or state the limitation rather than guessing.",
   ].join("\n");
 }
+
+
+/** Resolves simple clock/date questions from the trusted snapshot without model inference or web research. */
+export function resolveFreshSystemTimeAnswer(input: string, context: FreshSystemAwareness): string | null {
+  const question = input.trim().toLowerCase();
+  if (context.temporalIntent !== "current" || !context.localDateTime) return null;
+  const match = context.localDateTime.match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}:\d{2}:\d{2})$/);
+  if (!match) return null;
+  const [, year, month, day, time] = match;
+  if (/^(?:what(?:'s| is) the time|what time is it|what is the current time|current time|time now)[?.!]*$/.test(question)) {
+    return `The current local time is ${time} on ${year}-${month}-${day} (${context.timeZone}).`;
+  }
+  if (/^(?:what(?:'s| is) the date|what date is it|what is today's date|today's date)[?.!]*$/.test(question)) {
+    return `Today's date is ${year}-${month}-${day} (${context.timeZone}).`;
+  }
+  if (/^(?:what day is it|what day is today)[?.!]*$/.test(question)) {
+    const weekday = new Intl.DateTimeFormat("en", { timeZone: "UTC", weekday: "long" }).format(new Date(Date.UTC(Number(year), Number(month) - 1, Number(day))));
+    return `Today is ${weekday}, ${year}-${month}-${day} (${context.timeZone}).`;
+  }
+  return null;
+}
