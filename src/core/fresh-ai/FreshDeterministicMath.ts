@@ -61,7 +61,8 @@ function tokenize(source: string): Token[] {
 }
 class Parser {
   private index = 0;
-  constructor(private readonly tokens: Token[]) {}
+  private readonly tokens: Token[];
+  constructor(tokens: Token[]) { this.tokens = tokens; }
   private peek() { return this.tokens[this.index]; }
   private take() { return this.tokens[this.index++]; }
   parse(): Node {
