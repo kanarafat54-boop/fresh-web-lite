@@ -9,6 +9,9 @@ import {
 assert.equal(classifyFreshTemporalIntent("What is happening today?"), "current");
 assert.equal(classifyFreshTemporalIntent("What happened yesterday?"), "historical");
 assert.equal(classifyFreshTemporalIntent("What happens tomorrow?"), "relative");
+assert.equal(classifyFreshTemporalIntent("What time did the previous match start?"), "historical");
+assert.equal(classifyFreshTemporalIntent("What time will the next match start?"), "relative");
+assert.equal(classifyFreshTemporalIntent("What time is it right now?"), "current");
 assert.equal(classifyFreshTemporalIntent("Explain photosynthesis"), "unspecified");
 
 const now = new Date("2026-12-01T07:30:00.000Z");
