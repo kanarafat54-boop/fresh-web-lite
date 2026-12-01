@@ -1,4 +1,5 @@
 import { supabase } from "../../../lib/supabase";
+import { keepVisibleAuthors } from "./userBlocksService";
 import { runIntelligence, type IntelligenceResponse } from "../../ai/intelligence";
 
 export type VideoResult = {
