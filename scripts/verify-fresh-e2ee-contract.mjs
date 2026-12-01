@@ -16,6 +16,8 @@ const required = [
   [conversations, "Server never decrypts", "Server must not decrypt client envelopes."],
   [client, "sealRecentTurns", "Client must perform conversation sealing."],
   [client, "conversationService.sealForStorage", "Client must seal both user and assistant turns."],
+  [client, "[open, isAI, vaultUnlocked]", "History hydration must retry when the vault unlocks."],
+  [client, "vaultUnlocked && !hasUnreadableEncrypted", "Unreadable sealed history must not be marked fully loaded."],
   [vault, "generateMasterKey", "Vault must generate client-side master key material."],
   [vault, "encryptText", "Vault must encrypt text before storage."],
 ];
