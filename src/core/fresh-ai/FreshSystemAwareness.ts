@@ -34,9 +34,11 @@ function validTimeZone(value: unknown): value is string {
 
 export function classifyFreshTemporalIntent(input: string): FreshTemporalIntent {
   const text = input.toLowerCase();
-  if (/\b(yesterday|last (?:week|month|year|night)|previously|historically|in 19\d{2}|in 20\d{2}|on \d{1,2}[/-]\d{1,2}[/-]\d{2,4})\b/.test(text)) return "historical";
-  if (/\b(tomorrow|tonight|next (?:week|month|year|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|in \d+ (?:minutes?|hours?|days?|weeks?))\b/.test(text)) return "relative";
-  if (/\b(now|right now|today|current(?:ly)?|this (?:morning|afternoon|evening|week|month|year)|latest|as of today|what time|what date|what day)\b/.test(text)) return "current";
+  if (/\b(yesterday|last (?:week|month|year|night)|previously|historically|in 19\d{2}|in 20\d{2}|on \d{1,2}[/-]\d{1,2}[/-]\d{2,4})\b/.test(text) ||
+      /\b(?:what time|when|what date|what day)\s+(?:did|was|were|had)\b/.test(text)) return "historical";
+  if (/\b(tomorrow|tonight|next (?:week|month|year|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|in \d+ (?:minutes?|hours?|days?|weeks?))\b/.test(text) ||
+      /\b(?:what time|when)\s+(?:will|is\s+\w+(?:\s+\w+)?\s+going to|are\s+\w+(?:\s+\w+)?\s+going to)\b/.test(text)) return "relative";
+  if (/\b(now|right now|today|current(?:ly)?|this (?:morning|afternoon|evening|week|month|year)|latest|as of today|what time is it|what(?:'s| is) the time|what is the current time|current time|time now|what date is it|what is today's date|today's date|what day is it|what day is today)\b/.test(text)) return "current";
   return "unspecified";
 }
 
