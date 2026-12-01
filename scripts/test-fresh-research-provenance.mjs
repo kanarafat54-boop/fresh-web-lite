@@ -39,7 +39,7 @@ try {
   assert.equal(result.sources.length, 3, "tracking variants and fragments must count as one source");
   assert.equal(result.verification.uniqueSources, 3);
   assert.equal(result.verification.uniqueDomains, 2);
-  assert.equal(result.verification.confidence, "medium", "confidence must use distinct sources/domains, not repeated passes");
+  assert.equal(result.verification.confidence, "low", "three sources across two domains remain below the high-confidence evidence threshold");
   assert.ok(result.claims.every((claim) => claim.sourceUrls.length > 0), "source-level claims must carry source URLs");
   assert.ok(result.claims.every((claim) => claim.sourceUrls.every((url) => result.sources.some((source) => source.url === url))), "every claim citation must resolve to an exact normalized result");
   assert.ok(result.claims.every((claim) => claim.text !== result.answer), "the full synthesized pass answer must not be misrepresented as a source-level claim");
