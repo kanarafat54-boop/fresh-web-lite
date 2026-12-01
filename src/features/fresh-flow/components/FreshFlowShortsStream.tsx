@@ -10,6 +10,7 @@ import ShortsChapterFilmstrip from "./ShortsChapterFilmstrip";
 import ShortsSceneNote from "./ShortsSceneNote";
 import ShortsVoiceControl from "./ShortsVoiceControl";
 import ShortsSourcesSheet from "./ShortsSourcesSheet";
+import ShortsTurnIntoSheet from "./ShortsTurnIntoSheet";
 import { loadSources } from "../core/shortsSourcesService";
 import { originMark, type OriginMark } from "../core/originMark";
 import { verdictFor } from "../core/originVerification";
@@ -223,6 +224,7 @@ export default function FreshFlowShortsStream({
     }).catch(() => { originRequested.current.delete(shortId); });
   }, []);
   const [sourcesShortId, setSourcesShortId] = useState<string | null>(null);
+  const [turnIntoId, setTurnIntoId] = useState<string | null>(null);
   const [sourceCounts, setSourceCounts] = useState<Record<string, number>>({});
   const sourcesRequested = useRef<Set<string>>(new Set());
   const [cinemaMode, setCinemaMode] = useState(false);
@@ -1360,6 +1362,10 @@ export default function FreshFlowShortsStream({
       {cinemaMode ? <button type="button" className="fresh-flow-cinema-exit" onClick={() => setCinemaMode(false)} aria-label="Exit cinema mode">Exit cinema ✕</button> : null}
       {cinematicOpen ? <ShortsCinematicSheet value={cinematic} reducedMotion={reducedMotion} onChange={changeCinematic} onClose={() => setCinematicOpen(false)} /> : null}
       {sourcesShortId && shorts.find((item) => item.id === sourcesShortId) ? <ShortsSourcesSheet shortId={sourcesShortId} userId={user && !isGuest ? user.id : null} isOwner={Boolean(user && !isGuest && shorts.find((item) => item.id === sourcesShortId)!.authorId === user.id)} onChanged={(count) => setSourceCounts((current) => ({ ...current, [sourcesShortId]: count }))} onClose={() => setSourcesShortId(null)} /> : null}
+      {turnIntoId && shorts.find((item) => item.id === turnIntoId) ? (() => {
+        const target = shorts.find((item) => item.id === turnIntoId)!;
+        return <ShortsTurnIntoSheet shortId={target.id} authorUsername={target.authorUsername} caption={target.caption ?? ""} chapters={normalizeChapters(target.chapters, durations[target.id] ?? 0)} originLine={originMarks[target.id]?.line ?? null} userId={user && !isGuest ? user.id : null} link={shortDeepLink(target.id, window.location.origin)} onClose={() => setTurnIntoId(null)} />;
+      })() : null}
       {wellbeingOpen ? <ShortsWellbeingSheet value={wellbeing} onChange={changeWellbeing} onClose={() => setWellbeingOpen(false)} /> : null}
       {nudgeShown ? (
         <div className="fresh-flow-wellbeing-banner" role="status">
@@ -1756,6 +1762,9 @@ export default function FreshFlowShortsStream({
                         <span className="fresh-flow-menu-icon">{a.icon}</span> {a.label}
                       </button>
                     ))}
+                    <button type="button" onClick={() => { setAdvancedOpen(false); setTurnIntoId(short.id); }} title="Make editable Notes or a To-do list from this Short's caption, chapters, your moments and sources">
+                      <span className="fresh-flow-menu-icon"><ShortsIcons.InfoIcon size={18} /></span> Turn into…
+                    </button>
                     </>)}
                     <hr className="fresh-flow-advanced-divider" aria-hidden="true" />
                     {sectionHeading("safety", "Your feed and safety")}
