@@ -22,6 +22,10 @@ const evidence = [
   { url: "https://a.example.org/a", excerpt: "supports", retrievedAt: new Date(now).toISOString(), stance: "supports" },
   { url: "https://b.example.org/b", excerpt: "contradicts", retrievedAt: new Date(now).toISOString(), stance: "contradicts" },
 ];
+const corroborated = evaluateEvidence(evidence.map((item) => ({ ...item, stance: "supports" })), populated, { now, claimKey: "claim-1" });
+assert.equal(corroborated.eligible, true, "trusted independent fresh evidence should pass the evidence gate");
+assert.equal(corroborated.promotionAllowed, false, "evidence eligibility must never itself promote knowledge");
+
 const conflict = evaluateEvidence(evidence, populated, { now, claimKey: "claim-1" });
 assert.equal(conflict.eligible, false);
 assert.equal(conflict.contradictionDetected, true);
