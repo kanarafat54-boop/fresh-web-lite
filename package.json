@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "test:fresh-deterministic-math": "node --experimental-strip-types scripts/test-fresh-deterministic-math.mjs",
+    "test:fresh-deterministic-math": "node --experimental-strip-types scripts/test-fresh-deterministic-math.mjs",\n    "test:fresh-native-english": "node --experimental-strip-types scripts/test-fresh-native-english.mjs",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
