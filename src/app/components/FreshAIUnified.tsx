@@ -206,12 +206,22 @@ export default function FreshAIUnified() {
   }
 
   async function sealRecentTurns(userText: string, assistantText: string, activeConversationId: string | null, token: string | undefined) {
-    if (!freshSecureVault.status().unlocked || !activeConversationId || !token || !assistantText) return;
+    if (!freshSecureVault.status().unlocked) {
+      setVaultMessage("Vault is locked; this exchange was not sealed for at-rest storage.");
+      return;
+    }
+    if (!activeConversationId || !token || !assistantText) {
+      setVaultMessage("This exchange was not linked to a saved conversation and could not be sealed.");
+      return;
+    }
     try {
       const sealedUser = await conversationService.sealForStorage(userText, "fresh-ai-conversation");
       const sealedAssistant = await conversationService.sealForStorage(assistantText, "fresh-ai-conversation");
-      if (!sealedUser.encrypted || !sealedAssistant.encrypted) return;
-      await fetch("/api/ai/conversations", {
+      if (!sealedUser.encrypted || !sealedAssistant.encrypted) {
+        setVaultMessage("This exchange could not be encrypted for secure history.");
+        return;
+      }
+      const response = await fetch("/api/ai/conversations", {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
         body: JSON.stringify({
@@ -221,8 +231,11 @@ export default function FreshAIUnified() {
           sealedAssistantContent: sealedAssistant.payload,
         }),
       });
+      if (!response.ok) {
+        setVaultMessage("Secure history could not be saved (HTTP " + response.status + "). This exchange may not be readable after a refresh.");
+      }
     } catch {
-      // Sealing is best-effort; do not fail the visible answer path.
+      setVaultMessage("Secure history could not be saved. This exchange may not be readable after a refresh.");
     }
   }
 
