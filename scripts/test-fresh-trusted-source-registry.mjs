@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { evaluateEvidence, validateRegistry } from "./fresh-trusted-source-registry.mjs";
+
+const empty = JSON.parse(readFileSync("data/fresh-ai/trusted-source-registry.v1.json", "utf8"));
+assert.deepEqual(validateRegistry(empty), { valid: true, errors: [] });
+const sample = [{ url: "https://example.org/a", excerpt: "Evidence A", retrievedAt: new Date().toISOString() },
+  { url: "https://example.net/b", excerpt: "Evidence B", retrievedAt: new Date().toISOString() }];
+const bootstrap = evaluateEvidence(sample, empty);
+assert.equal(bootstrap.eligible, false, "empty registry must fail closed");
+assert.equal(bootstrap.promotionAllowed, false);
+
+const populated = {
+  ...empty,
+  sources: [
+    { id: "official-a", host: "a.example.org", authorityTier: 1, independenceGroup: "publisher-a", verifiedPublisher: true, status: "active" },
+    { id: "official-b", host: "b.example.org", authorityTier: 1, independenceGroup: "publisher-b", verifiedPublisher: true, status: "active" },
+  ],
+};
+const now = Date.now();
+const evidence = [
+  { url: "https://a.example.org/a", excerpt: "supports", retrievedAt: new Date(now).toISOString(), stance: "supports" },
+  { url: "https://b.example.org/b", excerpt: "contradicts", retrievedAt: new Date(now).toISOString(), stance: "contradicts" },
+];
+const conflict = evaluateEvidence(evidence, populated, { now, claimKey: "claim-1" });
+assert.equal(conflict.eligible, false);
+assert.equal(conflict.contradictionDetected, true);
+assert.ok(conflict.reasons.includes("material-contradiction-detected"));
+assert.equal(conflict.promotionAllowed, false);
+
+const sameOwner = { ...populated, sources: populated.sources.map((source) => ({ ...source, independenceGroup: "same-owner" })) };
+const dependent = evaluateEvidence(evidence, sameOwner, { now });
+assert.equal(dependent.eligible, false, "two hosts under one publisher group are not independent");
+assert.ok(dependent.reasons.includes("independent-source-groups-insufficient"));
+
+const stale = evaluateEvidence(evidence.map((item) => ({ ...item, retrievedAt: "2020-01-01T00:00:00.000Z" })), populated, { now });
+assert.equal(stale.eligible, false);
+assert.ok(stale.reasons.includes("evidence-stale-or-undated"));
+
+const unregistered = evaluateEvidence(sample, populated, { now });
+assert.equal(unregistered.eligible, false);
+console.log("Fresh trusted-source registry tests passed; promotion remains disabled.");
