@@ -69,3 +69,11 @@ a:focus-visible .shorts-constellation-node, .shorts-constellation a:hover .short
 .shorts-filmstrip-time { font-size: 12px; opacity: 0.8; padding: 0 4px; }
 .shorts-filmstrip-label { font-size: 13px; font-weight: 600; padding: 0 4px 4px; }
 .shorts-chapters-input { width: 100%; min-height: 96px; padding: 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.3); background: rgba(255,255,255,0.06); color: inherit; font: inherit; font-size: 14px; resize: vertical; }
+.shorts-sources-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.shorts-sources-list li { display: flex; gap: 8px; align-items: center; justify-content: space-between; border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; padding: 8px 10px; }
+.shorts-sources-list a { color: inherit; text-decoration: none; display: grid; gap: 2px; min-height: 40px; align-content: center; flex: 1; min-width: 0; }
+.shorts-sources-list a strong { overflow-wrap: anywhere; }
+.shorts-sources-list a span { font-size: 12px; opacity: 0.75; }
+.shorts-sources-list button { min-height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.3); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.shorts-sources-form { display: grid; gap: 8px; }
+.shorts-sources-form input { min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.3); background: rgba(255,255,255,0.06); color: inherit; font: inherit; }

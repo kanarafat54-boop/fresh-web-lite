@@ -9,6 +9,8 @@ import ShortsCinematicSheet from "./ShortsCinematicSheet";
 import ShortsChapterFilmstrip from "./ShortsChapterFilmstrip";
 import ShortsSceneNote from "./ShortsSceneNote";
 import ShortsVoiceControl from "./ShortsVoiceControl";
+import ShortsSourcesSheet from "./ShortsSourcesSheet";
+import { loadSources } from "../core/shortsSourcesService";
 import { originMark, type OriginMark } from "../core/originMark";
 import { verdictFor } from "../core/originVerification";
 import { loadFingerprint } from "../core/originVerificationService";
@@ -220,6 +222,9 @@ export default function FreshFlowShortsStream({
       setOriginMarks((current) => ({ ...current, [shortId]: mark }));
     }).catch(() => { originRequested.current.delete(shortId); });
   }, []);
+  const [sourcesShortId, setSourcesShortId] = useState<string | null>(null);
+  const [sourceCounts, setSourceCounts] = useState<Record<string, number>>({});
+  const sourcesRequested = useRef<Set<string>>(new Set());
   const [cinemaMode, setCinemaMode] = useState(false);
   const [lookShortId, setLookShortId] = useState<string | null>(null);
   // Look around: tilt pans a zoomed frame. Needs a tap first because iOS asks permission for motion sensors.
@@ -416,6 +421,12 @@ export default function FreshFlowShortsStream({
   const [reportTarget, setReportTarget] = useState<Short | null>(null);
   const [shareTarget, setShareTarget] = useState<Short | null>(null);
   useEffect(() => { if (currentShort) ensureOriginMark(currentShort.id, currentShort.authorId, currentShort.authorUsername ?? null); }, [currentShort, ensureOriginMark]);
+  useEffect(() => {
+    if (!currentShort || sourcesRequested.current.has(currentShort.id)) return;
+    sourcesRequested.current.add(currentShort.id);
+    const id = currentShort.id;
+    void loadSources(id).then((list) => setSourceCounts((current) => ({ ...current, [id]: list.length }))).catch(() => sourcesRequested.current.delete(id));
+  }, [currentShort]);
   useEffect(() => { if (shareTarget) ensureOriginMark(shareTarget.id, shareTarget.authorId, shareTarget.authorUsername ?? null); }, [shareTarget, ensureOriginMark]);
   const [recoOpen, setRecoOpen] = useState(false);
   const [expandedCaptions, setExpandedCaptions] = useState<Set<string>>(new Set());
@@ -1348,6 +1359,7 @@ export default function FreshFlowShortsStream({
       {voiceOn ? <ShortsVoiceControl onCommand={runVoiceCommand} onUnavailable={voiceUnavailable} /> : null}
       {cinemaMode ? <button type="button" className="fresh-flow-cinema-exit" onClick={() => setCinemaMode(false)} aria-label="Exit cinema mode">Exit cinema ✕</button> : null}
       {cinematicOpen ? <ShortsCinematicSheet value={cinematic} reducedMotion={reducedMotion} onChange={changeCinematic} onClose={() => setCinematicOpen(false)} /> : null}
+      {sourcesShortId && shorts.find((item) => item.id === sourcesShortId) ? <ShortsSourcesSheet shortId={sourcesShortId} userId={user && !isGuest ? user.id : null} isOwner={Boolean(user && !isGuest && shorts.find((item) => item.id === sourcesShortId)!.authorId === user.id)} onChanged={(count) => setSourceCounts((current) => ({ ...current, [sourcesShortId]: count }))} onClose={() => setSourcesShortId(null)} /> : null}
       {wellbeingOpen ? <ShortsWellbeingSheet value={wellbeing} onChange={changeWellbeing} onClose={() => setWellbeingOpen(false)} /> : null}
       {nudgeShown ? (
         <div className="fresh-flow-wellbeing-banner" role="status">
@@ -1482,6 +1494,11 @@ export default function FreshFlowShortsStream({
                     <button type="button" className="fresh-flow-caption-toggle" aria-expanded={expandedCaptions.has(short.id)} onClick={() => setExpandedCaptions((current) => { const next = new Set(current); if (next.has(short.id)) next.delete(short.id); else next.add(short.id); return next; })}>{expandedCaptions.has(short.id) ? "less" : "more"}</button>
                   )}
                   <div className="fresh-flow-tags">
+                    {index === currentIndex && (sourceCounts[short.id] ?? 0) > 0 ? (
+                      <button type="button" className="fresh-flow-origin-chip is-note" onClick={() => setSourcesShortId(short.id)} aria-label={`${sourceCounts[short.id]} creator sources. Open the list`}>
+                        📎 Sources ({sourceCounts[short.id]})
+                      </button>
+                    ) : null}
                     {index === currentIndex && originMarks[short.id] ? (
                       <button type="button" className={`fresh-flow-origin-chip is-${originMarks[short.id]!.tone}`} onClick={() => setProvenanceShortId(short.id)} title={originMarks[short.id]!.line} aria-label={`${originMarks[short.id]!.label}. Open origin details`}>
                         {originMarks[short.id]!.tone === "ok" ? "✓ " : "ⓘ "}{originMarks[short.id]!.label}
@@ -1664,6 +1681,9 @@ export default function FreshFlowShortsStream({
                         <span className="fresh-flow-menu-icon"><ShortsIcons.InfoIcon size={18} /></span> {lookShortId === short.id ? "Look around: On" : "Look around"}
                       </button>
                     ) : null}
+                    <button type="button" onClick={() => { setAdvancedOpen(false); setSourcesShortId(short.id); }} title="The references the creator lists behind this Short">
+                      <span className="fresh-flow-menu-icon"><ShortsIcons.InfoIcon size={18} /></span> Sources
+                    </button>
                     <button type="button" role="switch" aria-checked={voiceOn} onClick={() => { setVoice(!voiceOn); }} title="Hands-free commands: next, previous, like, save, comments. Uses your microphone while on">
                       <span className="fresh-flow-menu-icon"><ShortsIcons.InfoIcon size={18} /></span> {voiceOn ? "Voice control: On" : "Voice control: Off"}
                     </button>
