@@ -54,6 +54,8 @@ type AskPayload = {
 
 const modes = ["Chat", "Research", "Create", "Build", "Learn", "Act"] as const;
 type FreshAIMode = (typeof modes)[number];
+
+const ASTRA_CAPABILITY = { label: "Astra", id: "astra" } as const;
 const modeCapabilityIds: Record<FreshAIMode, FreshAICapabilityId> = {
   Chat: "conversation",
   Research: "research",
@@ -267,7 +269,7 @@ export default function FreshAIUnified() {
       const { data } = await supabase.auth.getSession();
       const token = data.session?.access_token;
       if (!token) throw new Error("Sign in to analyze images with Astra.");
-      const response = await fetch("/api/ai/astra/vision", {
+      const response = await fetch(`/api/ai/${ASTRA_CAPABILITY.id}/vision`, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
         body: JSON.stringify({ assetId: file.id, consentGranted: true }),
@@ -286,7 +288,7 @@ export default function FreshAIUnified() {
         uncertainty.length ? `Uncertainty: ${uncertainty.join(" ")}` : "",
       ].filter(Boolean).join("\n\n");
       setTurns((current) => [...current, { role: "assistant", content: detail, createdAt: new Date().toISOString() }]);
-      setSource("Fresh AI · Astra Vision");
+      setSource(`Fresh AI · ${ASTRA_CAPABILITY.label} Vision`);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Astra could not analyze this image.");
     } finally {
