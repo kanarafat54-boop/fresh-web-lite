@@ -33,6 +33,8 @@ const start = () => T.addClip(T.addAsset(T.addAsset(T.createTimeline(30), vid), 
   assert.throws(() => T.addOverlay(d, { kind: "rect", start: 0, patch: { width: 0 } }), /size/);
   assert.throws(() => T.addOverlay(d, { kind: "rect", start: 0, patch: { color: "red" } }), /colour/);
   assert.throws(() => T.addOverlay(d, { kind: "rect", start: 0, duration: 0.05 }), /at least/);
+  assert.throws(() => T.addOverlay(d, { kind: "rect", start: 0, patch: { rotation: 200 } }), /rotation/);
+  assert.equal(T.updateOverlay(r, "o1", { rotation: -45 }).overlays[0].rotation, -45);
   const u = T.updateOverlay(r, "o1", { x: 0.2, opacity: 0.5 });
   assert.equal(u.overlays[0].x, 0.2);
   assert.throws(() => T.updateOverlay(r, "o1", { opacity: 3 }), /opacity/);
@@ -126,6 +128,22 @@ assert.ok(blue(stat(render(start()), 2, centre)));
   assert.ok(blue(stat(o, 0.2, at(0.2, 0.3))), "nothing before the start");
   assert.ok(blue(stat(o, 3.8, at(0.2, 0.3))), "gone after the end");
 }
+// rotation: a wide bar turned a quarter turn becomes a tall bar, and a picture turned 45 degrees still renders
+{
+  const bar = { color: "#00ff00", width: 0.6, height: 0.1 };
+  const at2 = (fx, fy) => `crop=iw/32:ih/32:iw*${fx}-iw/64:ih*${fy}-ih/64`;
+  const flat = render(T.addOverlay(start(), { kind: "rect", start: 0, duration: 4, patch: bar }));
+  assert.ok(green(stat(flat, 2, at2(0.75, 0.5))), "flat bar reaches the right");
+  assert.ok(blue(stat(flat, 2, at2(0.5, 0.2))), "flat bar does not reach above");
+  const turned = render(T.addOverlay(start(), { kind: "rect", start: 0, duration: 4, patch: { ...bar, rotation: 90 } }));
+  assert.ok(Math.abs(duration(turned) - 4) < 0.15, "length unchanged");
+  assert.ok(green(stat(turned, 2, at2(0.5, 0.2))), `turned bar reaches above (${JSON.stringify(stat(turned, 2, at2(0.5, 0.2)))})`);
+  assert.ok(blue(stat(turned, 2, at2(0.75, 0.5))), "turned bar no longer reaches right");
+  assert.ok(green(stat(turned, 2, at2(0.5, 0.5))), "still centred where it was placed");
+  const pict = render(T.addOverlay(start(), { kind: "image", assetId: "logo", start: 0, duration: 4, patch: { width: 0.3, rotation: 45 } }));
+  assert.ok(red(stat(pict, 2, centre)), "turned picture is still in the middle");
+  assert.ok(blue(stat(pict, 2, corner)), "and the corner is still the video");
+}
 // picture and rectangle together with a transition, text and a different frame shape
 {
   let d = T.addAsset(start(), { ...vid, id: "bg2" });
@@ -138,6 +156,37 @@ assert.ok(blue(stat(render(start()), 2, centre)));
   const plan = R.planRender({ doc: d, preset: "360p", aspectRatio: "16:9", sources: { ...sources, bg2: BG }, outputPath: out });
   assert.ok(plan.ok, plan.errors?.join("; ")); ff(...plan.args);
   assert.ok(Math.abs(duration(out) - T.timelineDuration(d)) < 0.2, "combined render keeps its length");
+}
+// ---------- animated layers ----------
+{
+  let d = start();
+  assert.throws(() => T.addOverlay(d, { kind: "rect", start: 0, patch: { animIn: "spin" } }), /Unknown overlay animation/);
+  assert.throws(() => T.addOverlay(d, { kind: "rect", start: 0, duration: 0.6, patch: { animIn: "pop", animOut: "fade", animSeconds: 0.5 } }), /too short/);
+  assert.equal(T.addOverlay(d, { kind: "rect", start: 0, patch: { animIn: "none" } }).overlays[0].animIn, undefined, "none is stored as nothing");
+  const a = T.layerAnimationAt({ start: 1, duration: 3, animIn: "pop", animOut: "fade", animSeconds: 0.5 }, 1);
+  assert.equal(a.opacity, 0); assert.equal(a.scale, 0.5);
+  const m = T.layerAnimationAt({ start: 1, duration: 3, animIn: "pop", animOut: "fade", animSeconds: 0.5 }, 2.5);
+  assert.deepEqual(m, { opacity: 1, dx: 0, dy: 0, scale: 1 });
+  assert.ok(T.layerAnimationAt({ start: 0, duration: 3, animIn: "slide" }, 0.1).dx < 0, "slides in from the left");
+  // a green bar that fades in: the centre is still mostly video just after it starts, fully green once settled; gone after it ends
+  d = T.addOverlay(d, { kind: "rect", start: 1, duration: 2, patch: { color: "#00ff00", animIn: "fade", animSeconds: 0.6 } });
+  const o = render(d);
+  const early = stat(o, 1.05, centre);
+  assert.ok(blue(early) || early.u > 150, `still the video at the start of the fade (${JSON.stringify(early)})`);
+  assert.ok(green(stat(o, 2, centre)), "fully there once settled");
+  assert.ok(blue(stat(o, 3.5, centre)), "gone after it ends");
+  // pop: a bar that grows from half size - at the start its far edge is not yet covered, settled it is
+  let p = T.addOverlay(start(), { kind: "rect", start: 1, duration: 2, patch: { color: "#00ff00", width: 0.5, height: 0.5, animIn: "pop", animSeconds: 1 } });
+  const po = render(p);
+  const edge = `crop=iw/32:ih/32:iw*0.72:ih*0.5`; // inside the full-size bar (right edge 0.75), outside the half-size one (0.625)
+  assert.ok(blue(stat(po, 1.1, edge)), "pop starts small");
+  assert.ok(green(stat(po, 2.5, edge)), "pop settles at full size");
+  // slide: a picture arriving from the left is left of its spot early on
+  let s = T.addOverlay(start(), { kind: "image", assetId: "logo", start: 0.5, duration: 3, patch: { width: 0.2, animIn: "slide", animSeconds: 1 } });
+  const so = render(s);
+  const spot = (fx) => `crop=iw/40:ih/40:iw*${fx}-iw/80:ih*0.5-ih/80`;
+  assert.ok(red(stat(so, 2, spot(0.5))), "settled in the middle");
+  assert.ok(blue(stat(so, 0.6, spot(0.5))), "not in the middle at the start");
 }
 // a missing picture file is reported, not silently skipped
 {

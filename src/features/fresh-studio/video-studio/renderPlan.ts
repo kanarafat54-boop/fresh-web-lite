@@ -5,7 +5,7 @@
  * with a clear message instead of being silently ignored (spec §6.10, §26.7).
  */
 import { escapeFilterPath } from "./captions.ts";
-import { clipDuration, effectiveFades, previousAdjacent, nextAdjacent, round3, timelineDuration, trackClips, validateTimeline, type TimelineClip, type TimelineDoc } from "./timeline.ts";
+import { clipDuration, effectiveFades, previousAdjacent, nextAdjacent, motionPoints, round3, timelineDuration, trackClips, validateTimeline, type TimelineClip, type TimelineDoc } from "./timeline.ts";
 
 const XFADE = { dissolve: "fade", wipe: "wipeleft", slide: "slideleft" } as const;
 
@@ -26,7 +26,8 @@ export const UNAVAILABLE_PRESETS: ReadonlyArray<{ id: string; reason: string }> 
   { id: "4K", reason: "Not verified on the render backend yet." },
 ];
 
-export const PLANNER_MAX_SECONDS = 300;
+/** The most the planner will plan (20 minutes). What a given worker accepts is set by FRESH_RENDER_MAX_SECONDS on that worker. */
+export const PLANNER_MAX_SECONDS = 1200;
 const AUDIO_RATE = 48000;
 const ASPECTS: Record<string, [number, number]> = { "9:16": [9, 16], "16:9": [16, 9], "1:1": [1, 1], "4:5": [4, 5], "21:9": [21, 9] };
 
@@ -83,31 +84,87 @@ function audioOfClip(label: string, input: number, clip: TimelineClip, hasAudio:
 }
 
 /** Colour, framing and fades for one clip's picture. */
-function pictureChain(clip: TimelineClip, W: number, H: number, fps: number, fades: { fadeIn: number; fadeOut: number }): string {
+function pictureChain(clip: TimelineClip, W: number, H: number, fps: number, fades: { fadeIn: number; fadeOut: number }, alpha = false): string {
   const frame = clip.fit === "fill"
     ? `scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H}`
     : `scale=${W}:${H}:force_original_aspect_ratio=decrease,pad=${W}:${H}:(ow-iw)/2:(oh-ih)/2:black`;
   const parts = [frame, "setsar=1", `fps=${fps}`];
   const m = clip.motion;
-  if (m && (m.fromZoom !== 1 || m.toZoom !== 1)) {
+  const pts = m ? motionPoints(m) : [];
+  if (m && pts.some((k) => k.zoom !== 1)) {
     // zoompan keeps a fixed output size (a per-frame scale + crop does not: crop reads its size once). The picture is
     // enlarged 2x first so the slow movement stays smooth instead of stepping a pixel at a time.
     const frames = Math.max(1, Math.round(clipDuration(clip) * fps) - 1);
     const p = `min(1,on/${frames})`;
-    const mix = (a: number, b: number) => `(${num(a)}+(${num(b)}-${num(a)})*${p})`;
+    // Piecewise-linear through every keyframe: a nested if() picks the segment the progress is in.
+    const track = (pick: (k: { zoom: number; x: number; y: number }) => number) => {
+      const seg = (i: number) => { const a = pts[i], b = pts[i + 1]; return `(${num(pick(a))}+(${num(pick(b))}-${num(pick(a))})*(${p}-${num(a.at)})/${num(b.at - a.at)})`; };
+      let expr = seg(pts.length - 2);
+      for (let i = pts.length - 3; i >= 0; i -= 1) expr = `if(lt(${p},${num(pts[i + 1].at)}),${seg(i)},${expr})`;
+      return expr;
+    };
     parts.push(`scale=${W * 2}:${H * 2}`);
-    parts.push(`zoompan=z='${mix(m.fromZoom, m.toZoom)}':x='(iw-iw/zoom)*(1+${mix(m.fromX, m.toX)})/2':y='(ih-ih/zoom)*(1+${mix(m.fromY, m.toY)})/2':d=1:s=${W}x${H}:fps=${fps}`);
+    parts.push(`zoompan=z='${track((k) => k.zoom)}':x='(iw-iw/zoom)*(1+${track((k) => k.x)})/2':y='(ih-ih/zoom)*(1+${track((k) => k.y)})/2':d=1:s=${W}x${H}:fps=${fps}`);
     parts.push("setsar=1");
   }
   const l = clip.look;
   if (l && (Math.abs(l.brightness) > 1e-6 || Math.abs(l.contrast - 1) > 1e-6 || Math.abs(l.saturation - 1) > 1e-6)) parts.push(`eq=brightness=${num(l.brightness)}:contrast=${num(l.contrast)}:saturation=${num(l.saturation)}`);
+  if (l) {
+    const warm = l.warmth ?? 0, split = l.split ?? 0;
+    if (Math.abs(warm) > 1e-6 || split > 1e-6) {
+      // Warmth pushes mids and highlights toward orange (or blue); split toning adds teal to shadows and orange to highlights.
+      const rs = -0.18 * split, bs = 0.18 * split;
+      const rm = 0.2 * warm, bm = -0.2 * warm;
+      const rh = 0.15 * warm + 0.2 * split, bh = -0.15 * warm - 0.2 * split;
+      parts.push(`colorbalance=rs=${num(rs)}:bs=${num(bs)}:rm=${num(rm)}:bm=${num(bm)}:rh=${num(rh)}:bh=${num(bh)}`);
+    }
+    if ((l.vignette ?? 0) > 1e-6) parts.push(`vignette=angle=${num((Math.PI / 2) * (1 - 0.7 * (l.vignette ?? 0)))}:mode=forward`);
+    if ((l.grain ?? 0) > 1e-6) parts.push(`noise=alls=${Math.round((l.grain ?? 0) * 28)}:allf=t`);
+  }
   const d = clipDuration(clip);
-  if (fades.fadeIn) parts.push(`fade=t=in:st=0:d=${num(fades.fadeIn)}`);
-  if (fades.fadeOut) parts.push(`fade=t=out:st=${num(Math.max(0, d - fades.fadeOut))}:d=${num(fades.fadeOut)}`);
+  // On an upper layer a fade makes the clip see-through instead of black, so what is below shows through.
+  const A = alpha ? ":alpha=1" : "";
+  if (alpha && (fades.fadeIn || fades.fadeOut)) parts.push("format=yuva420p");
+  if (fades.fadeIn) parts.push(`fade=t=in:st=0:d=${num(fades.fadeIn)}${A}`);
+  if (fades.fadeOut) parts.push(`fade=t=out:st=${num(Math.max(0, d - fades.fadeOut))}:d=${num(fades.fadeOut)}${A}`);
   return parts.join(",");
 }
 
 const FFMPEG_COLOR = /^#[0-9a-fA-F]{6}$/;
+
+/** Moves, fades and pop-in size for the way a layer arrives and leaves, as ffmpeg expressions of time t. */
+function layerMotion(t: { start: number; duration: number; animIn?: string; animOut?: string; animSeconds?: number }, frameW: string, frameH: string) {
+  const seconds = t.animSeconds ?? 0.5, D = num(seconds), end = t.start + t.duration;
+  const pin = t.animIn && t.animIn !== "none" ? `min(1,max(0,(t-${num(t.start)})/${D}))` : null;
+  const pout = t.animOut && t.animOut !== "none" ? `min(1,max(0,(${num(end)}-t)/${D}))` : null;
+  const ease = (p: string) => `(${p}*(2-${p}))`;
+  const parts = (p: string | null, kind: string | undefined, dir: 1 | -1) => ({
+    dx: p && kind === "slide" ? `${dir === 1 ? "-" : "+"}(1-${ease(p)})*${frameW}*0.18` : "",
+    dy: p && kind === "rise" ? `${dir === 1 ? "+" : "-"}(1-${ease(p)})*${frameH}*0.06` : "",
+    pop: p && kind === "pop" ? `(0.5+0.5*${ease(p)})` : "",
+  });
+  const a = parts(pin, t.animIn, 1), b = parts(pout, t.animOut, -1);
+  const alpha = [pin, pout].filter(Boolean).join("*");
+  const pop = [a.pop, b.pop].filter(Boolean).join("*");
+  return { dx: a.dx + b.dx, dy: a.dy + b.dy, alpha: alpha || null, fadeIn: pin ? t.start : null, fadeOut: pout ? end : null, seconds, pop: pop || null };
+}
+/** ffmpeg fade filters (on the alpha channel) for a layer whose stream starts at time 0. */
+function layerFades(m: ReturnType<typeof layerMotion>): string {
+  return (m.fadeIn !== null ? `,fade=t=in:st=${num(m.fadeIn)}:d=${num(m.seconds)}:alpha=1` : "") + (m.fadeOut !== null ? `,fade=t=out:st=${num(m.fadeOut - m.seconds)}:d=${num(m.seconds)}:alpha=1` : "");
+}
+
+/** ASS style overrides for each caption look, scaled to the frame height. Classic is exactly what exports looked like before styles existed. */
+export function captionForceStyle(style: string | undefined, H: number): string {
+  const px = (f: number) => Math.max(14, Math.round(H * f));
+  const margin = Math.round(H * 0.08);
+  switch (style) {
+    case "bold": return `FontSize=${px(0.06)},Bold=1,PrimaryColour=&H0000E6FF&,Outline=3,Shadow=0,MarginV=${margin}`;
+    case "box": return `FontSize=${px(0.045)},BorderStyle=3,Outline=5,PrimaryColour=&H00FFFFFF&,OutlineColour=&H5A000000&,Shadow=0,MarginV=${margin}`;
+    case "minimal": return `FontSize=${px(0.035)},Outline=0,Shadow=1,MarginV=${margin}`;
+    case "top": return /* ffmpeg reads Alignment in SSA numbering, where 6 is top centre */ `FontSize=${px(0.065)},Bold=1,Outline=3,Shadow=0,Alignment=6,MarginV=${Math.round(H * 0.06)}`;
+    default: return `FontSize=${px(0.045)},Outline=2,Shadow=0,MarginV=${margin}`;
+  }
+}
 
 export function planRender(input: RenderPlanInput): RenderPlan {
   const { doc, preset, aspectRatio, sources, outputPath } = input;
@@ -121,22 +178,22 @@ export function planRender(input: RenderPlanInput): RenderPlan {
   if (![24, 25, 30, 60].includes(fps)) errors.push("Frame rate must be 24, 25, 30 or 60.");
 
   const videoTracks = doc.tracks.filter((t) => t.kind === "video");
-  const withClips = videoTracks.filter((t) => trackClips(doc, t.id).length > 0);
   const unsupported = doc.tracks.filter((t) => !["video", "music"].includes(t.kind) && trackClips(doc, t.id).length > 0);
   if (unsupported.length) errors.push(`${unsupported.map((t) => t.name).join(", ")} cannot be exported yet.`);
-  if (withClips.length > 1) errors.push("Export supports one video track with clips for now. Move all video clips onto one track.");
-  if (withClips.length === 0) errors.push("Add at least one video clip before exporting.");
+  // The first video track is the base picture; clips on the next video track are placed over it.
+  const vTrack = videoTracks[0];
+  const vClips = vTrack ? trackClips(doc, vTrack.id) : [];
+  const layerClips = videoTracks.slice(1).flatMap((t) => trackClips(doc, t.id).map((c) => ({ clip: c, track: t })));
+  if (vClips.length + layerClips.length === 0) errors.push("Add at least one video clip before exporting.");
   if (errors.length) return { ok: false, errors };
 
-  const vTrack = withClips[0];
-  const vClips = trackClips(doc, vTrack.id);
-  const duration = round3(Math.max(...vClips.map((c) => c.start + clipDuration(c))));
-  if (duration > PLANNER_MAX_SECONDS) return { ok: false, errors: [`Exports are limited to ${PLANNER_MAX_SECONDS} seconds for now.`] };
+  const duration = round3(Math.max(...[...vClips, ...layerClips.map((l) => l.clip)].map((c) => c.start + clipDuration(c))));
+  if (duration > PLANNER_MAX_SECONDS) return { ok: false, errors: [`Exports are limited to ${Math.round(PLANNER_MAX_SECONDS / 60)} minutes.`] };
 
   const music = doc.tracks.filter((t) => t.kind === "music" && !t.muted).flatMap((t) => trackClips(doc, t.id));
 
   // Inputs: one per distinct asset actually used.
-  const used = [...new Set([...vClips, ...music].map((c) => c.assetId))];
+  const used = [...new Set([...vClips, ...layerClips.map((l) => l.clip), ...music].map((c) => c.assetId))];
   const index = new Map<string, number>();
   const args: string[] = ["-y", "-hide_banner", "-nostats"];
   for (const id of used) {
@@ -220,60 +277,110 @@ export function planRender(input: RenderPlanInput): RenderPlan {
     seg += 1;
   }
 
+  // The base picture runs to the end of the video, even when an upper clip outlasts it.
+  if (duration - cursor > 0.0005) gap(round3(duration - cursor));
+
   const n = vLabels.length;
   const burn = Boolean(input.captionsFile);
   const texts = doc.texts ?? [];
   const afterOverlays = texts.length ? "vraw" : burn ? "vcat" : "vout";
-  filters.push(`${vLabels.map((l) => `[${l}]`).join("")}concat=n=${n}:v=1:a=0[${overlays.length ? "vbase" : afterOverlays}]`);
+  const afterLayers = overlays.length ? "vbase" : afterOverlays;
+  filters.push(`${vLabels.map((l) => `[${l}]`).join("")}concat=n=${n}:v=1:a=0[${layerClips.length ? "vlbase" : afterLayers}]`);
+  if (layerClips.length) {
+    let cur = "vlbase";
+    layerClips.forEach(({ clip }, k) => {
+      const next = k === layerClips.length - 1 ? afterLayers : `vl${k}`;
+      const L = clip.layer ?? { x: 0.75, y: 0.25, width: 0.4, opacity: 1 };
+      const bw = even(W * L.width), bh = even(H * L.width);
+      const speed = clip.speed === 1 ? "" : `,setpts=(PTS-STARTPTS)/${num(clip.speed)}`;
+      const end = round3(clip.start + clipDuration(clip));
+      // The window has the frame's shape; its pictures are timed to the clip's place on the timeline so the overlay lines up by timestamp.
+      filters.push(`[${index.get(clip.assetId)}:v]trim=start=${num(clip.sourceIn)}:end=${num(clip.sourceOut)},setpts=PTS-STARTPTS${speed},${pictureChain(clip, bw, bh, fps, effectiveFades(doc, clip, "video"), true)},format=rgba,colorchannelmixer=aa=${num(L.opacity)},setpts=PTS+${num(clip.start)}/TB[pip${k}]`);
+      filters.push(`[${cur}][pip${k}]overlay=x=${num(L.x)}*${W}-w/2:y=${num(L.y)}*${H}-h/2:eof_action=pass:enable=between(t\\,${num(clip.start)}\\,${num(end)})[${next}]`);
+      cur = next;
+    });
+  }
+  // A turned layer grows to fit its corners; the empty corners stay transparent. The overlay is centred, so it still lands on x/y.
+  const turn = (deg?: number) => (deg ? `,rotate=a=${num(deg)}*PI/180:ow=rotw(${num(deg)}*PI/180):oh=roth(${num(deg)}*PI/180):c=none` : "");
   if (overlays.length) {
     let cur = "vbase";
+    const motionOf = (o: (typeof overlays)[number]) => layerMotion(o, String(W), String(H));
+    // Pop grows the layer from half size (after any turn, so the turned size stays fixed); every animation also fades.
+    const animate = (o: (typeof overlays)[number]) => { const m = motionOf(o); return (m.pop ? `,scale=w='trunc(iw*${m.pop}/2)*2':h=-2:eval=frame` : "") + layerFades(m); };
     [...overlays].sort((a, b) => a.start - b.start).forEach((o, k) => {
       const next = k === overlays.length - 1 ? afterOverlays : `vo${k}`;
       const when = `enable=between(t\\,${num(o.start)}\\,${num(o.start + o.duration)})`;
       if (o.kind === "rect") {
         const w = even(W * o.width), h = even(H * o.height);
         // drawbox ignores transparency on this pixel format, so the rectangle is its own tinted layer instead.
-        filters.push(`color=c=0x${o.color.slice(1)}@${num(o.opacity)}:s=${w}x${h}:r=${fps},format=rgba[ov${k}]`);
-        filters.push(`[${cur}][ov${k}]overlay=x=${num(o.x)}*${W}-w/2:y=${num(o.y)}*${H}-h/2:${when}[${next}]`);
+        filters.push(`color=c=0x${o.color.slice(1)}@${num(o.opacity)}:s=${w}x${h}:r=${fps},format=rgba${turn(o.rotation)}${animate(o)}[ov${k}]`);
+        filters.push(`[${cur}][ov${k}]overlay=x='${num(o.x)}*${W}-w/2${motionOf(o).dx}':y='${num(o.y)}*${H}-h/2${motionOf(o).dy}':${when}[${next}]`);
       } else {
         const wpx = even(W * o.width);
         // A single decoded picture is repeated for as long as the video runs; the overlay is only visible inside its time window.
-        filters.push(`[${overlayInput.get(o.id)}:v]loop=loop=-1:size=1,setpts=N/${fps}/TB,scale=${wpx}:-2,format=rgba,colorchannelmixer=aa=${num(o.opacity)}[ov${k}]`);
-        filters.push(`[${cur}][ov${k}]overlay=x=${num(o.x)}*${W}-w/2:y=${num(o.y)}*${H}-h/2:${when}[${next}]`);
+        filters.push(`[${overlayInput.get(o.id)}:v]loop=loop=-1:size=1,setpts=N/${fps}/TB,scale=${wpx}:-2,format=rgba,colorchannelmixer=aa=${num(o.opacity)}${turn(o.rotation)}${animate(o)}[ov${k}]`);
+        filters.push(`[${cur}][ov${k}]overlay=x='${num(o.x)}*${W}-w/2${motionOf(o).dx}':y='${num(o.y)}*${H}-h/2${motionOf(o).dy}':${when}[${next}]`);
       }
       cur = next;
     });
   }
   if (texts.length) {
-    const drawn: string[] = [];
-    for (const t of [...texts].sort((a, b) => a.start - b.start)) {
-      const file = input.textFiles?.[t.id];
-      if (!file || !input.fonts) { errors.push(`Text "${t.text.slice(0, 20)}" cannot be rendered because its file or font is missing.`); continue; }
-      if (!FFMPEG_COLOR.test(t.color)) { errors.push("A text colour is invalid."); continue; }
+    const target = burn ? "vcat" : "vout";
+    const sorted = [...texts].sort((a, b) => a.start - b.start);
+    const plain = sorted.filter((t) => !t.rotation), turned = sorted.filter((t) => t.rotation);
+    const total = Math.max(timelineDuration(doc), 0.1);
+    const motion = layerMotion;
+    const drawText = (t: (typeof sorted)[number], file: string, where: { x: string; y: string }, alpha: string | null, withWindow: boolean) => {
       const fontSize = Math.max(8, Math.round(H * t.size));
       const opts = [
-        `fontfile=${escapeFilterPath(t.bold ? input.fonts.bold : input.fonts.regular)}`, `textfile=${escapeFilterPath(file)}`, `expansion=none`, `fontsize=${fontSize}`, `fontcolor=${t.color}`,
-        `x=w*${num(t.x)}-text_w/2`, `y=h*${num(t.y)}-text_h/2`,
+        `fontfile=${escapeFilterPath(t.bold ? input.fonts!.bold : input.fonts!.regular)}`, `textfile=${escapeFilterPath(file)}`, `expansion=none`, `fontsize=${fontSize}`, `fontcolor=${t.color}`,
+        `x='${where.x}'`, `y='${where.y}'`,
         t.box ? `box=1:boxcolor=black@0.55:boxborderw=${Math.round(fontSize * 0.25)}` : "shadowx=2:shadowy=2:shadowcolor=black@0.6",
-        `enable=between(t\\,${num(t.start)}\\,${num(t.start + t.duration)})`,
       ];
-      drawn.push(`drawtext=${opts.join(":")}`);
+      if (alpha) opts.push(`alpha='${alpha}'`);
+      if (withWindow) opts.push(`enable=between(t\\,${num(t.start)}\\,${num(t.start + t.duration)})`);
+      return `drawtext=${opts.join(":")}`;
+    };
+    const check = (t: (typeof sorted)[number]) => {
+      const file = input.textFiles?.[t.id];
+      if (!file || !input.fonts) { errors.push(`Text "${t.text.slice(0, 20)}" cannot be rendered because its file or font is missing.`); return null; }
+      if (!FFMPEG_COLOR.test(t.color)) { errors.push("A text colour is invalid."); return null; }
+      return file;
+    };
+    const drawn: string[] = [];
+    for (const t of plain) {
+      const file = check(t); if (!file) continue;
+      const m = motion(t, "w", "h");
+      drawn.push(drawText(t, file, { x: `w*${num(t.x)}-text_w/2${m.dx}`, y: `h*${num(t.y)}-text_h/2${m.dy}` }, m.alpha, true));
     }
+    const rotatedFilters: string[] = [];
+    let cur = plain.length ? "vtx" : "vraw";
+    turned.forEach((t, k) => {
+      const file = check(t); if (!file) return;
+      const m = motion(t, String(W), String(H));
+      // A turned title is drawn on its own transparent canvas the size of the frame, turned about its centre, then laid over the picture.
+      const fades = layerFades(m);
+      const next = k === turned.length - 1 ? target : `vt${k + 1}`;
+      rotatedFilters.push(`color=c=black@0:s=${W}x${H}:r=${fps}:d=${num(total)},format=rgba,${drawText(t, file, { x: "(w-text_w)/2", y: "(h-text_h)/2" }, null, false)}${turn(t.rotation)}${fades}[tx${k}]`);
+      rotatedFilters.push(`[${cur}][tx${k}]overlay=x='${num(t.x)}*${W}-w/2${m.dx}':y='${num(t.y)}*${H}-h/2${m.dy}':enable=between(t\\,${num(t.start)}\\,${num(t.start + t.duration)})[${next}]`);
+      cur = next;
+    });
     if (errors.length) return { ok: false, errors };
-    filters.push(`[vraw]${drawn.join(",")}[${burn ? "vcat" : "vout"}]`);
+    if (drawn.length) filters.push(`[vraw]${drawn.join(",")}[${turned.length ? "vtx" : target}]`);
+    filters.push(...rotatedFilters);
   }
   if (burn) {
-    const size = Math.max(14, Math.round(H * 0.045));
-    filters.push(`[vcat]subtitles=filename=${escapeFilterPath(input.captionsFile!)}:force_style='FontSize=${size},Outline=2,Shadow=0,MarginV=${Math.round(H * 0.08)}'[vout]`);
+    filters.push(`[vcat]subtitles=filename=${escapeFilterPath(input.captionsFile!)}:force_style='${captionForceStyle(doc.captionStyle, H)}'[vout]`);
   }
   filters.push(`${aLabels.map((l) => `[${l}]`).join("")}concat=n=${aLabels.length}:v=0:a=1[abase]`);
 
   let audioOut = "abase";
-  if (music.length) {
+  const mixClips = [...music, ...layerClips.filter((l) => !l.track.muted).map((l) => l.clip)];
+  if (mixClips.length) {
     const mLabels: string[] = [];
-    music.forEach((clip, k) => {
+    mixClips.forEach((clip, k) => {
       const asset = doc.assets.find((a) => a.id === clip.assetId)!;
-      const base = audioOfClip(`mraw${k}`, index.get(clip.assetId)!, clip, asset.hasAudio, false);
+      const base = audioOfClip(`mraw${k}`, index.get(clip.assetId)!, clip, asset.hasAudio, false, effectiveFades(doc, clip, "audio"));
       filters.push(base);
       const ms = Math.round(clip.start * 1000);
       filters.push(`[mraw${k}]adelay=${ms}|${ms}[m${k}]`);
@@ -283,7 +390,7 @@ export function planRender(input: RenderPlanInput): RenderPlan {
     audioOut = "amix";
   }
 
-  if ([...vClips, ...music].some((c) => (c.volume ?? 1) > 1)) {
+  if ([...vClips, ...mixClips].some((c) => (c.volume ?? 1) > 1)) {
     filters.push(`[${audioOut}]alimiter=limit=0.97[alim]`);
     audioOut = "alim";
   }

@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import { analyzeFreshEnglish, normalizeFreshEnglishNumbers, checkFreshEnglishGrammar } from "../src/core/fresh-ai/FreshNativeEnglish.ts";
+
+assert.equal(normalizeFreshEnglishNumbers("I have twenty-one books"), "I have 21 books");
+assert.equal(normalizeFreshEnglishNumbers("one hundred and five"), "105");
+assert.equal(normalizeFreshEnglishNumbers("two thousand three hundred"), "2300");
+assert.equal(normalizeFreshEnglishNumbers("There are five apples"), "There are 5 apples");
+
+const plus = analyzeFreshEnglish("What is twelve plus eight?");
+assert.equal(plus?.kind, "word-problem");
+if (plus?.kind === "word-problem") assert.equal(plus.intent.normalizedExpression, "12+8");
+
+const minus = analyzeFreshEnglish("Calculate forty minus fifteen");
+assert.equal(minus?.kind, "word-problem");
+if (minus?.kind === "word-problem") assert.equal(minus.intent.normalizedExpression, "40-15");
+
+const multiply = analyzeFreshEnglish("What is seven times six?");
+assert.equal(multiply?.kind, "word-problem");
+if (multiply?.kind === "word-problem") assert.equal(multiply.intent.normalizedExpression, "7*6");
+
+const division = analyzeFreshEnglish("What is eighty divided by ten?");
+assert.equal(division?.kind, "word-problem");
+if (division?.kind === "word-problem") assert.equal(division.intent.normalizedExpression, "80/10");
+
+const story = analyzeFreshEnglish("I have five apples and get three more. How many apples do I have?");
+assert.equal(story?.kind, "word-problem");
+if (story?.kind === "word-problem") assert.equal(story.intent.normalizedExpression, "5+3");
+
+const grammar = analyzeFreshEnglish("Check my grammar: I is ready.");
+assert.equal(grammar?.kind, "grammar");
+if (grammar?.kind === "grammar") assert.equal(grammar.suggestions[0]?.suggestion, "I am ready.");
+
+assert.equal(checkFreshEnglishGrammar("The weather is nice.").length, 0);
+assert.equal(analyzeFreshEnglish("Can you tell me a story about five dragons?"), null);
+assert.equal(analyzeFreshEnglish("What is the capital of Uganda?"), null);
+console.log("Fresh Native English v1: all checks passed.");

@@ -6,6 +6,11 @@ import { StudioConflictError, isTrashed } from "./projectService.ts";
 import { describeError } from "./useProjectActions.ts";
 import type { OpenOptions, StudioScreenProps } from "../shared/context.ts";
 import VideoEditor from "../video-studio/VideoEditor.tsx";
+import ImageEditor from "../image-studio/ImageEditor.tsx";
+import AudioEditor from "../audio-studio/AudioEditor.tsx";
+import WritingEditor from "../writing-studio/WritingEditor.tsx";
+import { publishDraftAsPost } from "../writing-studio/publishPost.ts";
+import { publishFreshPost } from "../../creator/core/freshMediaRepository.ts";
 
 type SaveState = "saved" | "saving" | "conflict" | "error";
 const AUTOSAVE_MS = 800;
@@ -140,7 +145,27 @@ export default function ProjectDetails({ projectId, startOpen, state, notify, go
   if (editing && !trashed && base.meta.kind === "video") {
     // Flush any pending detail edits first so the editor starts from the newest saved version.
     return <VideoEditor key={base.id} project={baseRef.current ?? base} service={service} signedIn={state.source === "account"} notify={notify}
-      onSaved={(p) => { baseRef.current = p; setBase(p); state.applyUpdate(p); }} onClose={() => setEditing(false)} initialPanel={startOpen?.panel} />;
+      onSaved={(p) => { baseRef.current = p; setBase(p); state.applyUpdate(p); }} onClose={() => setEditing(false)} initialPanel={startOpen?.panel} onOpenShorts={() => goto("publish")} />;
+  }
+  if (editing && !trashed && base.meta.kind === "image") {
+    return <ImageEditor key={base.id} project={baseRef.current ?? base} service={service} notify={notify}
+      onSaved={(p) => { baseRef.current = p; setBase(p); setSettings(p.meta.settings); state.applyUpdate(p); }} onClose={() => setEditing(false)} onOpenPublish={() => goto("publish")} />;
+  }
+  if (editing && !trashed && (base.meta.kind === "audio" || base.meta.kind === "podcast")) {
+    return <AudioEditor key={base.id} project={baseRef.current ?? base} service={service} notify={notify}
+      onSaved={(p) => { baseRef.current = p; setBase(p); setSettings(p.meta.settings); state.applyUpdate(p); }} onClose={() => setEditing(false)} />;
+  }
+  if (editing && !trashed && base.meta.kind === "custom") {
+    return <WritingEditor key={base.id} project={baseRef.current ?? base} service={service} notify={notify}
+      posting={base.meta.sourceSystemId === "fresh-posts" ? {
+        signedIn: state.source === "account", published: base.meta.status === "published",
+        run: (draft) => publishDraftAsPost(draft, {
+          authorId: state.source === "account" ? base.ownerId : null,
+          publish: (input) => publishFreshPost(input),
+          markPublished: async () => { const saved = await service!.setStatus(baseRef.current ?? base, "published"); baseRef.current = saved; setBase(saved); state.applyUpdate(saved); },
+        }),
+      } : undefined}
+      onSaved={(p) => { baseRef.current = p; setBase(p); setSettings(p.meta.settings); state.applyUpdate(p); }} onClose={() => setEditing(false)} />;
   }
   const fields = settingFieldsFor(base.meta.kind);
   const saveLabel = saveState === "saved" ? "All changes saved" : saveState === "saving" ? "Saving…" : saveState === "conflict" ? "Changed elsewhere" : "Not saved";
@@ -199,14 +224,40 @@ export default function ProjectDetails({ projectId, startOpen, state, notify, go
         </div>
       </section>
 
-      <section className="fs-panel" aria-label="Open in an editor">
-        <h2>Editing</h2>
-        <p className="fs-muted">The multitrack Studio editor is not built yet. Until then you can use the existing tools, which are not linked to this project&apos;s files.</p>
-        <div className="fs-actions">
-          <button type="button" className="fs-btn" onClick={openDeviceEditor}>Open device editor</button>
-          <button type="button" className="fs-btn" onClick={() => navigateRoute("ai")}>Open Fresh AI</button>
-        </div>
-      </section>
+      {!trashed && base.meta.kind === "image" && (
+        <section className="fs-panel" aria-label="Photo editor entry">
+          <h2>Photo editor</h2>
+          <p className="fs-muted">Adjust light and colour, rotate, then export a PNG or publish it. Your adjustments are saved with this project; the picture stays on this device.</p>
+          <button type="button" className="fs-btn fs-btn-primary" onClick={async () => { if (timer.current) { window.clearTimeout(timer.current); timer.current = null; } await flushRef.current(); setEditing(true); }}>Open photo editor</button>
+        </section>
+      )}
+
+      {!trashed && (base.meta.kind === "audio" || base.meta.kind === "podcast") && (
+        <section className="fs-panel" aria-label="Audio editor entry">
+          <h2>Audio editor</h2>
+          <p className="fs-muted">Record or choose a file, trim, fade, level the volume, mark chapters and export a WAV. Your edits and chapters are saved with this project; the recording stays on this device.</p>
+          <button type="button" className="fs-btn fs-btn-primary" onClick={async () => { if (timer.current) { window.clearTimeout(timer.current); timer.current = null; } await flushRef.current(); setEditing(true); }}>Open audio editor</button>
+        </section>
+      )}
+
+      {!trashed && base.meta.kind === "custom" && (
+        <section className="fs-panel" aria-label="Writing editor entry">
+          <h2>Writing editor</h2>
+          <p className="fs-muted">Write the title and text, list your sources, run the checks and export Markdown or plain text. The draft is saved with this project.</p>
+          <button type="button" className="fs-btn fs-btn-primary" onClick={async () => { if (timer.current) { window.clearTimeout(timer.current); timer.current = null; } await flushRef.current(); setEditing(true); }}>Open writing editor</button>
+        </section>
+      )}
+
+      {base.meta.kind !== "video" && base.meta.kind !== "image" && base.meta.kind !== "audio" && base.meta.kind !== "podcast" && base.meta.kind !== "custom" && (
+        <section className="fs-panel" aria-label="Open in an editor">
+          <h2>Editing</h2>
+          <p className="fs-muted">A full Studio editor for this kind of project is not built yet. Camera, photo, video and film-planning tools open inside Studio; they are not linked to this project&apos;s files.</p>
+          <div className="fs-actions">
+            <button type="button" className="fs-btn" onClick={openDeviceEditor}>Open device tools</button>
+            <button type="button" className="fs-btn" onClick={() => navigateRoute("ai")}>Open Fresh AI</button>
+          </div>
+        </section>
+      )}
 
       <section className="fs-panel" aria-label="Version history">
         <h2>Version history</h2>

@@ -14,6 +14,7 @@ import {
   type FreshFlowCreateIntent,
 } from "./core/createIntent";
 import CreatorProductionPanels from "./CreatorProductionPanels";
+import { STUDIO_HANDOFF_ACTION, takeStudioExport } from "./core/studioHandoff";
 
 type Draft = {
   id: string;
@@ -38,7 +39,7 @@ type MediaItem = {
   scheduledAt?: string | null;
 };
 
-type StudioTab = "publish" | "analytics" | "distribute" | "design" | "audio" | "monetize";
+export type StudioTab = "publish" | "analytics" | "distribute" | "design" | "audio" | "monetize";
 
 const TABS: { id: StudioTab; label: string }[] = [
   { id: "publish", label: "Publish" },
@@ -110,10 +111,11 @@ async function uploadMedia(
   return { url: data.publicUrl, kind: isVideo ? "video" : "image" };
 }
 
-export default function CreatorStudioDashboard() {
+/** `fixedTab` shows one page of the dashboard (used inside Fresh Studio, which provides the navigation). */
+export default function CreatorStudioDashboard({ fixedTab, title, onOpenStudio }: { fixedTab?: StudioTab; title?: string; onOpenStudio?: () => void } = {}) {
   const { user } = useFreshId();
   const { setActiveRoute } = useLayout();
-  const [tab, setTab] = useState<StudioTab>(initialStudioTab);
+  const [tab, setTab] = useState<StudioTab>(() => fixedTab ?? initialStudioTab());
   const [mode, setMode] = useState<"post" | "short">("post");
   const [content, setContent] = useState("");
   const [longVideoTitle, setLongVideoTitle] = useState("");
@@ -139,6 +141,7 @@ export default function CreatorStudioDashboard() {
   const fileRef = useRef<HTMLInputElement | null>(null);
   const thumbnailRef = useRef<HTMLInputElement | null>(null);
   const intentConsumedRef = useRef(false);
+  const studioHandoffRef = useRef(false);
 
   useEffect(() => {
     if (intentConsumedRef.current) return;
@@ -164,6 +167,41 @@ export default function CreatorStudioDashboard() {
       requestAnimationFrame(() => editorRef.current?.focus());
     }
   }, []);
+
+  // A video sent over from Fresh Studio is attached exactly as if it had been picked from the file chooser.
+  useEffect(() => {
+    if (intentMeta?.action !== STUDIO_HANDOFF_ACTION || studioHandoffRef.current) return;
+    studioHandoffRef.current = true;
+    const file = takeStudioExport();
+    if (file) void attachFile(file);
+    else setMessage("The video from Fresh Studio is no longer here. Save it from Studio and choose it with Add media.");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [intentMeta]);
+
+  async function attachFile(file: File) {
+    try {
+      setError(null);
+      if (!user) {
+        const isVideo = file.type.startsWith("video/");
+        const url = URL.createObjectURL(file);
+        setMedia({ url, kind: isVideo ? "video" : "image" });
+        setMessage("Media attached on this device. Sign in to upload for publish.");
+        return;
+      }
+      const resumableLongVideo = intentMeta?.action === "long-video" && file.type.startsWith("video/");
+      setUploadingMedia(true);
+      setUploadProgress(0);
+      const uploaded = await uploadMedia(user.id, file, resumableLongVideo ? setUploadProgress : undefined, resumableLongVideo);
+      setMedia(uploaded);
+      setMessage(resumableLongVideo
+        ? "Long Video uploaded with resumable transfer. If the connection drops, select the same file again to resume."
+        : "Media uploaded.");
+    } catch (reason: unknown) {
+      setError(reason instanceof Error ? reason.message : "Upload failed.");
+    } finally {
+      setUploadingMedia(false);
+    }
+  }
 
   async function load() {
     if (!user) {
@@ -412,11 +450,13 @@ export default function CreatorStudioDashboard() {
       <header className="creator-studio-hero">
         <div>
           <span className="workspace-eyebrow">CREATOR PRODUCTION</span>
-          <h1>Creator Studio</h1>
-          <p>
-            Publish for real. Analytics, distribution, brand, audio, and monetization start here — Studio holds the NLE
-            timeline.
-          </p>
+          <h1>{fixedTab ? (title ?? TABS.find((t) => t.id === fixedTab)?.label ?? "Studio") : "Creator Studio"}</h1>
+          {!fixedTab && (
+            <p>
+              Publish for real. Analytics, distribution, brand, audio, and monetization start here — Studio holds the NLE
+              timeline.
+            </p>
+          )}
           {intentMeta?.action && (
             <p className="creator-note">
               Opened from Fresh Flow{intentMeta.action !== "create" ? ` · ${intentMeta.action}` : ""}.
@@ -424,12 +464,16 @@ export default function CreatorStudioDashboard() {
           )}
         </div>
         <div className="creator-hero-actions">
-          <button type="button" onClick={() => setActiveRoute("studio")}>
-            Open Studio NLE
-          </button>
-          <button type="button" onClick={() => setActiveRoute("fresh-flow")}>
-            Fresh Flow
-          </button>
+          {!fixedTab && (
+            <>
+              <button type="button" onClick={() => setActiveRoute("studio")}>
+                Open Studio NLE
+              </button>
+              <button type="button" onClick={() => setActiveRoute("fresh-flow")}>
+                Fresh Flow
+              </button>
+            </>
+          )}
           <button type="button" onClick={() => void load()}>
             Refresh data
           </button>
@@ -460,7 +504,7 @@ export default function CreatorStudioDashboard() {
         ))}
       </div>
 
-      <nav className="creator-mode-tabs" aria-label="Creator sections">
+      {!fixedTab && <nav className="creator-mode-tabs" aria-label="Creator sections">
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -472,7 +516,7 @@ export default function CreatorStudioDashboard() {
             {t.label}
           </button>
         ))}
-      </nav>
+      </nav>}
 
       {tab === "publish" && (
         <>
@@ -589,32 +633,10 @@ export default function CreatorStudioDashboard() {
                     ? "video/mp4,video/webm,video/quicktime"
                     : "image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime"
                 }
-                onChange={async (e) => {
+                onChange={(e) => {
                   const file = e.target.files?.[0];
                   e.currentTarget.value = "";
-                  if (!file) return;
-                  try {
-                    setError(null);
-                    if (!user) {
-                      const isVideo = file.type.startsWith("video/");
-                      const url = URL.createObjectURL(file);
-                      setMedia({ url, kind: isVideo ? "video" : "image" });
-                      setMessage("Media attached on this device. Sign in to upload for publish.");
-                      return;
-                    }
-                    const resumableLongVideo = intentMeta?.action === "long-video" && file.type.startsWith("video/");
-                    setUploadingMedia(true);
-                    setUploadProgress(0);
-                    const uploaded = await uploadMedia(user.id, file, resumableLongVideo ? setUploadProgress : undefined, resumableLongVideo);
-                    setMedia(uploaded);
-                    setMessage(resumableLongVideo
-                      ? "Long Video uploaded with resumable transfer. If the connection drops, select the same file again to resume."
-                      : "Media uploaded.");
-                  } catch (reason: unknown) {
-                    setError(reason instanceof Error ? reason.message : "Upload failed.");
-                  } finally {
-                    setUploadingMedia(false);
-                  }
+                  if (file) void attachFile(file);
                 }}
               />
               {uploadingMedia && <div className="creator-upload-progress" role="status" aria-live="polite">
@@ -727,7 +749,7 @@ export default function CreatorStudioDashboard() {
           caption={content}
           hasMedia={!!media}
           isShort={mode === "short"}
-          onOpenStudio={() => setActiveRoute("studio")}
+          onOpenStudio={() => (onOpenStudio ? onOpenStudio() : setActiveRoute("studio"))}
           onApplyCaption={(text) => {
             setContent(text);
             setTab("publish");

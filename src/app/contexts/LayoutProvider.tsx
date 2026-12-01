@@ -4,10 +4,14 @@ import { NotificationService } from "../services/notificationService";
 import { FeatureRegistry } from "../registry/FeatureRegistry";
 import { LayoutContext } from "./LayoutContextValue";
 import type { LayoutState, LayoutActions } from "./LayoutTypes";
-import { isShortsPath } from "../../features/fresh-flow/core/shortsLinks";
+import { isShortsPath, SHORTS_HOME_PATH } from "../../features/fresh-flow/core/shortsLinks";
 
 function routeFromPath(pathname: string): string {
   const path = pathname.replace(/\/+$/, "") || "/";
+  // Legacy Creator/Studio URLs now enter the canonical Creator Studio inside Fresh Flow.
+  if (path === "/studio" || path === "/creation") return "fresh-flow-system-fresh-studio";
+  // The previous on-device editing workspace remains available to Studio handoffs.
+  if (path === "/studio-editor") return "studio-device-editor";
   if (path === "/welcome") return "welcome";
   if (path === "/onboarding") return "onboarding";
   if (path === "/") return "feed";
@@ -25,11 +29,16 @@ function initialRoute(): string {
   return routeFromPath(window.location.pathname);
 }
 
+function canonicalRoute(route: string): string {
+  return route === "studio" || route === "creator" ? "fresh-flow-system-fresh-studio" : route;
+}
+
 function pathForRoute(route: string): string {
   if (route === "welcome" || route === "first-experience") return "/welcome";
   if (route === "onboarding") return "/onboarding";
   if (route === "auth-sign-in" || route === "auth-signin") return "/auth/sign-in";
   if (route === "auth-sign-up" || route === "auth-signup") return "/auth/sign-up";
+  if (route === "fresh-flow-shorts") return SHORTS_HOME_PATH;
   if (route === "fresh-flow" || route.startsWith("fresh-flow-")) return `/${route}`;
   return FeatureRegistry.getFeature(route)?.route ?? "/";
 }
@@ -54,11 +63,12 @@ export const LayoutProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     toggleSidebar: () => setSidebarOpen((value) => !value),
     openSidebar: () => setSidebarOpen(true),
     closeSidebar: () => setSidebarOpen(false),
-    setActiveRoute: (route) => {
-      if (!route) {
+    setActiveRoute: (requestedRoute) => {
+      if (!requestedRoute) {
         setActiveRouteState("feed");
         return;
       }
+      const route = canonicalRoute(requestedRoute);
       const isKnownFeature = Boolean(FeatureRegistry.getFeature(route));
       const isFreshFlowWorld = route === "fresh-flow" || route.startsWith("fresh-flow-");
       const isJourney = route === "welcome" || route === "onboarding" || route === "auth-signin" || route === "auth-signup";

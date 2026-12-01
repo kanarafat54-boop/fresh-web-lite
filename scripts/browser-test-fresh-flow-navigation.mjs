@@ -110,8 +110,20 @@ for (const width of WIDTHS) {
     window.history.replaceState({ freshRoute: "fresh-flow" }, "", "/fresh-flow");
     window.dispatchEvent(new PopStateEvent("popstate"));
   });
-  await page.waitForSelector('nav[aria-label="Fresh Flow media"]', { timeout: 15000 });
+  // The Fresh Flow home header keeps the media tabs in the DOM but may collapse them
+  // (the compact Home header prioritises notification / create / camera / profile), so
+  // wait for the nav to be attached rather than visible.
+  await page.waitForSelector('nav[aria-label="Fresh Flow media"]', { state: "attached", timeout: 15000 });
   const tag = `@${width}px`;
+  const topNav = page.locator('nav[aria-label="Fresh Flow media"]');
+  const topNavVisible = await topNav.isVisible();
+  console.log(`${tag} top media tabs visible: ${topNavVisible}`);
+  // Opens a media world: by a real click when the tabs are shown, otherwise by activating
+  // the (hidden) tab button directly so routing is still covered.
+  const openWorld = async (label) => {
+    const button = topNav.locator("button").filter({ hasText: new RegExp(`^\\s*${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`) }).first();
+    if (topNavVisible) await button.click(); else await button.evaluate((el) => el.click());
+  };
 
   // Exactly two navigations: the top media bar and the bottom bar.
   check((await page.locator('nav[aria-label="Fresh Flow media"]').count()) === 1, `${tag} exactly one top media navigation`);
@@ -121,7 +133,7 @@ for (const width of WIDTHS) {
   }
 
   // Top tabs exist, in order, and exactly one is current.
-  const tabs = await page.locator('nav[aria-label="Fresh Flow media"] button').allInnerTexts();
+  const tabs = await page.locator('nav[aria-label="Fresh Flow media"] button').allTextContents();
   check(JSON.stringify(tabs.map((t) => t.trim())) === JSON.stringify(TOP_TABS), `${tag} top tabs are ${TOP_TABS.join(" · ")} (got ${tabs.join(" · ")})`);
   check((await page.locator('nav[aria-label="Fresh Flow media"] button[aria-current="page"]').count()) === 1, `${tag} one current top tab`);
 
@@ -144,7 +156,7 @@ for (const width of WIDTHS) {
     });
     check(!covered, `${tag} ${selector} is not covered by another element`);
   }
-  for (const label of tabs) {
+  for (const label of topNavVisible ? tabs : []) {
     const box = await page.locator('nav[aria-label="Fresh Flow media"] button', { hasText: label }).first().boundingBox();
     check(Boolean(box) && box.height >= 44, `${tag} top tab "${label.trim()}" is at least 44px tall`);
   }
@@ -153,17 +165,15 @@ for (const width of WIDTHS) {
 
   // Each top tab navigates and becomes the single current tab.
   for (const label of ["Videos", "News / Posts", "Podcasts", "Others", "Discover"]) {
-    await page.locator('nav[aria-label="Fresh Flow media"] button', { hasText: new RegExp(`^${label.replace(/[/ ]/g, "\\s*$&\\s*").replace(/\\s\*\s\\s\*/g, "\\s*")}$`) }).first().click().catch(async () => {
-      await page.getByRole("button", { name: label, exact: true }).first().click();
-    });
+    await openWorld(label);
     await page.waitForTimeout(150);
-    const current = await page.locator('nav[aria-label="Fresh Flow media"] button[aria-current="page"]').allInnerTexts();
+    const current = await page.locator('nav[aria-label="Fresh Flow media"] button[aria-current="page"]').allTextContents();
     check(current.length === 1 && current[0].trim() === label, `${tag} clicking ${label} makes it the only current tab (got ${current.join(",")})`);
     check((await page.locator('nav[aria-label="Fresh Flow media"]').count()) === 1, `${tag} still exactly one top navigation after opening ${label}`);
   }
 
   // Long Videos product surfaces: discovery, details, cinema, library and settings.
-  await page.locator('nav[aria-label="Fresh Flow media"] button', { hasText: "Videos" }).click();
+  await openWorld("Videos");
   await page.waitForSelector(".fresh-long", { timeout: 10000 });
   check(await page.getByRole("heading", { name: "Long Videos", exact: true }).isVisible(), `${tag} Long Videos discovery opens`);
   check(await page.getByRole("button", { name: "Upload video" }).isVisible(), `${tag} dedicated Long Video upload entry is available`);
@@ -238,6 +248,59 @@ for (const width of WIDTHS) {
   check(await page.locator(".fresh-long-player").getAttribute("aria-label") === "The Long Journey — Chapter One", `${tag} shared video deep link opens the correct cinema player`);
   await page.locator(".fresh-long-player-bar button[aria-label='Close cinema player']").click();
 
+  // Direct legacy /studio URLs resolve to the canonical in-Flow Creator Studio.
+  await page.evaluate(() => {
+    window.history.replaceState({ freshRoute: "studio" }, "", "/studio");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await page.waitForSelector(".fs-app-embedded", { timeout: 10000 });
+  check(await page.locator("nav.fresh-flow-bottom-nav:visible").count() === 1, `${tag} legacy /studio URL opens the unified Studio inside Fresh Flow`);
+  // Device tools open inside the same Studio (no second workspace); the old /studio-editor URL is kept only for old links.
+  await page.getByRole("button", { name: "Open Studio menu" }).click();
+  await page.locator('nav[aria-label="Studio sections"]').getByRole("button", { name: "Dashboard", exact: true }).click();
+  await page.getByRole("button", { name: "Quick edit a file on this device" }).click();
+  await page.waitForSelector(".studio-workspace", { timeout: 10000 });
+  check(await page.locator(".fs-app-embedded .studio-workspace").count() === 1, `${tag} Quick edit opens the device tools inside Creator Studio`);
+  check(await page.locator(".studio-workspace h1").count() === 0, `${tag} the tools do not present a second "Fresh Studio" workspace`);
+  check(await page.getByRole("button", { name: /Studio dashboard/ }).count() === 0, `${tag} the tools offer no second Studio dashboard`);
+  check(new URL(page.url()).pathname !== "/studio-editor", `${tag} Quick edit no longer leaves Studio for the legacy URL`);
+
+  // Image projects: create one, edit a real picture, and get the saved adjustments back after a full reload.
+  const studioNav = async (label) => {
+    await page.getByRole("button", { name: "Open Studio menu" }).click();
+    await page.locator('nav[aria-label="Studio sections"]').getByRole("button", { name: label, exact: true }).click();
+  };
+  await studioNav("Create");
+  await page.locator(".fs-kind", { hasText: "Image / artwork" }).click();
+  await page.getByLabel("Project name").fill("E2E picture");
+  await page.getByRole("button", { name: "Next" }).click();
+  await page.getByRole("button", { name: "Create project" }).click();
+  await page.waitForSelector('[aria-label="Photo editor"] input[type=range]', { timeout: 10000 });
+  check(await page.locator('[aria-label="Photo editor"]').count() >= 1, `${tag} a new image project opens the photo editor`);
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAYAAAC56t6BAAAAEklEQVR4nGP8z8Dwn4EIwDiqEAAbpAIF1GmBXwAAAABJRU5ErkJggg==", "base64");
+  await page.locator('[aria-label="Photo editor"] input[type=file]').setInputFiles({ name: "pic.png", mimeType: "image/png", buffer: png });
+  await page.waitForSelector('img[alt^="Preview of"]', { timeout: 10000 });
+  await page.locator('[aria-label="Photo editor"] input[type=range]').first().fill("130");
+  await page.getByRole("button", { name: "Rotate right" }).click();
+  await page.waitForTimeout(1800);
+  check((await page.locator(".fs-save").first().textContent())?.includes("All changes saved"), `${tag} photo adjustments autosave to the project`);
+  await page.getByRole("button", { name: "Publish this picture" }).click();
+  await page.waitForSelector(".creator-media-preview img", { timeout: 15000 });
+  check(await page.locator(".creator-media-preview img").isVisible(), `${tag} Publish this picture arrives on the Publish page with the edited picture attached`);
+  await page.reload();
+  await page.waitForSelector(".fs-app-embedded", { timeout: 10000 });
+  await studioNav("Content");
+  await page.getByRole("button", { name: "Open E2E picture" }).first().click();
+  await page.waitForSelector('[aria-label="Photo editor"], [aria-label="Photo editor entry"]', { timeout: 10000 });
+  if (await page.locator('[aria-label="Photo editor"]').count() === 0) await page.getByRole("button", { name: "Open photo editor" }).click();
+  await page.waitForSelector('[aria-label="Photo editor"] input[type=range]', { timeout: 10000 });
+  check(await page.locator('[aria-label="Photo editor"] input[type=range]').first().inputValue() === "130", `${tag} the saved brightness comes back after a reload`);
+  await page.evaluate(() => {
+    window.history.replaceState({ freshRoute: "fresh-flow-long-videos" }, "", "/fresh-flow-long-videos");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await page.waitForSelector(".fresh-long", { timeout: 10000 });
+
   // The Long Videos upload handoff must open Creator Studio in video-only mode.
   await page.evaluate(() => {
     sessionStorage.setItem("fresh-flow-create-intent", JSON.stringify({ action: "long-video", requestedAt: new Date().toISOString() }));
@@ -245,7 +308,9 @@ for (const width of WIDTHS) {
     window.history.replaceState({ freshRoute: "creator" }, "", "/creation");
     window.dispatchEvent(new PopStateEvent("popstate"));
   });
+  await page.waitForSelector(".fs-app-embedded", { timeout: 10000 });
   await page.waitForSelector(".creator-studio-dashboard", { timeout: 10000 });
+  check(await page.locator(".creator-studio-dashboard").count() === 1, `${tag} legacy /creation URL opens the unified Studio shell and retains the existing publisher`);
   const longVideoMode = page.locator(".creator-mode-switch button", { hasText: "Long Video" });
   await longVideoMode.waitFor({ state: "visible", timeout: 10000 });
   await page.waitForFunction(() => document.querySelector(".creator-mode-switch button.active")?.textContent?.trim() === "Long Video", { timeout: 10000 });
@@ -264,12 +329,28 @@ for (const width of WIDTHS) {
   });
   await page.waitForSelector(".fresh-long", { timeout: 10000 });
 
+  // Creator Studio opens the unified Studio shell inside Flow, without stacking a second bottom bar.
+  await page.locator("nav.fresh-flow-bottom-nav button", { hasText: "Creator Studio" }).click();
+  await page.waitForSelector(".fs-app-embedded", { timeout: 10000 });
+  check(await page.locator(".fs-bottombar").count() === 0, `${tag} embedded Creator Studio does not render a duplicate Studio bottom bar`);
+  check(await page.locator("nav.fresh-flow-bottom-nav:visible").count() === 1, `${tag} Fresh Flow bottom navigation remains visible inside Creator Studio`);
+  check(await page.locator('nav[aria-label="Fresh Flow media"]').count() === 1, `${tag} Fresh Flow media navigation remains available inside Creator Studio`);
+  await page.getByRole("button", { name: "Open Studio menu" }).click();
+  await page.locator('nav[aria-label="Studio sections"]').getByRole("button", { name: "Shorts", exact: true }).click();
+  await page.waitForSelector(".shorts-studio-embedded", { timeout: 10000 });
+  check(await page.locator(".shorts-studio-embedded").isVisible(), `${tag} Shorts metrics and tools remain embedded in unified Studio`);
+  await page.locator(".shorts-studio-tabs button", { hasText: "Create & drafts" }).click();
+  await page.waitForSelector(".creator-studio-dashboard", { timeout: 10000 });
+  check(await page.locator(".creator-studio-dashboard").isVisible(), `${tag} existing Creator drafts and publishing dashboard remains available inside Studio`);
+
   // Bottom Shorts is current on the Shorts route and the top bar then has no current tab.
   await page.locator("nav.fresh-flow-bottom-nav button", { hasText: "Shorts" }).click();
   await page.waitForTimeout(300);
   check((await page.locator("nav.fresh-flow-bottom-nav button.active .fresh-nav-label").allInnerTexts()).map((t) => t.trim()).join() === "Shorts", `${tag} Shorts is the active bottom item on the Shorts route`);
 
   // All-worlds sheet exposes the relocated Fresh Flow photo controls.
+  // On Shorts the media-worlds control lives in the header's "more" menu.
+  await page.locator('header [aria-label="More Fresh Shorts options"]').click();
   await page.locator('header [aria-label="All media worlds and Flow profile photo"]').click();
   const dialog = page.getByRole("dialog", { name: "Fresh Flow media worlds" });
   check(await dialog.isVisible(), `${tag} all-worlds sheet opens`);

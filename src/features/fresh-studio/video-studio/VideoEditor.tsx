@@ -1,21 +1,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { StudioProject } from "../shared/types.ts";
 import type { StudioProjectService } from "../projects/projectService.ts";
-import { getTranscriptionStatus, normalizeCues, parseCaptions, serializeSrt, serializeVtt, validateCues, type Cue } from "./captions.ts";
+import { normalizeCues, parseCaptions, serializeSrt, serializeVtt, validateCues, type Cue } from "./captions.ts";
 import { ExportCancelled, ExportError, availableExportOptions, runExport, type ExportStage, type WorkerCapabilities } from "./exportJob.ts";
 import { createBrowserExportPorts } from "./renderClient.ts";
 import type { ExportPresetId } from "./renderPlan.ts";
 import { Icon, type IconName } from "./icons.tsx";
 import { useLayerDrag } from "./useLayerDrag.ts";
+import { STICKERS, stickerLayer } from "./stickers.ts";
+import { STICKER_ART, STICKER_GROUPS, cleanLabel } from "./stickerArt.ts";
+import { SPEECH_MODELS, type SpeechModelId } from "./speechEngine.ts";
+import { EMOJI_GROUPS } from "./stickerEmoji.ts";
+import { emojiToPng, svgToPng } from "./stickerRaster.ts";
 import { ClipInspector, OverlayInspector, TextInspector } from "./Inspector.tsx";
 import { ANALYSIS_SAMPLE_RATE } from "./audioAnalysis.ts";
 import { computePeaks, extractFilmstrip, filmstripCount, type Filmstrip } from "./mediaVisuals.ts";
 import Timeline, { formatClock } from "./Timeline.tsx";
+import { ScenesPanel } from "./ScenesPanel.tsx";
 import * as T from "./timeline.ts";
 import { useVideoEditor } from "./useVideoEditor.ts";
+import { STUDIO_HANDOFF_ACTION, stageStudioExport } from "../../creator/core/studioHandoff.ts";
 
-type Props = { project: StudioProject; service: StudioProjectService | null; onSaved: (p: StudioProject) => void; notify: (kind: "info" | "error", text: string) => void; onClose: () => void; signedIn: boolean; initialPanel?: Tab };
-type Tab = "media" | "text" | "overlays" | "captions" | "smart" | "export";
+type Props = { project: StudioProject; service: StudioProjectService | null; onSaved: (p: StudioProject) => void; notify: (kind: "info" | "error", text: string) => void; onClose: () => void; signedIn: boolean; initialPanel?: Tab; onOpenShorts?: () => void };
+type Tab = "media" | "text" | "stickers" | "overlays" | "scenes" | "captions" | "smart" | "export";
 
 function download(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
@@ -60,19 +67,35 @@ function motionTransform(c: T.TimelineClip | null, t: number): string | undefine
   const m = T.motionAt(c.motion, (t - c.start) / Math.max(0.001, T.clipDuration(c)));
   return `translate(${(-m.x * (m.zoom - 1) * 50).toFixed(3)}%, ${(-m.y * (m.zoom - 1) * 50).toFixed(3)}%) scale(${m.zoom.toFixed(4)})`;
 }
+/** Approximate preview of warmth, split toning and vignette (the export is exact). */
+function GradeOverlay({ look }: { look: T.ClipLook }) {
+  const warm = look.warmth ?? 0, split = look.split ?? 0, vig = look.vignette ?? 0;
+  if (Math.abs(warm) < 1e-6 && split < 1e-6 && vig < 1e-6) return null;
+  const tint = warm > 0 ? `rgba(255,150,60,${0.55 * warm})` : `rgba(60,130,255,${0.55 * -warm})`;
+  const splitTint = `linear-gradient(rgba(255,150,60,${0.6 * split}), rgba(20,120,170,${0.6 * split}))`;
+  return (
+    <>
+      {(Math.abs(warm) > 1e-6 || split > 1e-6) && <div className="fs-grade" aria-hidden="true" style={{ background: split > 1e-6 ? `${splitTint}${Math.abs(warm) > 1e-6 ? `, linear-gradient(${tint}, ${tint})` : ""}` : tint }} />}
+      {vig > 1e-6 && <div className="fs-grade fs-grade-vignette" aria-hidden="true" style={{ background: `radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,${0.75 * vig}) 100%)` }} />}
+    </>
+  );
+}
+
 const lookFilter = (l: T.ClipLook | undefined) => (l ? `brightness(${1 + l.brightness}) contrast(${l.contrast}) saturate(${l.saturation})` : "none");
 const ratioOf = (a: string) => { const [w, h] = a.split(":").map(Number); return w / h; };
 
 const PANELS: Array<{ id: Tab; label: string; icon: IconName }> = [
   { id: "media", label: "Media", icon: "media" },
   { id: "text", label: "Text", icon: "type" },
+  { id: "stickers", label: "Stickers", icon: "sparkles" },
   { id: "overlays", label: "Overlays", icon: "image" },
+  { id: "scenes", label: "Scenes", icon: "scenes" },
   { id: "captions", label: "Captions", icon: "captions" },
   { id: "smart", label: "Smart edit", icon: "sparkles" },
   { id: "export", label: "Export", icon: "export" },
 ];
 
-export default function VideoEditor({ project, service, onSaved, notify, onClose, signedIn, initialPanel }: Props) {
+export default function VideoEditor({ project, service, onSaved, notify, onClose, signedIn, initialPanel, onOpenShorts }: Props) {
   const ed = useVideoEditor(project, service, onSaved, notify);
   const { doc, selected, playhead, duration, media } = ed;
   const [panel, setPanel] = useState<Tab | null>(() => initialPanel ?? (typeof window !== "undefined" && window.matchMedia?.("(min-width: 900px)").matches ? "media" : null));
@@ -84,15 +107,19 @@ export default function VideoEditor({ project, service, onSaved, notify, onClose
   const fileInput = useRef<HTMLInputElement>(null);
   const videoEl = useRef<HTMLVideoElement>(null);
   const audioEl = useRef<HTMLAudioElement>(null);
+  const pipEl = useRef<HTMLVideoElement>(null);
 
   const videoTrack = doc.tracks.find((t) => t.kind === "video");
   const musicTrack = doc.tracks.find((t) => t.kind === "music");
   const activeVideo = videoTrack ? T.clipAt(doc, videoTrack.id, playhead) : null;
+  const layerTrack = T.layerVideoTracks(doc)[0] ?? null;
+  const activeLayer = layerTrack ? T.clipAt(doc, layerTrack.id, playhead) : null;
   const activeAudio = musicTrack ? T.clipAt(doc, musicTrack.id, playhead) : null;
   const selectedClip = doc.clips.find((c) => c.id === selected) ?? null;
   const selectedText = (doc.texts ?? []).find((t) => t.id === selected) ?? null;
   const aspect = doc.aspect ?? String(project.meta.settings.aspectRatio ?? "16:9");
   const aspectValid = (T.ASPECT_RATIOS as readonly string[]).includes(aspect) ? aspect : "16:9";
+  const frameAr = ratioOf(aspectValid);
   const visibleTexts = T.textsAt(doc, playhead);
   const selectedOverlay = (doc.overlays ?? []).find((o) => o.id === selected) ?? null;
   const visibleOverlays = T.overlaysAt(doc, playhead);
@@ -131,11 +158,12 @@ export default function VideoEditor({ project, service, onSaved, notify, onClose
   useEffect(() => {
     sync(videoEl.current, activeVideo, !!videoTrack?.muted, playhead);
     sync(audioEl.current, activeAudio, !!musicTrack?.muted, playhead);
-    for (const [el, clip] of [[videoEl.current, activeVideo], [audioEl.current, activeAudio]] as const) {
+    sync(pipEl.current, activeLayer, !!layerTrack?.muted, playhead);
+    for (const [el, clip] of [[videoEl.current, activeVideo], [audioEl.current, activeAudio], [pipEl.current, activeLayer]] as const) {
       if (!el) continue;
       if (playing && clip && media[clip.assetId]?.url) void el.play().catch(() => {}); else if (!el.paused) el.pause();
     }
-  }, [playhead, playing, activeVideo?.id, activeAudio?.id, sync, activeVideo, activeAudio, videoTrack?.muted, musicTrack?.muted, media]);
+  }, [playhead, playing, activeVideo?.id, activeAudio?.id, activeLayer?.id, sync, activeVideo, activeAudio, activeLayer, videoTrack?.muted, musicTrack?.muted, layerTrack?.muted, media]);
 
   // --- playback clock
   const lastTick = useRef(0);
@@ -187,6 +215,24 @@ export default function VideoEditor({ project, service, onSaved, notify, onClose
     const id = T.newId("overlay");
     if (ed.edit((d) => T.addOverlay(d, { kind, assetId, start: playhead, id }))) { ed.setSelected(id); setPanel("overlays"); }
   };
+  const addAsLayer = (assetId: string) => {
+    const id = T.newId("clip");
+    if (ed.edit((d) => {
+      const withTrack = T.addVideoLayer(d);
+      const track = T.layerVideoTracks(withTrack)[0];
+      if (!track) throw new T.TimelineError("This project cannot have another video layer.");
+      return T.addClip(withTrack, { trackId: track.id, assetId, start: Math.min(playhead, Math.max(0, T.timelineDuration(withTrack) - 0.5)), id });
+    })) ed.setSelected(id);
+  };
+  /** Alt + arrow moves the selected text, picture, rectangle or picture-in-picture by 1% of the frame (5% with Shift). */
+  const nudge = (key: string, amount: number) => {
+    const dx = key === "ArrowLeft" ? -amount : key === "ArrowRight" ? amount : 0;
+    const dy = key === "ArrowUp" ? -amount : key === "ArrowDown" ? amount : 0;
+    const clampUnit = (n: number) => Math.min(1, Math.max(0, T.round3(n)));
+    if (selectedText) ed.edit((d) => T.updateText(d, selectedText.id, { x: clampUnit(selectedText.x + dx), y: clampUnit(selectedText.y + dy) }));
+    else if (selectedOverlay) ed.edit((d) => T.updateOverlay(d, selectedOverlay.id, { x: clampUnit(selectedOverlay.x + dx), y: clampUnit(selectedOverlay.y + dy) }));
+    else if (selectedClip && T.isLayerTrack(doc, selectedClip.trackId) && selectedClip.layer) { const L = selectedClip.layer; ed.edit((d) => T.setClipLayer(d, selectedClip.id, { x: clampUnit(L.x + dx), y: clampUnit(L.y + dy) })); }
+  };
   const step = (dir: 1 | -1) => { setPlaying(false); ed.setPlayhead(Math.min(duration, Math.max(0, T.round3(playheadRef.current + dir / doc.fps)))); };
   const fullscreen = () => { const el = monitorRef.current; if (!el) return; if (document.fullscreenElement) void document.exitFullscreen(); else void el.requestFullscreen?.().catch(() => notify("error", "Fullscreen is not available here.")); };
   const duplicate = () => { if (selectedClip) ed.edit((d) => T.duplicateClip(d, selectedClip.id)); else notify("error", "Select a clip first."); };
@@ -196,12 +242,20 @@ export default function VideoEditor({ project, service, onSaved, notify, onClose
     setPxPerSec(Math.max(10, Math.min(200, Math.floor((w - 40) / Math.max(duration, 5)))));
   };
 
+  // The editor fills the window, so the page behind it must not scroll.
+  useEffect(() => {
+    const root = document.documentElement, prev = root.style.overflow;
+    root.style.overflow = "hidden";
+    return () => { root.style.overflow = prev; };
+  }, []);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isTyping(e.target)) return;
       const mod = e.ctrlKey || e.metaKey;
       if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) ed.redo(); else ed.undo(); }
       else if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); ed.redo(); }
+      else if (e.altKey && e.key.startsWith("Arrow")) { e.preventDefault(); nudge(e.key, e.shiftKey ? 0.05 : 0.01); }
       else if (e.key === " ") { e.preventDefault(); togglePlay(); }
       else if (e.key.toLowerCase() === "s" && !mod) { e.preventDefault(); split(); }
       else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); remove(e.shiftKey); }
@@ -248,12 +302,14 @@ export default function VideoEditor({ project, service, onSaved, notify, onClose
           <>
             <div className="fs-sidepanel-head"><h2>{PANELS.find((p) => p.id === panel)?.label}</h2><button type="button" className="fs-iconbtn" onClick={() => setPanel(null)} aria-label="Close panel"><Icon name="close" /></button></div>
             <div className="fs-tabpanel">
-              {panel === "media" && <MediaPanel ed={ed} onImport={openImport} onOverlay={(id) => addOverlayLayer("image", id)} />}
+              {panel === "media" && <MediaPanel ed={ed} onImport={openImport} onOverlay={(id) => addOverlayLayer("image", id)} onLayer={addAsLayer} />}
               {panel === "text" && <TextPanel ed={ed} onAdd={addTextLayer} />}
+              {panel === "stickers" && <StickersPanel ed={ed} playhead={playhead} onAdded={(id) => { ed.setSelected(id); }} />}
               {panel === "overlays" && <OverlaysPanel ed={ed} onAdd={addOverlayLayer} onImport={openImport} />}
+              {panel === "scenes" && <ScenesPanel ed={ed} clip={selectedClip} ownerId={signedIn ? project.ownerId : null} thumbs={thumbs} onPick={(c) => { setPlaying(false); ed.setSelected(c.id); ed.setPlayhead(c.start); }} />}
               {panel === "captions" && <CaptionsPanel ed={ed} />}
               {panel === "smart" && <SmartPanel ed={ed} clip={selectedClip} />}
-              {panel === "export" && <ExportPanel ed={ed} projectId={project.id} aspect={aspectValid} signedIn={signedIn} notify={notify} />}
+              {panel === "export" && <ExportPanel ed={ed} projectId={project.id} aspect={aspectValid} signedIn={signedIn} notify={notify} onOpenShorts={onOpenShorts} />}
             </div>
           </>
         )}
@@ -264,12 +320,19 @@ export default function VideoEditor({ project, service, onSaved, notify, onClose
           <div className="fs-frame" ref={frameRef} style={{ aspectRatio: aspectValid.replace(":", " / "), ["--ar" as string]: ratioOf(aspectValid) }} data-aspect={aspectValid}>
             <video ref={videoEl} playsInline preload="auto" aria-label="Video preview"
               style={{ visibility: activeVideo ? "visible" : "hidden", objectFit: activeVideo?.fit === "fill" ? "cover" : "contain", filter: lookFilter(activeVideo?.look), opacity: videoFade, transform: motionTransform(activeVideo, playhead) }} />
+            {activeVideo?.look && <GradeOverlay look={activeVideo.look} />}
             {!activeVideo && (empty
               ? <button type="button" className="fs-empty-cta" onClick={openImport} disabled={!!ed.busy}><Icon name="import" size={30} /><strong>Import video or audio</strong><span>or drop files here</span></button>
               : <p className="fs-muted fs-gap">No video at this point. Gaps render as black.</p>)}
+            <div className={`fs-pip${activeLayer && selected === activeLayer.id ? " is-selected" : ""}`} data-testid="pip" hidden={!activeLayer}
+              style={activeLayer ? (() => { const L = at({ id: activeLayer.id, ...(activeLayer.layer ?? T.DEFAULT_LAYER) }) as T.ClipLayer & { id: string }; return { left: `${L.x * 100}%`, top: `${L.y * 100}%`, width: `${L.width * 100}%`, aspectRatio: `${frameAr}`, opacity: L.opacity * fadeFactor(doc, activeLayer, playhead, "video") }; })() : undefined}
+              onPointerDown={(e) => activeLayer && drag.begin(e, activeLayer.id, "clip")} onPointerMove={drag.move} onPointerUp={drag.end} onPointerCancel={drag.end}>
+              <div className="fs-pip-clip"><video ref={pipEl} playsInline preload="auto" aria-label="Layer preview" style={{ objectFit: activeLayer?.fit === "fill" ? "cover" : "contain", filter: lookFilter(activeLayer?.look), transform: motionTransform(activeLayer, playhead) }} /></div>
+              {activeLayer && selected === activeLayer.id && <span className="fs-resize-handle" role="presentation" data-testid="pip-handle" onPointerDown={(e) => drag.begin(e, activeLayer.id, "clip", "resize")} onPointerMove={drag.move} onPointerUp={drag.end} onPointerCancel={drag.end} />}
+            </div>
             {visibleTexts.map((t0) => { const t = at(t0); return (
               <div key={t.id} className={`fs-overlay-text${selected === t.id ? " is-selected" : ""}`} data-testid="overlay-text"
-                style={{ left: `${t.x * 100}%`, top: `${t.y * 100}%`, fontSize: `${t.size * 100}cqh`, color: t.color, fontWeight: t.bold ? 700 : 400, background: t.box ? "rgba(0,0,0,.55)" : "transparent", padding: t.box ? "0.25em" : 0, textShadow: t.box ? "none" : "0.05em 0.05em 0.05em rgba(0,0,0,.6)" }}
+                style={{ left: `${t.x * 100}%`, top: `${t.y * 100}%`, fontSize: `${t.size * 100}cqh`, color: t.color, fontWeight: t.bold ? 700 : 400, background: t.box ? "rgba(0,0,0,.55)" : "transparent", padding: t.box ? "0.25em" : 0, textShadow: t.box ? "none" : "0.05em 0.05em 0.05em rgba(0,0,0,.6)", ...(t.rotation || t.animIn || t.animOut ? (() => { const a = T.textAnimationAt(t, playhead); return { opacity: a.opacity, transform: `translate(-50%, -50%) translate(${a.dx * 100}cqw, ${a.dy * 100}cqh)${t.rotation ? ` rotate(${t.rotation}deg)` : ""}` }; })() : {}) }}
                 onPointerDown={(e) => drag.begin(e, t.id, "text")} onPointerMove={drag.move} onPointerUp={drag.end} onPointerCancel={drag.end}>{t.text}</div>
             ); })}
             {visibleOverlays.map((o0) => {
@@ -277,7 +340,7 @@ export default function VideoEditor({ project, service, onSaved, notify, onClose
               const url = o.kind === "image" ? ed.media[o.assetId!]?.url : null;
               return (
                 <div key={o.id} className={`fs-overlay-item${selected === o.id ? " is-selected" : ""}`} data-testid={o.kind === "rect" ? "overlay-shape" : "overlay-picture"}
-                  style={{ left: `${o.x * 100}%`, top: `${o.y * 100}%`, width: `${o.width * 100}%`, ...(o.kind === "rect" ? { height: `${o.height * 100}%` } : {}) }}
+                  style={{ left: `${o.x * 100}%`, top: `${o.y * 100}%`, width: `${o.width * 100}%`, ...(o.kind === "rect" ? { height: `${o.height * 100}%` } : {}), ...(o.rotation || o.animIn || o.animOut ? (() => { const a = T.layerAnimationAt(o, playhead); return { opacity: a.opacity, transform: `translate(-50%, -50%) translate(${a.dx * 100}cqw, ${a.dy * 100}cqh)${a.scale !== 1 ? ` scale(${a.scale})` : ""}${o.rotation ? ` rotate(${o.rotation}deg)` : ""}` }; })() : {}) }}
                   onPointerDown={(e) => drag.begin(e, o.id, "overlay")} onPointerMove={drag.move} onPointerUp={drag.end} onPointerCancel={drag.end}>
                   {o.kind === "rect"
                     ? <div className="fs-overlay-fill" style={{ background: o.color, opacity: o.opacity }} />
@@ -310,7 +373,7 @@ export default function VideoEditor({ project, service, onSaved, notify, onClose
       </section>
 
       <aside className="fs-inspector" aria-label="Clip settings">
-        {selectedClip ? <ClipInspector doc={doc} clip={selectedClip} edit={ed.edit} />
+        {selectedClip ? <ClipInspector doc={doc} clip={selectedClip} edit={ed.edit} playhead={playhead} />
           : selectedText ? <TextInspector layer={selectedText} edit={ed.edit} duration={duration} />
           : selectedOverlay ? <OverlayInspector layer={selectedOverlay} assetName={doc.assets.find((a) => a.id === selectedOverlay.assetId)?.name ?? null} edit={ed.edit} duration={duration} />
           : (
@@ -334,6 +397,7 @@ export default function VideoEditor({ project, service, onSaved, notify, onClose
         </div>
         <div className="fs-toolgroup">
           <ToolBtn icon="type" label="Add text" onClick={() => addTextLayer()} />
+          {!layerTrack && <ToolBtn icon="video" label="Add video layer" short="Layer" onClick={() => ed.edit((d) => T.addVideoLayer(d))} disabled={empty} title="A second video track for picture-in-picture" />}
           <ToolBtn icon="image" label="Add rectangle" short="Shape" onClick={() => addOverlayLayer("rect")} />
         </div>
         <div className="fs-toolgroup fs-zoomgroup">
@@ -359,7 +423,7 @@ function ToolBtn({ icon, label, short, onClick, disabled, title }: { icon: IconN
 
 type Ed = ReturnType<typeof useVideoEditor>;
 
-function MediaPanel({ ed, onImport, onOverlay }: { ed: Ed; onImport: () => void; onOverlay: (assetId: string) => void }) {
+function MediaPanel({ ed, onImport, onOverlay, onLayer }: { ed: Ed; onImport: () => void; onOverlay: (assetId: string) => void; onLayer: (assetId: string) => void }) {
   const place = (assetId: string) => {
     const asset = ed.doc.assets.find((a) => a.id === assetId);
     if (!asset) return;
@@ -382,7 +446,7 @@ function MediaPanel({ ed, onImport, onOverlay }: { ed: Ed; onImport: () => void;
             <li key={a.id}>
               <div><strong>{a.name}</strong><div className="fs-muted">{a.kind} · {formatClock(a.duration ?? 0)}{a.width ? ` · ${a.width}×${a.height}` : ""}{a.kind !== "image" ? (a.hasAudio ? " · audio" : " · no audio") : ""}</div>
                 {entry?.missing && <div className="fs-warn">Not stored on this device. Re-import it to edit or export.</div>}</div>
-              <div className="fs-row"><button type="button" className="fs-btn" onClick={() => place(a.id)} disabled={!!entry?.missing}>{a.kind === "image" ? "Add as overlay" : "Add"}</button><button type="button" className="fs-btn" onClick={() => void ed.removeAsset(a.id)} aria-label={`Remove ${a.name}`}>Remove</button></div>
+              <div className="fs-row"><button type="button" className="fs-btn" onClick={() => place(a.id)} disabled={!!entry?.missing}>{a.kind === "image" ? "Add as overlay" : "Add"}</button>{a.kind === "video" && <button type="button" className="fs-btn" onClick={() => onLayer(a.id)} disabled={!!entry?.missing} aria-label={`Add ${a.name} as a layer over the video`}>As layer</button>}<button type="button" className="fs-btn" onClick={() => void ed.removeAsset(a.id)} aria-label={`Remove ${a.name}`}>Remove</button></div>
             </li>
           );
         })}
@@ -406,6 +470,11 @@ function TextPanel({ ed, onAdd }: { ed: Ed; onAdd: (patch?: Partial<Omit<T.TextL
       <div className="fs-styles">
         {TEXT_STYLES.map((st) => <button key={st.name} type="button" className="fs-style" onClick={() => onAdd(st.patch)}><strong>{st.name}</strong><span>{st.hint}</span></button>)}
       </div>
+      <h3>Stickers</h3>
+      <div className="fs-stickers" role="group" aria-label="Stickers">
+        {STICKERS.map((st) => <button key={st.name} type="button" className="fs-sticker" aria-label={`Add ${st.name} sticker`} title={st.name} style={{ color: st.color }} onClick={() => onAdd(stickerLayer(st))}>{st.glyph}</button>)}
+      </div>
+      <p className="fs-muted">Single-colour symbols that you can recolour like text. For coloured stickers and emoji, open the Stickers tab.</p>
       <h3>Text on this video</h3>
       <ul className="fs-bin">
         {texts.length === 0 && <li className="fs-muted">No text yet.</li>}
@@ -417,6 +486,47 @@ function TextPanel({ ed, onAdd }: { ed: Ed; onAdd: (patch?: Partial<Omit<T.TextL
         ))}
       </ul>
       <p className="fs-muted">Text is drawn on the final video with the DejaVu Sans font. Pick a layer to restyle it; drag its block on the timeline to retime it.</p>
+    </div>
+  );
+}
+
+function StickersPanel({ ed, playhead, onAdded }: { ed: Ed; playhead: number; onAdded: (id: string) => void }) {
+  const [group, setGroup] = useState<string>("art:reactions");
+  const [words, setWords] = useState<Record<string, string>>({});
+  const [working, setWorking] = useState<string | null>(null);
+  const isEmoji = group.startsWith("emoji:");
+  const gid = group.slice(group.indexOf(":") + 1);
+  const art = STICKER_ART.filter((s) => s.group === gid);
+  const emoji = EMOJI_GROUPS.find((g) => g.id === gid);
+  const add = async (key: string, make: () => Promise<{ blob: Blob; width: number; height: number }>, label: string, size: number) => {
+    setWorking(key);
+    try {
+      const r = await make();
+      const id = await ed.addPicture(new File([r.blob], `${label}.png`, { type: "image/png" }), { start: playhead, size, animIn: "pop", animSeconds: 0.4, duration: 3 });
+      if (id) onAdded(id);
+    } catch (error) { ed.notify("error", error instanceof Error ? error.message : "Could not add that sticker."); }
+    finally { setWorking(null); }
+  };
+  return (
+    <div>
+      <div className="fs-chips" role="tablist" aria-label="Sticker groups">
+        {STICKER_GROUPS.map((g) => <button key={g.id} type="button" role="tab" aria-selected={group === `art:${g.id}`} className={`fs-chip${group === `art:${g.id}` ? " is-active" : ""}`} onClick={() => setGroup(`art:${g.id}`)}>{g.label}</button>)}
+        {EMOJI_GROUPS.map((g) => <button key={g.id} type="button" role="tab" aria-selected={group === `emoji:${g.id}`} className={`fs-chip${group === `emoji:${g.id}` ? " is-active" : ""}`} onClick={() => setGroup(`emoji:${g.id}`)}>{g.label}</button>)}
+      </div>
+      {!isEmoji && <p className="fs-muted">{STICKER_GROUPS.find((g) => g.id === gid)?.hint}</p>}
+      <div className="fs-sticker-art" role="group" aria-label="Coloured stickers">
+        {isEmoji && emoji?.items.map((e) => <button key={e} type="button" className="fs-emoji" aria-label={`Add ${e}`} disabled={!!working} onClick={() => void add(e, () => emojiToPng(e), `emoji-${Array.from(e, (c) => c.codePointAt(0)!.toString(16)).join("-")}`, 0.2)}>{e}</button>)}
+        {!isEmoji && art.map((s) => (
+          <div key={s.id} className="fs-art">
+            <button type="button" className="fs-art-btn" aria-label={`Add ${s.name} sticker`} disabled={!!working} onClick={() => { const label = s.text ? cleanLabel(words[s.id], s.text.fallback, s.text.max) : undefined; void add(s.id, () => svgToPng(s.build(label)), `sticker-${s.id}${label ? `-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 24)}` : ""}`, s.text ? 0.45 : 0.26); }}>
+              <img alt="" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(s.build(words[s.id] ? cleanLabel(words[s.id], s.text?.fallback ?? "", s.text?.max ?? 12) : undefined))}`} draggable={false} />
+              <span>{s.name}</span>
+            </button>
+            {s.text && <input className="fs-input" aria-label={`${s.name} ${s.text.label.toLowerCase()}`} placeholder={s.text.fallback} maxLength={s.text.max} value={words[s.id] ?? ""} onChange={(e) => setWords((w) => ({ ...w, [s.id]: e.target.value }))} />}
+          </div>
+        ))}
+      </div>
+      <p className="fs-muted">Stickers are drawn as pictures and pop in when they appear. Move, resize, turn and retime them like any overlay. Emoji use your device&apos;s emoji font, so they look like they do on your phone or computer.</p>
     </div>
   );
 }
@@ -455,7 +565,6 @@ function OverlaysPanel({ ed, onAdd, onImport }: { ed: Ed; onAdd: (kind: "image" 
 }
 
 function CaptionsPanel({ ed }: { ed: Ed }) {
-  const status = getTranscriptionStatus();
   const file = useRef<HTMLInputElement>(null);
   const issues = useMemo(() => validateCues(ed.captions), [ed.captions]);
   const update = (id: string, patch: Partial<Cue>) => ed.setCaptions(ed.captions.map((c) => (c.id === id ? { ...c, ...patch } : c)));
@@ -466,9 +575,27 @@ function CaptionsPanel({ ed }: { ed: Ed }) {
     ed.setCaptions(cues);
     if (skipped) ed.notify("info", `${skipped} entr${skipped === 1 ? "y was" : "ies were"} skipped because they could not be read.`);
   };
+  const clip = ed.doc.clips.find((c) => c.id === ed.selected) ?? T.trackClips(ed.doc, "v1")[0] ?? null;
+  const [model, setModel] = useState<SpeechModelId>("Xenova/whisper-tiny.en");
+  const [speechNote, setSpeechNote] = useState("");
+  const running = !!ed.speechStatus;
+  const writeCaptions = async () => {
+    if (!clip) return;
+    if (ed.captions.length && !window.confirm("Replace the captions you have now with new ones from the speech?")) return;
+    setSpeechNote(await ed.autoCaption(clip.id, model, undefined));
+  };
   return (
     <div>
-      <p className="fs-muted" role="note">{status.available ? "Automatic captions are available." : status.reason}</p>
+      <h3>Write captions from speech</h3>
+      <p className="fs-muted">Fresh listens to the selected clip on this device with a Whisper speech model; the audio is not uploaded. The first time, your browser downloads the model and needs internet.</p>
+      <label className="fs-field"><span>Speech model</span><select value={model} disabled={running} onChange={(e) => setModel(e.target.value as SpeechModelId)}>{SPEECH_MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select></label>
+      <div className="fs-row">
+        <button type="button" className="fs-btn fs-btn-primary" disabled={!clip || running || !ed.media[clip.assetId]?.blob} onClick={() => void writeCaptions()}>{running ? "Working…" : "Write captions"}</button>
+        {running && <button type="button" className="fs-btn" onClick={ed.stopSpeech}>Stop</button>}
+      </div>
+      {ed.speechStatus && <div role="status"><progress max={1} value={ed.speechStatus.stage === "download" ? ed.speechStatus.fraction : undefined} aria-label={ed.speechStatus.note} /><p className="fs-muted">{ed.speechStatus.note}</p></div>}
+      {speechNote && !running && <p role="status">{speechNote}</p>}
+      {!clip && <p className="fs-muted">Add a video or audio clip first.</p>}
       <div className="fs-row">
         <input ref={file} type="file" accept=".srt,.vtt,text/vtt,text/plain" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void importFile(f); }} />
         <button type="button" className="fs-btn" onClick={() => file.current?.click()}>Import SRT/VTT</button>
@@ -476,7 +603,14 @@ function CaptionsPanel({ ed }: { ed: Ed }) {
         <button type="button" className="fs-btn" disabled={!ed.captions.length} onClick={() => download(new Blob([serializeSrt(ed.captions)], { type: "text/plain" }), "captions.srt")}>Export SRT</button>
         <button type="button" className="fs-btn" disabled={!ed.captions.length} onClick={() => download(new Blob([serializeVtt(ed.captions)], { type: "text/vtt" }), "captions.vtt")}>Export VTT</button>
       </div>
-      <p className="fs-muted">Imported captions are treated as timeline time. Burned into the video on export.</p>
+      <div className="fs-label">Caption style</div>
+      <div className="fs-chips" role="group" aria-label="Caption style">
+        {T.CAPTION_STYLES.map((st) => {
+          const on = (ed.doc.captionStyle ?? "classic") === st.id;
+          return <button key={st.id} type="button" className={`fs-chip${on ? " is-active" : ""}`} aria-pressed={on} title={st.hint} onClick={() => ed.edit((d) => T.setCaptionStyle(d, st.id))}>{st.name}</button>;
+        })}
+      </div>
+      <p className="fs-muted">{T.CAPTION_STYLES.find((s) => s.id === (ed.doc.captionStyle ?? "classic"))?.hint}. Imported captions are treated as timeline time. Captions are burned into the video on export; the preview does not show their style.</p>
       {issues.length > 0 && <p className="fs-warn" role="alert">{issues[0].message}</p>}
       <ul className="fs-cues">
         {ed.captions.length === 0 && <li className="fs-muted">No captions.</li>}
@@ -499,9 +633,19 @@ function SmartPanel({ ed, clip }: { ed: Ed; clip: T.TimelineClip | null }) {
   const [noiseDb, setNoiseDb] = useState(-35);
   const [minSilence, setMinSilence] = useState(0.5);
   const [result, setResult] = useState("");
+  const [every, setEvery] = useState(1);
+  const [beatResult, setBeatResult] = useState("");
+  const [fillerResult, setFillerResult] = useState("");
+  const [fillerGaps, setFillerGaps] = useState(false);
   const entry = clip ? ed.media[clip.assetId] : null;
   return (
     <div>
+      <h3>Cut to the beat</h3>
+      <p className="fs-muted">Select your music clip. Fresh finds its beat on this device and cuts the main video track on the beat, so your shots change with the music. Undo restores it.</p>
+      <label className="fs-field"><span>Cut on</span><select value={every} onChange={(e) => setEvery(Number(e.target.value))}><option value={1}>every beat</option><option value={2}>every 2nd beat</option><option value={4}>every 4th beat (each bar)</option><option value={8}>every 8th beat</option></select></label>
+      <button type="button" className="fs-btn fs-btn-primary" disabled={!clip || !entry?.samples} onClick={() => clip && setBeatResult(ed.cutToBeat(clip.id, every))}>Cut video to the beat of selected clip</button>
+      {!clip && <p className="fs-muted">Select a clip on the timeline first.</p>}
+      {beatResult && <p role="status">{beatResult}</p>}
       <h3>Remove silences</h3>
       <p className="fs-muted">Finds quiet gaps in the selected clip using audio analysed on this device, then cuts them out and closes the gaps. Undo restores everything.</p>
       <label className="fs-field"><span>Counts as silence below {noiseDb} dB</span><input type="range" min={-60} max={-15} value={noiseDb} onChange={(e) => setNoiseDb(Number(e.target.value))} /></label>
@@ -510,13 +654,19 @@ function SmartPanel({ ed, clip }: { ed: Ed; clip: T.TimelineClip | null }) {
       {!clip && <p className="fs-muted">Select a clip on the timeline first.</p>}
       {clip && entry && !entry.samples && <p className="fs-warn">{entry.missing ? "This file is not stored on this device." : "This clip has no audio that can be analysed here."}</p>}
       {result && <p role="status">{result}</p>}
+      <h3>Cut filler words</h3>
+      <p className="fs-muted">Listens to the selected clip with the on-device speech model (see the Captions tab) and cuts out hesitation sounds like um, uh, er and hmm. Whisper often leaves these out of what it writes, so by default it finds only the ones it wrote down. The checkbox adds a second pass that looks for speech-level sound in the gaps between words. Undo restores everything.</p>
+      <label className="fs-field"><span><input type="checkbox" checked={fillerGaps} onChange={(e) => setFillerGaps(e.target.checked)} /> Also cut hesitation sounds the model did not write down (a guess: music or noise under the voice can be mistaken for them)</span></label>
+      <button type="button" className="fs-btn fs-btn-primary" disabled={!clip || !entry?.blob || !!ed.speechStatus} onClick={async () => { if (clip) setFillerResult(await ed.cutFillers(clip.id, "Xenova/whisper-tiny.en", { includeGaps: fillerGaps })); }}>{ed.speechStatus ? "Working…" : "Cut filler words from selected clip"}</button>
+      {ed.speechStatus && <div role="status"><progress max={1} value={ed.speechStatus.stage === "download" ? ed.speechStatus.fraction : undefined} aria-label={ed.speechStatus.note} /><p className="fs-muted">{ed.speechStatus.note}</p></div>}
+      {fillerResult && !ed.speechStatus && <p role="status">{fillerResult}</p>}
       <h3>Not available yet</h3>
-      <ul className="fs-muted"><li>Automatic captions, background removal and AI scene editing need AI services that are not connected.</li></ul>
+      <ul className="fs-muted"><li>Background removal and AI scene editing need AI services that are not connected.</li></ul>
     </div>
   );
 }
 
-function ExportPanel({ ed, projectId, aspect, signedIn, notify }: { ed: Ed; projectId: string; aspect: string; signedIn: boolean; notify: Props["notify"] }) {
+function ExportPanel({ ed, projectId, aspect, signedIn, notify, onOpenShorts }: { ed: Ed; projectId: string; aspect: string; signedIn: boolean; notify: Props["notify"]; onOpenShorts?: () => void }) {
   const [caps, setCaps] = useState<WorkerCapabilities | null>(null);
   const [capsError, setCapsError] = useState<string | null>(null);
   const [preset, setPreset] = useState<ExportPresetId>("720p");
@@ -564,7 +714,7 @@ function ExportPanel({ ed, projectId, aspect, signedIn, notify }: { ed: Ed; proj
           <label className="fs-field"><span>Quality</span><select value={preset} disabled={running} onChange={(e) => setPreset(e.target.value as ExportPresetId)}>{opts.presets.map((p) => <option key={p} value={p}>{p}</option>)}</select></label>
           <p className="fs-muted">Shape: <b>{aspect}</b>{opts.aspectRatios.includes(aspect) ? "" : " (not available on this worker)"}. Change it with the ratio menu under the preview.</p>
           {(ed.doc.texts ?? []).length > 0 && !caps.text && <p className="fs-warn" role="alert">This render worker cannot export text yet.</p>}
-          <p className="fs-muted">Up to {caps.maxSeconds} seconds per export. 1440p and 4K are not offered because they are not verified yet.</p>
+          <p className="fs-muted">Up to {caps.maxSeconds >= 120 ? `${Math.floor(caps.maxSeconds / 60)} min${caps.maxSeconds % 60 ? ` ${caps.maxSeconds % 60} s` : ""}` : `${caps.maxSeconds} seconds`} per export. 1440p and 4K are not offered because they are not verified yet.</p>
         </>
       )}
       <div className="fs-row">
@@ -576,6 +726,12 @@ function ExportPanel({ ed, projectId, aspect, signedIn, notify }: { ed: Ed; proj
       )}
       {error && <p className="fs-warn" role="alert">{error}</p>}
       {result && <button type="button" className="fs-btn fs-btn-primary" onClick={() => download(result, "fresh-studio-export.mp4")}>Save video ({(result.size / 1048576).toFixed(1)} MB)</button>}
+      {result && onOpenShorts && (
+        <div className="fs-shorts-send">
+          <button type="button" className="fs-btn" disabled={aspect !== "9:16"} onClick={() => { stageStudioExport(new File([result], "fresh-studio-export.mp4", { type: "video/mp4" })); try { sessionStorage.setItem("fresh-flow-create-intent", JSON.stringify({ action: STUDIO_HANDOFF_ACTION, requestedAt: new Date().toISOString() })); } catch { /* the creator screen then opens without the video and says so */ } onOpenShorts(); }}>Send to Fresh Shorts</button>
+          <p className="fs-muted">{aspect === "9:16" ? "Opens the Shorts publish screen with this video attached. You add the caption and publish there; nothing is posted until you do." : "Shorts are vertical. Set the shape to 9:16 under the preview and export again to send this video."}</p>
+        </div>
+      )}
     </div>
   );
 }

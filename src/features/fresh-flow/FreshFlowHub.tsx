@@ -13,17 +13,23 @@ import FreshFlowSearchSurface from "./components/FreshFlowSearchSurface";
 import FreshFlowSwitch from "./components/FreshFlowSwitch";
 import ShortsNotifications from "./components/ShortsNotifications";
 import ShortsCreateCamera from "./components/ShortsCreateCamera";
+import { takeUseSound, USE_SOUND_EVENT, type SoundSource } from "./core/soundReuse";
 import "./components/FreshFlow.css";
 import "./components/FreshFlowReferenceShell.css";
 import "./components/FreshFlowReferenceHeader.css";
 import "./components/FreshFlowSwitch.css";
 import "./components/FreshFlowSurfacePolish.css";
+import "./components/FreshFlowVisualRefresh.css";
+import "./components/FreshFlowReferenceDirection.css";
 import FreshFlowHome from "./components/FreshFlowHome";
 import FreshFlowSystemExperience from "./components/FreshFlowSystemExperience";
 import { getFreshFlowSystem } from "./core/freshFlowSystemRegistry";
 import { requestOpenShort } from "./core/shortsExplore";
 import { parseRequestedShort } from "./core/shortsLinks";
 import { supabase } from "../../lib/supabase";
+import * as ShortsIcons from "./components/shortsIcons";
+import "./components/shortsFullscreen.css";
+import "./components/shortsTargetLayout.css";
 
 type FreshFlowSection = FreshFlowRouteId;
 
@@ -87,28 +93,52 @@ export default function FreshFlowHub() {
   const world = isShortsRoute ? worldByRouteId("fresh-flow") : worldByRouteId(section);
   const systemRoutePrefix = "fresh-flow-system-";
   const independentSystem = section.startsWith(systemRoutePrefix) ? getFreshFlowSystem(section.slice(systemRoutePrefix.length)) : undefined;
-  /** Creator Studio is the Shorts creator surface, so it keeps the Fresh Shorts header and controls. */
-  const shortsHeader = isShortsRoute || independentSystem?.id === "fresh-studio";
+  /** Shorts keeps its capture header; Creator Studio uses the standard Fresh Flow media header. */
+  const shortsHeader = isShortsRoute;
 
+  const [studioSourceSystemId, setStudioSourceSystemId] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
   const [shortsNotificationsOpen, setShortsNotificationsOpen] = useState(false);
   const [shortsCreateMode, setShortsCreateMode] = useState<"create" | "camera" | null>(null);
+  const [createSound, setCreateSound] = useState<SoundSource | null>(null);
+  useEffect(() => { if (String(section) !== `${systemRoutePrefix}fresh-studio`) setStudioSourceSystemId(null); }, [section]);
+  useEffect(() => {
+    const open = (sound: SoundSource | null) => { if (!sound) return; setCreateSound(sound); setShortsCreateMode("camera"); };
+    open(takeUseSound());
+    const onUse = (event: Event) => { takeUseSound(); open((event as CustomEvent<SoundSource>).detail ?? null); };
+    window.addEventListener(USE_SOUND_EVENT, onUse);
+    return () => window.removeEventListener(USE_SOUND_EVENT, onUse);
+  }, []);
   const [searchSeed, setSearchSeed] = useState<{ tab: "videos" | "posts" | "news" | "web" | "people" | "topics"; query: string } | null>(null);
   const scrollIdleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const commentsOpenRef = useRef(false);
   useEffect(() => {
     const setVisibility = (visible: boolean) => {
       window.dispatchEvent(new CustomEvent("fresh-flow-navigation-visibility", { detail: { visible } }));
     };
-    const markScrolling = () => {
+    const commentsVisibility = (event: Event) => {
+      const open = (event as CustomEvent<{ open?: boolean }>).detail?.open === true;
+      commentsOpenRef.current = open;
+      if (scrollIdleTimer.current) clearTimeout(scrollIdleTimer.current);
+      scrollIdleTimer.current = null;
+      setVisibility(!open);
+    };
+    const markScrolling = (event: Event) => {
+      const target = event.target;
+      if (commentsOpenRef.current || (target instanceof Element && target.closest(".fresh-comments-backdrop"))) return;
       setVisibility(false);
       if (scrollIdleTimer.current) clearTimeout(scrollIdleTimer.current);
       scrollIdleTimer.current = setTimeout(() => setVisibility(true), 700);
     };
+    window.addEventListener("fresh-flow-comments-visibility", commentsVisibility);
     document.addEventListener("scroll", markScrolling, { passive: true, capture: true });
     window.addEventListener("scroll", markScrolling, { passive: true });
     return () => {
+      window.removeEventListener("fresh-flow-comments-visibility", commentsVisibility);
       document.removeEventListener("scroll", markScrolling, true);
       window.removeEventListener("scroll", markScrolling);
+      commentsOpenRef.current = false;
       if (scrollIdleTimer.current) clearTimeout(scrollIdleTimer.current);
       window.dispatchEvent(new CustomEvent("fresh-flow-navigation-visibility", { detail: { visible: true } }));
     };
@@ -166,9 +196,19 @@ export default function FreshFlowHub() {
   };
 
   const openCreator = (action: "create" | "camera") => {
+    if (isGuest) { setActiveRoute("auth-signin"); return; }
     if (isShortsRoute) { setShortsCreateMode(action); return; }
+    if (action === "camera") {
+      setShortsCreateMode("camera");
+      setActiveRoute("fresh-flow-shorts");
+      return;
+    }
     try { sessionStorage.setItem("fresh-flow-create-intent", JSON.stringify({ action, requestedAt: new Date().toISOString() })); } catch { /* ignore */ }
-    setActiveRoute(isGuest ? "auth-signin" : "creator");
+    if (independentSystem?.id === "fresh-studio") {
+      window.dispatchEvent(new CustomEvent("fresh-studio-open-publish"));
+      return;
+    }
+    setActiveRoute("fresh-flow-system-fresh-studio");
   };
 
   const openFreshSearch = () => {
@@ -178,7 +218,7 @@ export default function FreshFlowHub() {
 
   return (
     <div
-      className={`fresh-flow-hub ${isOverview ? "fresh-flow-overview" : "fresh-flow-media-experience"}`}
+      className={`fresh-flow-hub ${isOverview ? "fresh-flow-overview" : "fresh-flow-media-experience"}${isShortsRoute ? " fresh-flow-shorts-fullscreen" : ""}`}
       aria-label="Fresh Flow"
       data-media-world={world.id}
       data-surface={world.surface}
@@ -186,8 +226,8 @@ export default function FreshFlowHub() {
       <header className={`fresh-flow-reference-header fresh-flow-unified-header${shortsHeader ? " fresh-shorts-header" : ""}`} data-navigation="top">
           {shortsHeader ? (
             <button type="button" className="fresh-flow-unified-brand fresh-shorts-brand" onClick={() => setActiveRoute("fresh-flow-shorts")} aria-label="Fresh Shorts home">
-              <span className="fresh-flow-unified-mark fresh-shorts-mark" aria-hidden="true">▶</span>
-              <span className="fresh-flow-brand-wordmark"><strong>Fresh Shorts</strong><small>Short videos. Big ideas. Real people.</small></span>
+              <span className="fresh-flow-unified-mark fresh-shorts-mark" aria-hidden="true"><ShortsIcons.BrandPlayIcon size={26} /></span>
+              <span className="fresh-flow-brand-wordmark"><strong>Fresh <span className="fresh-shorts-brand-accent">Shorts</span></strong><small>Short videos. Big ideas. Real people.</small></span>
             </button>
           ) : (
             <button type="button" className="fresh-flow-unified-brand" onClick={() => setActiveRoute("fresh-flow")} aria-label="Fresh Flow home">
@@ -204,18 +244,23 @@ export default function FreshFlowHub() {
             })}
           </nav>
           <div className="fresh-flow-header-actions">
-            <button type="button" className="fresh-flow-search-icon-button" onClick={openFreshSearch} aria-label="Search Fresh Flow" title="Search">⌕</button>
+            <button type="button" className="fresh-flow-search-icon-button" onClick={openFreshSearch} aria-label="Search Fresh Flow" title="Search"><ShortsIcons.SearchIcon size={22} /></button>
             {shortsHeader && (
-              <>
-                <button type="button" className="fresh-flow-search-icon-button fresh-shorts-bell" onClick={() => setShortsNotificationsOpen(true)} aria-label="Notifications" title="Notifications">🔔</button>
-                <button type="button" className="fresh-flow-search-icon-button fresh-shorts-add" onClick={() => openCreator("create")} aria-label="Add or create a Short" title="Add / Create">＋</button>
-                <button type="button" className="fresh-flow-search-icon-button fresh-shorts-camera" onClick={() => openCreator("camera")} aria-label="Open camera to record a Short" title="Camera">◉</button>
-              </>
+              <button type="button" className="fresh-flow-search-icon-button fresh-flow-header-more-toggle" onClick={() => setHeaderMenuOpen((open) => !open)} aria-label="More Fresh Shorts options" aria-expanded={headerMenuOpen} aria-haspopup="true" title="More"><ShortsIcons.RailMoreIcon size={22} /></button>
             )}
-            <button type="button" className="fresh-flow-search-icon-button fresh-flow-switch-open" onClick={() => setFlowSwitchOpen(true)} aria-label="All media worlds and Flow profile photo" title="All media worlds">⊞</button>
-            <button type="button" className="fresh-flow-unified-profile" onClick={() => setActiveRoute("profile")} aria-label="Open your main Fresh ID profile">
-              {mainProfileAvatarUrl ? <img src={mainProfileAvatarUrl} alt="" /> : <span>{isAuthenticated ? (user?.email?.slice(0, 1).toUpperCase() || "M") : "?"}</span>}
-            </button>
+            <div className={`fresh-flow-header-more-list${headerMenuOpen ? " open" : ""}`} onClick={() => setHeaderMenuOpen(false)}>
+              {isOverview && (
+                <>
+                  <button type="button" className="fresh-flow-search-icon-button fresh-shorts-bell" onClick={() => setShortsNotificationsOpen(true)} aria-label="Notifications" title="Notifications"><ShortsIcons.BellIcon size={22} /></button>
+                  <button type="button" className="fresh-flow-search-icon-button fresh-shorts-add" onClick={() => openCreator("create")} aria-label="Add or create a Short" title="Add / Create"><ShortsIcons.NavCreateIcon size={22} /></button>
+                  <button type="button" className="fresh-flow-search-icon-button fresh-shorts-camera" onClick={() => openCreator("camera")} aria-label="Open camera to record a Short" title="Camera"><ShortsIcons.CameraIcon size={22} /></button>
+                  <button type="button" className="fresh-flow-unified-profile" title="Profile" onClick={() => setActiveRoute("profile")} aria-label="Open your main Fresh ID profile">
+                    {mainProfileAvatarUrl ? <img src={mainProfileAvatarUrl} alt="" /> : <span>{isAuthenticated ? (user?.email?.slice(0, 1).toUpperCase() || "M") : "?"}</span>}
+                  </button>
+                </>
+              )}
+              <button type="button" className="fresh-flow-search-icon-button fresh-flow-switch-open" onClick={() => setFlowSwitchOpen(true)} aria-label="All media worlds and Flow profile photo" title="All media worlds"><ShortsIcons.WorldsGridIcon size={22} /></button>
+            </div>
           </div>
         </header>
 
@@ -233,6 +278,7 @@ export default function FreshFlowHub() {
         {isOverview ? (
           <FreshFlowHome
             onOpenSearch={openFreshSearch}
+            onOpenShort={(shortId) => { requestOpenShort(shortId); setActiveRoute("fresh-flow-shorts"); }}
             onOpenSystem={(systemId) => {
               const routeMap: Record<string, string> = {
                 "fresh-shorts": "fresh-flow-shorts",
@@ -248,12 +294,14 @@ export default function FreshFlowHub() {
             }}
           />
         ) : isShortsRoute ? (
-          <FreshFlowShortsExperience onOpenTopic={openTopicSearch} />
+          <FreshFlowShortsExperience onOpenTopic={openTopicSearch} onOpenStudio={(systemId) => { setStudioSourceSystemId(systemId); setActiveRoute("fresh-flow-system-fresh-studio"); }} />
         ) : independentSystem ? (
           <FreshFlowSystemExperience
             system={independentSystem}
-            onBack={() => setActiveRoute("fresh-flow")}
-            onOpenStudio={() => setActiveRoute("fresh-flow-system-fresh-studio")}
+            onBack={() => { setStudioSourceSystemId(null); setActiveRoute("fresh-flow"); }}
+            onOpenStudio={(systemId) => { setStudioSourceSystemId(systemId ?? null); setActiveRoute("fresh-flow-system-fresh-studio"); }}
+            initialSystemId={studioSourceSystemId}
+            onNavigateRoute={(route) => setActiveRoute(route === "creator" ? "fresh-flow-system-fresh-studio" : route)}
           />
         ) : section === "fresh-flow-long-videos" ? (
           <FreshFlowLongVideos />
@@ -285,11 +333,12 @@ export default function FreshFlowHub() {
       {shortsCreateMode && isShortsRoute && (
         <ShortsCreateCamera
           initialMode={shortsCreateMode}
-          onClose={() => setShortsCreateMode(null)}
-          onOpenTemplates={() => { setShortsCreateMode(null); try { sessionStorage.setItem("fresh-flow-create-intent", JSON.stringify({ action: "create", requestedAt: new Date().toISOString() })); } catch { /* ignore */ } setActiveRoute("creator"); }}
+          sound={createSound}
+          onClose={() => { setShortsCreateMode(null); setCreateSound(null); }}
+          onOpenTemplates={() => { setShortsCreateMode(null); try { sessionStorage.setItem("fresh-flow-create-intent", JSON.stringify({ action: "create", requestedAt: new Date().toISOString() })); } catch { /* ignore */ } setActiveRoute("fresh-flow-system-fresh-studio"); }}
         />
       )}
-      {shortsNotificationsOpen && isShortsRoute && (
+      {shortsNotificationsOpen && isOverview && (
         <ShortsNotifications
           onClose={() => setShortsNotificationsOpen(false)}
           onOpenCreator={(authorId) => { window.dispatchEvent(new CustomEvent("fresh-shorts-open-creator", { detail: { authorId } })); }}

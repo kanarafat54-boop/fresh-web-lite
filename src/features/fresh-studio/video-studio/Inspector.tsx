@@ -20,15 +20,18 @@ function Slider({ label, value, min, max, step, format, onChange, onCommit }: { 
   );
 }
 
-type Section = "speed" | "audio" | "look" | "frame" | "motion" | "transition";
-export function ClipInspector({ doc, clip, edit }: { doc: T.TimelineDoc; clip: T.TimelineClip; edit: EditFn }) {
+type Section = "speed" | "audio" | "look" | "frame" | "motion" | "transition" | "layer";
+export function ClipInspector({ doc, clip, edit, playhead = 0 }: { doc: T.TimelineDoc; clip: T.TimelineClip; edit: EditFn; playhead?: number }) {
   const [section, setSection] = useState<Section>("speed");
   const asset = doc.assets.find((a) => a.id === clip.assetId);
   const track = doc.tracks.find((t) => t.id === clip.trackId);
   const isVideo = track?.kind === "video";
   const look = clip.look ?? T.NEUTRAL_LOOK;
   const dur = T.clipDuration(clip);
-  const sections: Array<[Section, string]> = isVideo ? [["speed", "Speed"], ["audio", "Audio"], ["look", "Look"], ["frame", "Frame"], ["motion", "Motion"], ["transition", "Transition"]] : [["speed", "Speed"], ["audio", "Audio"]];
+  const onLayer = isVideo && T.isLayerTrack(doc, clip.trackId);
+  const sections: Array<[Section, string]> = isVideo
+    ? [["speed", "Speed"], ["audio", "Audio"], ["look", "Look"], ["frame", "Frame"], ["motion", "Motion"], onLayer ? ["layer", "Layer"] : ["transition", "Transition"]]
+    : [["speed", "Speed"], ["audio", "Audio"]];
   const active = sections.some(([id]) => id === section) ? section : "speed";
   const setLook = (l: T.ClipLook | null) => edit((d) => T.setClipLook(d, clip.id, l ?? null));
   return (
@@ -57,17 +60,22 @@ export function ClipInspector({ doc, clip, edit }: { doc: T.TimelineDoc; clip: T
           <>
             <div className="fs-chips" role="group" aria-label="Look presets">
               {T.LOOK_PRESETS.map((p) => {
-                const on = Math.abs(look.brightness - p.look.brightness) < 1e-6 && Math.abs(look.contrast - p.look.contrast) < 1e-6 && Math.abs(look.saturation - p.look.saturation) < 1e-6;
+                const on = (Object.keys(p.look) as (keyof T.ClipLook)[]).concat("warmth", "split", "vignette", "grain").every((k) => Math.abs((look[k] ?? (k === "contrast" || k === "saturation" ? 1 : 0)) - (p.look[k] ?? (k === "contrast" || k === "saturation" ? 1 : 0))) < 1e-6);
                 return <button key={p.id} type="button" className={`fs-chip${on ? " is-active" : ""}`} aria-pressed={on} onClick={() => setLook(p.id === "none" ? null : p.look)}>{p.name}</button>;
               })}
             </div>
             <Slider label="Brightness" value={look.brightness} min={-0.5} max={0.5} step={0.02} format={(v) => (v > 0 ? "+" : "") + Math.round(v * 100)} onCommit={(v) => setLook({ ...look, brightness: v })} />
             <Slider label="Contrast" value={look.contrast} min={0.5} max={1.8} step={0.02} format={(v) => `${Math.round(v * 100)}%`} onCommit={(v) => setLook({ ...look, contrast: v })} />
             <Slider label="Saturation" value={look.saturation} min={0} max={2} step={0.02} format={(v) => `${Math.round(v * 100)}%`} onCommit={(v) => setLook({ ...look, saturation: v })} />
-            <p className="fs-muted">The preview is an approximation. The exported video uses exact values.</p>
+            <Slider label="Warmth" value={look.warmth ?? 0} min={-1} max={1} step={0.05} format={(v) => (v > 0 ? "Warm " : v < 0 ? "Cool " : "") + Math.round(Math.abs(v) * 100)} onCommit={(v) => setLook({ ...look, warmth: v })} />
+            <Slider label="Teal and orange" value={look.split ?? 0} min={0} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onCommit={(v) => setLook({ ...look, split: v })} />
+            <Slider label="Vignette" value={look.vignette ?? 0} min={0} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onCommit={(v) => setLook({ ...look, vignette: v })} />
+            <Slider label="Film grain" value={look.grain ?? 0} min={0} max={1} step={0.05} format={(v) => `${Math.round(v * 100)}%`} onCommit={(v) => setLook({ ...look, grain: v })} />
+            <p className="fs-muted">The preview is an approximation, and film grain only shows in the exported video. The export uses exact values.</p>
           </>
         )}
-        {active === "motion" && <MotionPanel clip={clip} edit={edit} />}
+        {active === "motion" && <MotionPanel clip={clip} edit={edit} playhead={playhead} />}
+        {active === "layer" && <LayerPanel clip={clip} edit={edit} />}
         {active === "transition" && <TransitionPicker doc={doc} clip={clip} edit={edit} />}
         {active === "frame" && (
           <>
@@ -82,12 +90,35 @@ export function ClipInspector({ doc, clip, edit }: { doc: T.TimelineDoc; clip: T
   );
 }
 
-function MotionPanel({ clip, edit }: { clip: T.TimelineClip; edit: EditFn }) {
+function LayerPanel({ clip, edit }: { clip: T.TimelineClip; edit: EditFn }) {
+  const L = clip.layer ?? T.DEFAULT_LAYER;
+  const up = (patch: Partial<T.ClipLayer>) => edit((d) => T.setClipLayer(d, clip.id, patch));
+  const pct = (v: number) => `${Math.round(v * 100)}%`;
+  const corners = [["Top left", 0.25, 0.25], ["Top right", 0.75, 0.25], ["Bottom left", 0.25, 0.75], ["Bottom right", 0.75, 0.75], ["Centre", 0.5, 0.5]] as const;
+  return (
+    <>
+      <div className="fs-chips" role="group" aria-label="Quick position">
+        {corners.map(([n, x, y]) => <button key={n} type="button" className="fs-chip" onClick={() => up({ x, y, ...(n === "Centre" ? { width: 1 } : { width: Math.min(L.width, 0.5) }) })}>{n === "Centre" ? "Full frame" : n}</button>)}
+      </div>
+      <Slider label="Size" value={L.width} min={T.MIN_LAYER_WIDTH} max={1} step={0.01} format={pct} onCommit={(v) => up({ width: v })} />
+      <Slider label="Left ↔ right" value={L.x} min={0} max={1} step={0.01} format={pct} onCommit={(v) => up({ x: v })} />
+      <Slider label="Top ↔ bottom" value={L.y} min={0} max={1} step={0.01} format={pct} onCommit={(v) => up({ y: v })} />
+      <Slider label="Opacity" value={L.opacity} min={0.05} max={1} step={0.05} format={pct} onCommit={(v) => up({ opacity: v })} />
+      <p className="fs-muted">This clip plays in a window over the main video. Drag the window in the preview, or the white dot to resize it. Fades make it see-through. Its sound is mixed in with the main video.</p>
+    </>
+  );
+}
+
+function MotionPanel({ clip, edit, playhead }: { clip: T.TimelineClip; edit: EditFn; playhead: number }) {
   const m = clip.motion;
-  const same = (a: T.ClipMotion | null, b: T.ClipMotion | null) => (a === null || b === null ? a === b : (Object.keys(a) as Array<keyof T.ClipMotion>).every((k) => Math.abs(a[k] - b[k]) < 1e-6));
+  const same = (a: T.ClipMotion | null, b: T.ClipMotion | null) => (a === null || b === null ? a === b : !a.mid?.length && !b.mid?.length && (["fromZoom", "toZoom", "fromX", "toX", "fromY", "toY"] as const).every((k) => Math.abs(a[k] - b[k]) < 1e-6));
   const set = (patch: Partial<T.ClipMotion>) => edit((d) => T.setClipMotion(d, clip.id, { ...(m ?? T.MOTION_PRESETS[1].motion!), ...patch }));
   const pct = (v: number) => `${v > 0 ? "+" : ""}${Math.round(v * 100)}%`;
-  const noZoom = m && m.fromZoom === 1 && m.toZoom === 1;
+  const noZoom = m && T.motionPoints(m).every((k) => k.zoom === 1);
+  const progress = (playhead - clip.start) / Math.max(0.001, T.clipDuration(clip));
+  const canKey = progress > 0 && progress < 1;
+  const keys = m?.mid ?? [];
+  const seconds = (at: number) => `${(at * T.clipDuration(clip)).toFixed(1)} s`;
   return (
     <>
       <div className="fs-chips" role="group" aria-label="Motion presets">
@@ -101,10 +132,25 @@ function MotionPanel({ clip, edit }: { clip: T.TimelineClip; edit: EditFn }) {
           <Slider label="Left–right at end" value={m.toX} min={-1} max={1} step={0.05} format={pct} onCommit={(v) => set({ toX: v })} />
           <Slider label="Up–down at start" value={m.fromY} min={-1} max={1} step={0.05} format={pct} onCommit={(v) => set({ fromY: v })} />
           <Slider label="Up–down at end" value={m.toY} min={-1} max={1} step={0.05} format={pct} onCommit={(v) => set({ toY: v })} />
+          <div className="fs-label">Keyframes</div>
+          {keys.length === 0 && <p className="fs-muted">Add a keyframe at the playhead to hold, speed up or change direction part-way through the clip.</p>}
+          {keys.map((k, n) => (
+            <fieldset key={`${n}-${k.at}`} className="fs-keyframe" aria-label={`Keyframe ${n + 1}`}>
+              <legend>Keyframe {n + 1} · {seconds(k.at)}</legend>
+              <Slider label="Position in clip" value={k.at} min={T.MIN_KEY_GAP} max={1 - T.MIN_KEY_GAP} step={0.01} format={(v) => seconds(v)} onCommit={(v) => edit((d) => T.updateMotionKey(d, clip.id, n, { at: v }))} />
+              <Slider label="Zoom" value={k.zoom} min={T.MIN_ZOOM} max={T.MAX_ZOOM} step={0.05} format={(v) => `${v.toFixed(2)}×`} onCommit={(v) => edit((d) => T.updateMotionKey(d, clip.id, n, { zoom: v }))} />
+              <Slider label="Left–right" value={k.x} min={-1} max={1} step={0.05} format={pct} onCommit={(v) => edit((d) => T.updateMotionKey(d, clip.id, n, { x: v }))} />
+              <Slider label="Up–down" value={k.y} min={-1} max={1} step={0.05} format={pct} onCommit={(v) => edit((d) => T.updateMotionKey(d, clip.id, n, { y: v }))} />
+              <button type="button" className="fs-btn" onClick={() => edit((d) => T.removeMotionKey(d, clip.id, n))}>Remove keyframe {n + 1}</button>
+            </fieldset>
+          ))}
+          <button type="button" className="fs-btn" disabled={!canKey || keys.length >= T.MAX_MID_KEYS} onClick={() => edit((d) => T.addMotionKey(d, clip.id, progress))}>Add keyframe at playhead</button>
+          {!canKey && <p className="fs-muted">Move the playhead inside this clip to add a keyframe.</p>}
+          {keys.length >= T.MAX_MID_KEYS && <p className="fs-muted">A clip can have up to {T.MAX_MID_KEYS} extra keyframes.</p>}
           {noZoom && <p className="fs-muted" role="status">Moving needs some zoom. At 1× the whole picture is already showing, so there is nothing to move across.</p>}
         </>
       )}
-      <p className="fs-muted">Two keyframes: the picture eases from the start settings to the end settings over the clip. Splitting a clip keeps the movement smooth across the cut.</p>
+      <p className="fs-muted">The picture moves in straight lines from keyframe to keyframe, from the start settings to the end settings. Splitting a clip keeps the movement smooth across the cut.</p>
     </>
   );
 }
@@ -142,6 +188,7 @@ export function OverlayInspector({ layer, assetName, edit, duration }: { layer: 
         <Slider label={layer.kind === "rect" ? "Width" : "Size"} value={layer.width} min={0.02} max={1} step={0.01} format={pct} onCommit={(v) => up({ width: v })} />
         {layer.kind === "rect" && <Slider label="Height" value={layer.height} min={0.02} max={1} step={0.01} format={pct} onCommit={(v) => up({ height: v })} />}
         <Slider label="Opacity" value={layer.opacity} min={0.05} max={1} step={0.05} format={pct} onCommit={(v) => up({ opacity: v })} />
+        <Slider label="Rotate" value={layer.rotation ?? 0} min={-T.MAX_ROTATION} max={T.MAX_ROTATION} step={1} format={(v) => `${Math.round(v)}°`} onCommit={(v) => up({ rotation: v })} />
         <Slider label="Shows for" value={layer.duration} min={T.MIN_OVERLAY_SECONDS} max={Math.max(10, Math.ceil(duration))} step={0.1} format={(v) => `${v.toFixed(1)} s`} onCommit={(v) => up({ duration: v })} />
         {layer.kind === "rect" && (
           <>
@@ -151,13 +198,22 @@ export function OverlayInspector({ layer, assetName, edit, duration }: { layer: 
             </div>
           </>
         )}
+        <div className="fs-label">How it arrives</div>
+        <div className="fs-chips" role="group" aria-label="Arrival animation">
+          {T.OVERLAY_ANIMATIONS.map((id) => { const on = (layer.animIn ?? "none") === id; return <button key={id} type="button" className={`fs-chip${on ? " is-active" : ""}`} aria-pressed={on} onClick={() => up({ animIn: id })}>{id === "none" ? "None" : id[0].toUpperCase() + id.slice(1)}</button>; })}
+        </div>
+        <div className="fs-label">How it leaves</div>
+        <div className="fs-chips" role="group" aria-label="Exit animation">
+          {T.OVERLAY_ANIMATIONS.map((id) => { const on = (layer.animOut ?? "none") === id; return <button key={id} type="button" className={`fs-chip${on ? " is-active" : ""}`} aria-pressed={on} onClick={() => up({ animOut: id })}>{id === "none" ? "None" : id[0].toUpperCase() + id.slice(1)}</button>; })}
+        </div>
+        {(layer.animIn || layer.animOut) && <Slider label="Takes" value={layer.animSeconds ?? T.DEFAULT_ANIM_SECONDS} min={T.MIN_ANIM_SECONDS} max={Math.min(T.MAX_ANIM_SECONDS, layer.duration)} step={0.1} format={(v) => `${v.toFixed(1)} s`} onCommit={(v) => up({ animSeconds: v })} />}
         <p className="fs-muted">Drag it in the preview to move it, or the white dot to resize. Drag its block on the timeline to retime it. Overlays sit above the video and below text.</p>
       </div>
     </>
   );
 }
 
-type TextSection = "text" | "style" | "place";
+type TextSection = "text" | "style" | "animate" | "place";
 export function TextInspector({ layer, edit, duration }: { layer: T.TextLayer; edit: EditFn; duration: number }) {
   const [section, setSection] = useState<TextSection>("text");
   const up = (patch: Partial<Omit<T.TextLayer, "id">>) => edit((d) => T.updateText(d, layer.id, patch));
@@ -165,7 +221,7 @@ export function TextInspector({ layer, edit, duration }: { layer: T.TextLayer; e
     <>
       <h2>Text</h2>
       <div className="fs-seg" role="tablist" aria-label="Text settings">
-        {([["text", "Text"], ["style", "Style"], ["place", "Place"]] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={section === id} className={section === id ? "is-active" : ""} onClick={() => setSection(id)}>{label}</button>)}
+        {([["text", "Text"], ["style", "Style"], ["animate", "Animate"], ["place", "Place"]] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={section === id} className={section === id ? "is-active" : ""} onClick={() => setSection(id)}>{label}</button>)}
       </div>
       <div className="fs-inspector-body">
         {section === "text" && (
@@ -186,7 +242,25 @@ export function TextInspector({ layer, edit, duration }: { layer: T.TextLayer; e
               <button type="button" className={`fs-chip${layer.bold ? " is-active" : ""}`} aria-pressed={layer.bold} onClick={() => up({ bold: !layer.bold })}>Bold</button>
               <button type="button" className={`fs-chip${layer.box ? " is-active" : ""}`} aria-pressed={layer.box} onClick={() => up({ box: !layer.box })}>Background</button>
             </div>
+            <Slider label="Turn" value={layer.rotation ?? 0} min={-T.MAX_ROTATION} max={T.MAX_ROTATION} step={1} format={(v) => `${Math.round(v)}°`} onCommit={(v) => up({ rotation: v })} />
             <p className="fs-muted">Exports use the DejaVu Sans font.</p>
+          </>
+        )}
+        {section === "animate" && (
+          <>
+            {(["animIn", "animOut"] as const).map((key) => (
+              <div key={key}>
+                <div className="fs-label">{key === "animIn" ? "How it arrives" : "How it leaves"}</div>
+                <div className="fs-chips" role="group" aria-label={key === "animIn" ? "Arrival animation" : "Exit animation"}>
+                  {([["none", "None"], ["fade", "Fade"], ["rise", "Rise"], ["slide", "Slide"]] as const).map(([id, label]) => {
+                    const on = (layer[key] ?? "none") === id;
+                    return <button key={id} type="button" className={`fs-chip${on ? " is-active" : ""}`} aria-pressed={on} onClick={() => up({ [key]: id })}>{label}</button>;
+                  })}
+                </div>
+              </div>
+            ))}
+            {(layer.animIn || layer.animOut) && <Slider label="Takes" value={layer.animSeconds ?? T.DEFAULT_ANIM_SECONDS} min={T.MIN_ANIM_SECONDS} max={Math.min(T.MAX_ANIM_SECONDS, layer.duration)} step={0.1} format={(v) => `${v.toFixed(1)} s`} onCommit={(v) => up({ animSeconds: v })} />}
+            <p className="fs-muted">Every animation also fades. Rise moves up into place; slide comes in from the left and leaves to the right.</p>
           </>
         )}
         {section === "place" && (

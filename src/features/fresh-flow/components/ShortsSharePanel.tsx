@@ -2,23 +2,30 @@ import { useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabase";
 import { listAcceptedConnections } from "../../workspaces/connectionService";
 import { sendMessage } from "../../workspaces/messagingService";
+import { buildShortCard, encodeShortCardMessage } from "../core/shortsShareCard";
+import type { ContextShort } from "../core/shortsContext";
 
 type Person = { id: string; name: string };
 type Props = {
   url: string;
   text: string;
   signedIn: boolean;
+  /** When given, messages carry a Short card with its Fresh Context facts. */
+  short?: ContextShort;
+  /** The Origin mark sentence for this Short, when known. */
+  originLine?: string | null;
   onClose: () => void;
   /** Called only after a share really happened, so counts and telemetry never overstate. */
   onShared: (channel: "messages" | "copy" | "native") => void;
 };
 
 /** Share panel (spec section 6). Only destinations that have a working backend are active. */
-export default function ShortsSharePanel({ url, text, signedIn, onClose, onShared }: Props) {
+export default function ShortsSharePanel({ url, text, signedIn, short, originLine, onClose, onShared }: Props) {
   const [people, setPeople] = useState<Person[] | null>(null);
   const [sent, setSent] = useState<Set<string>>(new Set());
   const [note, setNote] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [message, setMessage] = useState("");
 
   useEffect(() => {
     if (!signedIn) { setPeople([]); return; }
@@ -37,7 +44,7 @@ export default function ShortsSharePanel({ url, text, signedIn, onClose, onShare
   const sendTo = async (person: Person) => {
     setBusyId(person.id); setNote(null);
     try {
-      await sendMessage(person.id, `${text} ${url}`);
+      await sendMessage(person.id, short ? encodeShortCardMessage(buildShortCard(short, undefined, originLine), url, message) : `${message.trim() ? `${message.trim()} ` : ""}${text} ${url}`);
       setSent((current) => new Set(current).add(person.id));
       onShared("messages");
     } catch (cause) {
@@ -64,6 +71,7 @@ export default function ShortsSharePanel({ url, text, signedIn, onClose, onShare
           {!signedIn && <p>Sign in to send this Short to your connections.</p>}
           {signedIn && people === null && <p>Loading your connections…</p>}
           {signedIn && people?.length === 0 && <p>You have no accepted connections yet. Messages go to accepted connections only.</p>}
+          {signedIn ? <label className="shorts-share-message"><span>Add a message (optional)</span><input type="text" maxLength={280} value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Say something about it" /></label> : null}
           {people && people.length > 0 && (
             <ul className="shorts-share-people">
               {people.map((person) => (

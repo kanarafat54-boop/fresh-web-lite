@@ -1,0 +1,339 @@
+/*
+ * Fresh Shorts — full-screen layout that follows the reference design.
+ *
+ * Before this file the Shorts route stacked the Fresh Flow header (logo, tagline, a second row of
+ * Live / VR-AR / Podcasts, six icons) above the video and a floating navigation pill below it, so the
+ * video only got the strip left in between. Here the video fills the whole screen and the header and
+ * navigation float over it, as in the mock.
+ *
+ * Scoped to phones and tablets in portrait (< 900px) and to the Shorts route only
+ * (.fresh-flow-shorts-fullscreen on the hub, .fresh-shorts-nav on the bottom navigation).
+ * Nothing is removed: every header control stays in the DOM and clickable.
+ */
+.fresh-flow-shorts-fullscreen,
+.fresh-bottom-nav.fresh-flow-bottom-nav.fresh-shorts-nav {
+  --shorts-bg: #07071a;          /* deep navy-black behind the video */
+  --shorts-surface: rgba(8, 8, 26, 0.92);
+  --shorts-accent: #6d4aff;      /* Fresh violet: active tab, "+", follow badge */
+  --shorts-accent-soft: #9b82ff; /* active nav icon and saved state */
+  --shorts-like: #ff4d7a;
+  --shorts-text: #ffffff;
+  --shorts-muted: rgba(255, 255, 255, 0.68);
+  --rail-dot: #0a0a1a;
+}
+
+/* The extra header controls sit inline on desktop; on phones they live in a menu behind "more". */
+.fresh-flow-header-more-list { display: contents; }
+.fresh-flow-header-more-toggle { display: none !important; }
+
+@media (max-width: 899px) {
+  /* The hub becomes the whole screen; the video lives edge to edge inside it. */
+  .fresh-flow-hub.fresh-flow-shorts-fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    width: 100%;
+    height: 100dvh;
+    min-height: 0;
+    background: var(--shorts-bg);
+  }
+  .fresh-flow-shorts-fullscreen .fresh-flow-media-content {
+    position: absolute;
+    inset: 0;
+    padding: 0;
+    margin: 0;
+  }
+  .fresh-flow-shorts-fullscreen .fresh-flow-short-experience { height: 100%; }
+
+  /* Header: transparent, floating, icons only (brand and the media-world row are hidden). */
+  .fresh-flow-hub.fresh-flow-shorts-fullscreen .fresh-flow-unified-header.fresh-shorts-header {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 95;
+    display: flex;
+    justify-content: flex-end;
+    padding: calc(4px + env(safe-area-inset-top)) 6px 0;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    pointer-events: none;
+  }
+  .fresh-flow-shorts-fullscreen .fresh-shorts-header .fresh-shorts-brand,
+  .fresh-flow-shorts-fullscreen .fresh-shorts-header .fresh-flow-header-world-nav { display: none; }
+  .fresh-flow-shorts-fullscreen .fresh-shorts-header .fresh-flow-header-actions { pointer-events: auto; gap: 2px; }
+  .fresh-flow-shorts-fullscreen .fresh-shorts-header .fresh-flow-header-actions .fresh-flow-search-icon-button,
+  .fresh-flow-shorts-fullscreen .fresh-shorts-header .fresh-flow-header-actions .fresh-flow-unified-profile {
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.28);
+    color: var(--shorts-text);
+    display: grid;
+    place-items: center;
+  }
+
+
+  /* Header: search stays on top; everything else is one tap away in the "more" menu. */
+  .fresh-flow-shorts-fullscreen .fresh-flow-header-more-toggle { display: grid !important; }
+  .fresh-flow-shorts-fullscreen .fresh-flow-header-more-list {
+    display: none;
+    position: absolute;
+    top: calc(44px + env(safe-area-inset-top));
+    right: 6px;
+    z-index: 120;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 200px;
+    padding: 6px;
+    border-radius: 14px;
+    background: #0d0d24;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+  }
+  .fresh-flow-shorts-fullscreen .fresh-flow-header-more-list.open { display: flex; }
+  .fresh-flow-shorts-fullscreen .fresh-shorts-header .fresh-flow-header-more-list > button,
+  .fresh-flow-shorts-fullscreen .fresh-shorts-header .fresh-flow-header-more-list .fresh-flow-search-icon-button,
+  .fresh-flow-shorts-fullscreen .fresh-shorts-header .fresh-flow-header-more-list .fresh-flow-unified-profile {
+    width: 100%;
+    height: 44px;
+    flex: 0 0 44px;
+    border-radius: 10px;
+    background: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 0 10px;
+    font-size: 0.95rem;
+  }
+  .fresh-flow-shorts-fullscreen .fresh-flow-header-more-list > button::after { content: attr(title); }
+  .fresh-flow-shorts-fullscreen .fresh-flow-header-more-list .fresh-flow-unified-profile img,
+  .fresh-flow-shorts-fullscreen .fresh-flow-header-more-list .fresh-flow-unified-profile > span { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; }
+
+  /* Keep the two discovery rows distinct. A shared .fresh-flow-tabs rule here
+     previously gave both rows the same top offset and made them overlap on phones. */
+  .fresh-flow-shorts-fullscreen .fresh-flow-stream[data-discovery] .fresh-flow-tabs-primary {
+    top: calc(2px + env(safe-area-inset-top));
+    right: 84px;
+    justify-content: flex-start;
+    padding: 0 8px;
+    z-index: 22;
+  }
+  .fresh-flow-shorts-fullscreen .fresh-flow-stream[data-discovery] .fresh-flow-tabs-secondary {
+    top: calc(46px + env(safe-area-inset-top));
+    right: 84px;
+    justify-content: flex-start;
+    padding: 0 8px;
+    z-index: 21;
+  }
+  .fresh-flow-shorts-fullscreen .fresh-flow-stream[data-discovery] .fresh-flow-tabs {
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+  }
+  .fresh-flow-shorts-fullscreen .fresh-flow-stream[data-discovery] .fresh-flow-tabs button svg { display: none; }
+  .fresh-flow-shorts-fullscreen .fresh-flow-stream[data-discovery] .fresh-flow-tabs button {
+    flex: 0 0 auto;
+    padding-left: 10px;
+    padding-right: 10px;
+    white-space: nowrap;
+    color: var(--shorts-muted);
+    font-size: 0.95rem;
+    font-weight: 700;
+    box-shadow: inset 0 -3px 0 transparent;
+  }
+  .fresh-flow-shorts-fullscreen .fresh-flow-stream[data-discovery] .fresh-flow-tabs button.active {
+    color: var(--shorts-text);
+    box-shadow: inset 0 -3px 0 var(--shorts-accent);
+  }
+  /* Right-hand rail: white solid icons with counts, as in the mock. */
+  .fresh-flow-shorts-fullscreen .fresh-flow-stream[data-discovery] .fresh-flow-actions {
+    right: 6px;
+    bottom: calc(80px + env(safe-area-inset-bottom));
+    gap: 4px;
+  }
+  .fresh-flow-shorts-fullscreen .fresh-flow-stream[data-discovery] .fresh-flow-actions button {
+    color: var(--shorts-text);
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+  }
+  .fresh-flow-shorts-fullscreen .fresh-flow-stream[data-discovery] .fresh-flow-actions button svg { filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.45)); }
+  .fresh-flow-shorts-fullscreen .fresh-flow-stream[data-discovery] .fresh-flow-actions .short-like-btn.liked { color: var(--shorts-like); }
+  .fresh-flow-shorts-fullscreen .fresh-flow-stream[data-discovery] .fresh-flow-actions button.saved { color: var(--shorts-accent-soft); }
+
+  .fresh-flow-shorts-fullscreen .fresh-flow-rail-creator { position: relative; margin-bottom: 14px; }
+  .fresh-flow-shorts-fullscreen .fresh-flow-stream[data-discovery] .fresh-flow-actions .fresh-flow-rail-avatar {
+    width: 48px;
+    height: 48px;
+    min-width: 48px;
+    min-height: 48px;
+    border: 2px solid #fff;
+  }
+  .fresh-flow-shorts-fullscreen .fresh-flow-stream[data-discovery] .fresh-flow-actions .fresh-flow-rail-follow {
+    position: absolute;
+    left: 50%;
+    bottom: -10px;
+    transform: translateX(-50%);
+    width: 22px;
+    height: 22px;
+    min-width: 22px;
+    min-height: 22px;
+    padding: 0;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: var(--shorts-accent);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    text-shadow: none;
+  }
+  /* Keep a comfortable touch target around the small badge. */
+  .fresh-flow-shorts-fullscreen .fresh-flow-rail-follow::after { content: ""; position: absolute; inset: -11px; }
+
+  /* The More panel is a compact companion to the rail, never a full-width sheet. */
+  .fresh-flow-shorts-fullscreen .fresh-flow-stream[data-discovery] .fresh-flow-advanced {
+    position: absolute;
+    z-index: 24;
+    right: 64px;
+    bottom: calc(80px + env(safe-area-inset-bottom));
+    width: min(224px, calc(100vw - 84px));
+    max-height: min(54dvh, 440px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 10px;
+    border-radius: 18px;
+    scrollbar-width: thin;
+  }
+  .fresh-flow-shorts-fullscreen .fresh-flow-advanced > button {
+    min-height: 40px;
+    padding: 7px 9px;
+    gap: 8px;
+    border-radius: 11px;
+    font-size: 0.82rem;
+  }
+  .fresh-flow-shorts-fullscreen .fresh-flow-advanced-heading {
+    margin-top: 8px;
+    font-size: 0.65rem;
+  }
+  .fresh-flow-shorts-fullscreen .fresh-flow-advanced-heading:first-child { margin-top: 0; }
+  .fresh-flow-shorts-fullscreen .fresh-flow-more-arrow {
+    display: block;
+    font-size: 32px;
+    font-weight: 400;
+    line-height: 0.8;
+    transform: translateX(-1px);
+  }
+
+  /* Caption block: creator first, then caption, then sound, sitting just above the navigation. */
+  .fresh-flow-shorts-fullscreen .fresh-flow-stream[data-discovery] .fresh-flow-meta {
+    left: 14px;
+    right: 76px;
+    bottom: calc(80px + env(safe-area-inset-bottom));
+  }
+  .fresh-flow-shorts-fullscreen .fresh-flow-author-avatar { display: none; }
+  .fresh-flow-shorts-fullscreen .fresh-flow-author-link strong { font-size: 1.05rem; }
+  .fresh-flow-shorts-fullscreen .fresh-flow-verified { color: #4da3ff; }
+  .fresh-flow-shorts-fullscreen .fresh-flow-stream[data-discovery] .fresh-flow-follow-btn {
+    min-height: 30px;
+    padding: 4px 14px;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+  }
+  .fresh-flow-shorts-fullscreen .fresh-flow-hashtag { color: #fff; }
+  .fresh-flow-shorts-fullscreen .fresh-flow-stream[data-discovery] .fresh-flow-progress { bottom: calc(66px + env(safe-area-inset-bottom)); }
+  .fresh-flow-shorts-fullscreen .fresh-flow-progress-fill { background: var(--shorts-accent); }
+
+  /* Bottom navigation: flat full-width bar, violet active icon, raised violet "+" in the middle. */
+  .fresh-bottom-nav.fresh-flow-bottom-nav.fresh-shorts-nav {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-width: none;
+    transform: none;
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    border: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 0;
+    background: var(--shorts-surface);
+    box-shadow: none;
+  }
+  .fresh-bottom-nav.fresh-flow-bottom-nav.fresh-shorts-nav.flow-navigation-hidden { transform: translateY(calc(100% + 16px)); }
+  .fresh-bottom-nav.fresh-flow-bottom-nav.fresh-shorts-nav .fresh-flow-nav-item { color: var(--shorts-muted); border-radius: 12px; }
+  .fresh-bottom-nav.fresh-flow-bottom-nav.fresh-shorts-nav .fresh-flow-nav-item.active,
+  .fresh-bottom-nav.fresh-flow-bottom-nav.fresh-shorts-nav .fresh-flow-nav-item.active .fresh-flow-nav-glyph { color: var(--shorts-accent-soft); background: transparent; }
+  .fresh-bottom-nav.fresh-flow-bottom-nav.fresh-shorts-nav .fresh-flow-nav-create { position: relative; overflow: visible; }
+  .fresh-bottom-nav.fresh-flow-bottom-nav.fresh-shorts-nav .fresh-flow-nav-create .fresh-flow-nav-glyph {
+    width: 46px;
+    height: 46px;
+    margin-top: -6px;
+    border-radius: 50%;
+    background: var(--shorts-accent);
+    color: #fff;
+    box-shadow: 0 0 0 3px rgba(109, 74, 255, 0.28), 0 6px 18px rgba(109, 74, 255, 0.45);
+  }
+  .fresh-bottom-nav.fresh-flow-bottom-nav.fresh-shorts-nav .fresh-flow-nav-create .fresh-nav-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+/* "More actions" menu on a Short: dark glass rows instead of default light buttons. */
+.fresh-flow-advanced > button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+  font: inherit;
+  font-size: 0.92rem;
+  text-align: left;
+  cursor: pointer;
+}
+.fresh-flow-advanced > button:disabled { opacity: 0.5; cursor: default; }
+.fresh-flow-advanced > button:active { background: rgba(109, 74, 255, 0.28); }
+.fresh-flow-advanced .fresh-flow-menu-icon { display: inline-grid; place-items: center; color: #9b82ff; }
+/* Section headings in the More menu. They are labels, not controls; the rows stay direct children so the button styles above still apply. */
+.fresh-flow-advanced-heading { margin: 10px 4px 0; padding: 0; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #a5a1ff; }
+.fresh-flow-advanced-heading:first-child { margin-top: 0; }
+
+/* Like button: always full white (pink once liked), never dimmed, even if a default button style applies. */
+.fresh-flow-shorts-fullscreen .fresh-flow-stream[data-discovery] .fresh-flow-actions .short-like-btn,
+.fresh-flow-shorts-fullscreen .fresh-flow-stream[data-discovery] .fresh-flow-actions .short-like-btn:disabled {
+  opacity: 1;
+  color: #fff;
+}
+.fresh-flow-shorts-fullscreen .fresh-flow-stream[data-discovery] .fresh-flow-actions .short-like-btn.liked { color: var(--shorts-like); }
+
+/* Shorts is an immersive dark surface: the comments sheet stays dark even when the app theme is light. */
+:root[data-theme="light"] .fresh-flow-shorts-fullscreen .fresh-comments {
+  background: #0b0f1d;
+  color: #fff;
+  border-color: rgba(129, 92, 255, 0.28);
+}
+:root[data-theme="light"] .fresh-flow-shorts-fullscreen .fresh-comments .sheet-drag-handle { background: rgba(255, 255, 255, 0.28); }
+:root[data-theme="light"] .fresh-flow-shorts-fullscreen .fresh-comments .comment-input { border-color: rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.06); color: #fff; }
+/* Quick actions: the six most-used More actions as a tile grid. The full grouped list stays below it. */
+.fresh-flow-advanced .fresh-flow-quick-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 4px; }
+.fresh-flow-advanced .fresh-flow-quick-actions button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 64px; padding: 8px 4px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 14px; background: rgba(255, 255, 255, 0.06); color: #fff; font: inherit; font-size: 0.72rem; font-weight: 700; line-height: 1.15; text-align: center; cursor: pointer; }
+.fresh-flow-advanced .fresh-flow-quick-actions button:active { background: rgba(109, 74, 255, 0.28); }
+.fresh-flow-advanced .fresh-flow-quick-actions button:focus-visible { outline: 2px solid #a5a1ff; outline-offset: 2px; }
+.fresh-flow-advanced .fresh-flow-quick-actions svg { color: #a5a1ff; }
+

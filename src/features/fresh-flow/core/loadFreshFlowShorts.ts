@@ -1,3 +1,4 @@
+import { normalizeImmersive } from "./shortsSpatial";
 import { isMissingColumnError, normalizeDuration, normalizeLanguage } from "./shortsDuration";
 import { supabase } from "../../../lib/supabase";
 import type { Short } from "../../shorts/types/short";
@@ -19,7 +20,7 @@ export type FreshFlowLoadOptions = {
 };
 
 const BASE_SHORT_COLUMNS = "id, author_id, caption, sound_name, chapters, video_url, like_count, comment_count, view_count, repost_count, created_at";
-const EXTRA_SHORT_COLUMNS = "remix_of_short_id, duet_of_short_id, duration_seconds, language";
+const EXTRA_SHORT_COLUMNS = "remix_of_short_id, duet_of_short_id, duration_seconds, language, allow_download, interaction_mode, immersive_metadata";
 
 export async function loadFreshFlowShorts(
   userId: string | null,
@@ -106,6 +107,7 @@ export async function loadFreshFlowShorts(
       caption: row.caption ?? "",
       soundName: row.sound_name,
       videoUrl: row.video_url,
+      allowDownload: row.allow_download === true,
       likeCount: row.like_count,
       commentCount: row.comment_count,
       viewCount: row.view_count ?? 0,
@@ -121,6 +123,8 @@ export async function loadFreshFlowShorts(
       duetOfShortId: row.duet_of_short_id ?? null,
       durationSeconds: normalizeDuration(row.duration_seconds),
       language: normalizeLanguage(row.language),
+      interactionMode: normalizeImmersive(row).interactionMode,
+      immersiveMetadata: normalizeImmersive(row).projection ? { projection: normalizeImmersive(row).projection as "flat" | "360" | "180" | "spatial" } : undefined,
     };
   });
 

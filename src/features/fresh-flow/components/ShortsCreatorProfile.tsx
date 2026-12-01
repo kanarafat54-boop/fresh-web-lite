@@ -5,9 +5,10 @@ import { useFreshId } from "../../fresh-id/context/FreshIdContext";
 import { setAuthorFollow } from "../core/social";
 import { formatCount, loadCreatorProfile, requestOpenShort, type CreatorProfileData } from "../core/shortsExplore";
 import { addShortToPlaylist, createShortPlaylist, loadCreatorPlaylists, loadMyShortPlaylists, loadPlaylistShorts, type FreshShortPlaylist } from "../core/shortsPlaylists";
+import { loadCreatorReposts, type CreatorRepost } from "../core/creatorReposts";
 import "./ShortsCreatorProfile.css";
 
-type Tab = "shorts" | "playlists" | "about";
+type Tab = "shorts" | "reposts" | "playlists" | "about";
 type PlaylistShort = { id: string; caption: string; videoUrl: string; viewCount: number; createdAt: string };
 
 type Props = {
@@ -34,6 +35,8 @@ export default function ShortsCreatorProfile({ authorId, onClose, onOpenShort, o
   const [playlistNotice, setPlaylistNotice] = useState<string | null>(null);
   const [reporting, setReporting] = useState(false);
   const [blocking, setBlocking] = useState(false);
+  const [reposts, setReposts] = useState<CreatorRepost[] | null>(null);
+  const [repostError, setRepostError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -59,6 +62,16 @@ export default function ShortsCreatorProfile({ authorId, onClose, onOpenShort, o
     });
     return () => { cancelled = true; };
   }, [authorId, isSelf, tab]);
+
+  useEffect(() => {
+    if (tab !== "reposts") return;
+    let cancelled = false;
+    setReposts(null); setRepostError(null);
+    loadCreatorReposts(authorId)
+      .then((items) => { if (!cancelled) setReposts(items); })
+      .catch((cause) => { if (!cancelled) setRepostError(cause instanceof Error ? cause.message : "Reposts could not be loaded."); });
+    return () => { cancelled = true; };
+  }, [authorId, tab]);
 
   const toggleFollow = async () => {
     if (!data) return;
@@ -136,8 +149,8 @@ export default function ShortsCreatorProfile({ authorId, onClose, onOpenShort, o
             </div>
           )}
           <nav className="shorts-profile-tabs" aria-label="Creator sections">
-            {(["shorts", "playlists", "about"] as Tab[]).map((id) => (
-              <button key={id} type="button" className={tab === id ? "active" : ""} aria-pressed={tab === id} onClick={() => { setTab(id); setPlaylistNotice(null); }}>{id === "shorts" ? "Shorts" : id === "playlists" ? "Playlists" : "About"}</button>
+            {(["shorts", "reposts", "playlists", "about"] as Tab[]).map((id) => (
+              <button key={id} type="button" className={tab === id ? "active" : ""} aria-pressed={tab === id} onClick={() => { setTab(id); setPlaylistNotice(null); }}>{id === "shorts" ? "Shorts" : id === "reposts" ? "Reposts" : id === "playlists" ? "Playlists" : "About"}</button>
             ))}
           </nav>
           {tab === "shorts" && (data.shorts.length === 0 ? <p className="shorts-profile-note">No Shorts yet.</p> : (
@@ -150,8 +163,8 @@ export default function ShortsCreatorProfile({ authorId, onClose, onOpenShort, o
                   </button>
                   {isSelf && playlists.length > 0 && (
                     <div className="shorts-profile-add-row">
-                      <select aria-label="Choose playlist" value={addToPlaylist[short.id] ?? ""} onChange={(event) => setAddToPlaylist((current) => ({ ...current, [short.id]: event.target.value }))}>
-                        <option value="">Add to playlist…</option>
+                      <select aria-label="Choose collection or playlist" value={addToPlaylist[short.id] ?? ""} onChange={(event) => setAddToPlaylist((current) => ({ ...current, [short.id]: event.target.value }))}>
+                        <option value="">Add to collection or playlist…</option>
                         {playlists.map((playlist) => <option key={playlist.id} value={playlist.id}>{playlist.title}</option>)}
                       </select>
                       <button type="button" onClick={() => void addShort(short.id)} disabled={!addToPlaylist[short.id]}>Add</button>
@@ -161,18 +174,35 @@ export default function ShortsCreatorProfile({ authorId, onClose, onOpenShort, o
               ))}
             </ul>
           ))}
+          {tab === "reposts" && (
+            repostError ? <p className="shorts-profile-note" role="alert">{repostError}</p>
+            : reposts === null ? <p className="shorts-profile-note">Loading reposts…</p>
+            : reposts.length === 0 ? <p className="shorts-profile-note">{isSelf ? "You haven't reposted any Shorts yet." : "No reposts to show."}</p>
+            : (
+              <ul className="shorts-profile-grid" aria-label="Reposted Shorts">
+                {reposts.map((short) => (
+                  <li key={short.id}>
+                    <button type="button" onClick={() => openShort(short.id)} aria-label={`Open reposted Short: ${short.caption || "Fresh Short"}`}>
+                      <video src={`${short.videoUrl}#t=0.5`} muted playsInline preload="metadata" />
+                      <span>↻ {formatCount(short.viewCount)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )
+          )}
           {tab === "playlists" && (
-            <section className="shorts-profile-playlists" aria-label="Creator playlists">
+            <section className="shorts-profile-playlists" aria-label="Creator collections and playlists">
               {isSelf && (
                 <form className="shorts-profile-playlist-form" onSubmit={(event) => { event.preventDefault(); void createPlaylist(); }}>
-                  <h3>Create a playlist</h3>
+                  <h3>Create a public playlist</h3>
                   <input value={playlistTitle} onChange={(event) => setPlaylistTitle(event.target.value)} placeholder="Playlist name" maxLength={80} required aria-label="Playlist name" />
                   <textarea value={playlistDescription} onChange={(event) => setPlaylistDescription(event.target.value)} placeholder="Description (optional)" maxLength={500} rows={2} aria-label="Playlist description" />
                   <button type="submit" disabled={playlistBusy || !playlistTitle.trim()}>{playlistBusy ? "Creating…" : "Create public playlist"}</button>
                 </form>
               )}
               {playlistNotice && <p className="shorts-profile-note" role="status">{playlistNotice}</p>}
-              {!playlists.length && <p className="shorts-profile-note">{isSelf ? "Create your first playlist, then add Shorts from the Shorts tab." : "This creator hasn't published any playlists yet."}</p>}
+              {!playlists.length && <p className="shorts-profile-note">{isSelf ? "Create a collection from a Short, or create a public playlist here." : "This creator hasn't published any collections or playlists yet."}</p>}
               {playlists.map((playlist) => (
                 <section className="shorts-profile-playlist" key={playlist.id}>
                   <header><div><h3>{playlist.title}</h3>{playlist.description && <p>{playlist.description}</p>}</div><span>{(playlistShorts[playlist.id] ?? []).length} Shorts</span></header>
