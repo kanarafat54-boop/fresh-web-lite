@@ -69,7 +69,7 @@ function deduplicateSources(sources: ResearchEvidence[]): ResearchEvidence[] {
  * remain unverified until a claim-entailment/checking stage exists.
  */
 function buildClaims(sources: ResearchEvidence[]): ResearchClaim[] {
-  return sources.map((source, index) => ({
+  return sources.map((source, index): ResearchClaim => ({
     id: `research-source-claim-${index + 1}`,
     text: source.snippet?.trim() || source.title.trim(),
     sourceUrls: [source.url],
