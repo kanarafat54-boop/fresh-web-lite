@@ -34,9 +34,9 @@ function validTimeZone(value: unknown): value is string {
 
 export function classifyFreshTemporalIntent(input: string): FreshTemporalIntent {
   const text = input.toLowerCase();
-  if (/\\b(yesterday|last (?:week|month|year|night)|previously|historically|in 19\\d{2}|in 20\\d{2}|on \\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4})\\b/.test(text)) return "historical";
-  if (/\\b(tomorrow|tonight|next (?:week|month|year|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|in \\d+ (?:minutes?|hours?|days?|weeks?))\\b/.test(text)) return "relative";
-  if (/\\b(now|right now|today|current(?:ly)?|this (?:morning|afternoon|evening|week|month|year)|latest|as of today|what time|what date|what day)\\b/.test(text)) return "current";
+  if (/\b(yesterday|last (?:week|month|year|night)|previously|historically|in 19\d{2}|in 20\d{2}|on \d{1,2}[/-]\d{1,2}[/-]\d{2,4})\b/.test(text)) return "historical";
+  if (/\b(tomorrow|tonight|next (?:week|month|year|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|in \d+ (?:minutes?|hours?|days?|weeks?))\b/.test(text)) return "relative";
+  if (/\b(now|right now|today|current(?:ly)?|this (?:morning|afternoon|evening|week|month|year)|latest|as of today|what time|what date|what day)\b/.test(text)) return "current";
   return "unspecified";
 }
 
@@ -48,7 +48,7 @@ export function createFreshSystemAwareness(
   const now = options.now && Number.isFinite(options.now.getTime()) ? options.now : new Date();
   const hasRequestedZone = validTimeZone(options.timeZone);
   const timeZone = hasRequestedZone ? options.timeZone : "UTC";
-  const local = new Intl.DateTimeFormat("en-CA", {
+  const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone,
     year: "numeric",
     month: "2-digit",
@@ -57,7 +57,10 @@ export function createFreshSystemAwareness(
     minute: "2-digit",
     second: "2-digit",
     hourCycle: "h23",
-  }).format(now);
+  }).formatToParts(now);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? "00";
+  const localDate = part("year") + "-" + part("month") + "-" + part("day");
+  const local = localDate + " " + part("hour") + ":" + part("minute") + ":" + part("second");
   const latest = [...turns].reverse().find((turn) => turn && (turn.role === "user" || turn.role === "assistant"));
   const latestTurnAt = latest?.createdAt && Number.isFinite(Date.parse(latest.createdAt))
     ? new Date(latest.createdAt).toISOString()
@@ -67,7 +70,7 @@ export function createFreshSystemAwareness(
     timeZone,
     timeZoneSource: hasRequestedZone ? "request" : "utc-default",
     localDateTime: hasRequestedZone ? local : null,
-    localDate: hasRequestedZone ? local.slice(0, 10) : null,
+    localDate: hasRequestedZone ? localDate : null,
     temporalIntent: classifyFreshTemporalIntent(input),
     session: {
       conversationTurnCount: turns.length,
@@ -87,5 +90,5 @@ export function formatFreshSystemAwareness(context: FreshSystemAwareness): strin
     "Conversation turns in supplied session: " + context.session.conversationTurnCount,
     "Latest supplied turn: " + (context.session.latestTurnRole ?? "unknown") + " at " + (context.session.latestTurnAt ?? "timestamp unavailable"),
     "Use this snapshot for date/time reasoning. Distinguish it from retrieved historical facts. If the user's intended time zone or a required date is missing, ask or state the limitation rather than guessing.",
-  ].join("\\n");
+  ].join("\n");
 }
