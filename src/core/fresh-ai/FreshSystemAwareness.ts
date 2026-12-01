@@ -46,8 +46,9 @@ export function createFreshSystemAwareness(
   options: { now?: Date; timeZone?: string } = {},
 ): FreshSystemAwareness {
   const now = options.now && Number.isFinite(options.now.getTime()) ? options.now : new Date();
-  const hasRequestedZone = validTimeZone(options.timeZone);
-  const timeZone = hasRequestedZone ? options.timeZone : "UTC";
+  const requestedTimeZone = options.timeZone;
+  const hasRequestedZone = validTimeZone(requestedTimeZone);
+  const timeZone = hasRequestedZone ? requestedTimeZone : "UTC";
   const parts = new Intl.DateTimeFormat("en-GB", {
     timeZone,
     year: "numeric",
