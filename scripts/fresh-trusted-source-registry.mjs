@@ -69,23 +69,24 @@ export function evaluateEvidence(evidence, registry, { now = Date.now(), claimKe
       reasons.push("evidence-stale-or-undated");
     }
     if (typeof item.excerpt !== "string" || !item.excerpt.trim()) reasons.push("evidence-excerpt-missing");
-    matched.push({ sourceId: source.id, independenceGroup: source.independenceGroup, authorityTier: source.authorityTier, stance: item.stance });
+    matched.push({ sourceId: source.id, independenceGroup: source.independenceGroup, authorityTier: source.authorityTier, stance: item.stance, claimKey: typeof item.claimKey === "string" && item.claimKey.trim() ? item.claimKey.trim() : (typeof claimKey === "string" && claimKey.trim() ? claimKey.trim() : "__unkeyed_batch__") });
   }
   const groups = new Set(matched.map((item) => item.independenceGroup));
   if (groups.size < registry.policy.minimumIndependentSourceGroups) reasons.push("independent-source-groups-insufficient");
-  // Contradictions are evaluated per claim, never across unrelated claims.
-  // A caller-level claimKey remains the fallback for legacy single-claim batches.
+  // Evidence must explicitly state its stance. A claim supported only by
+  // contradictory sources (or with no stance) is never eligible.
   const stancesByClaim = new Map();
-  for (const item of evidence) {
-    const key = typeof item?.claimKey === "string" && item.claimKey.trim()
-      ? item.claimKey.trim()
-      : (typeof claimKey === "string" ? claimKey : "");
-    if (!key || !["supports", "contradicts"].includes(item?.stance)) continue;
-    if (!stancesByClaim.has(key)) stancesByClaim.set(key, new Set());
-    stancesByClaim.get(key).add(item.stance);
+  for (const item of matched) {
+    if (!["supports", "contradicts"].includes(item.stance)) {
+      reasons.push("evidence-stance-missing-or-invalid");
+      continue;
+    }
+    if (!stancesByClaim.has(item.claimKey)) stancesByClaim.set(item.claimKey, new Set());
+    stancesByClaim.get(item.claimKey).add(item.stance);
   }
-  if ([...stancesByClaim.values()].some((stances) => stances.size > 1)) {
-    reasons.push("material-contradiction-detected");
+  for (const stances of stancesByClaim.values()) {
+    if (!stances.has("supports")) reasons.push("claim-lacks-supporting-evidence");
+    if (stances.has("supports") && stances.has("contradicts")) reasons.push("material-contradiction-detected");
   }
   return {
     eligible: reasons.length === 0 && registry.sources.length > 0,
