@@ -32,4 +32,8 @@ assert.equal(fallback.timeZoneSource, "utc-default");
 assert.equal(fallback.localDateTime, null);
 assert.match(formatFreshSystemAwareness(fallback), /Local date\/time unavailable/);
 
+assert.equal(resolveFreshSystemTimeAnswer("What is the time", kampala), "The current local time is 10:30:00 on 2026-12-01 (Africa/Kampala).");
+assert.equal(resolveFreshSystemTimeAnswer("What is today's date?", kampala), "Today's date is 2026-12-01 (Africa/Kampala).");
+assert.equal(resolveFreshSystemTimeAnswer("What is the time?", fallback), null);
+
 console.log("Fresh AI system-awareness tests passed.");
