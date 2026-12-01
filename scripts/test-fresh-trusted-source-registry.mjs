@@ -32,6 +32,14 @@ assert.equal(conflict.contradictionDetected, true);
 assert.ok(conflict.reasons.includes("material-contradiction-detected"));
 assert.equal(conflict.promotionAllowed, false);
 
+// Opposing evidence about different claims must not be conflated into one contradiction.
+const separateClaims = evaluateEvidence([
+  { ...evidence[0], stance: "supports", claimKey: "claim-a" },
+  { ...evidence[1], stance: "contradicts", claimKey: "claim-b" },
+], populated, { now });
+assert.equal(separateClaims.eligible, true);
+assert.equal(separateClaims.contradictionDetected, false);
+
 const sameOwner = { ...populated, sources: populated.sources.map((source) => ({ ...source, independenceGroup: "same-owner" })) };
 const dependent = evaluateEvidence(evidence, sameOwner, { now });
 assert.equal(dependent.eligible, false, "two hosts under one publisher group are not independent");
