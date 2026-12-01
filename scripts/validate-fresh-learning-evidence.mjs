@@ -41,7 +41,7 @@ for (let index = 0; index < lines.length; index += 1) {
   try { row = JSON.parse(lines[index]); }
   catch { throw new Error(`Invalid JSON on line ${index + 1}`); }
   const id = typeof row.id === "string" ? row.id.trim() : "";
-  if (!id || seen.has(id)) throw new Error(`Missing or duplicate candidate ID on line ${index + 1}`);
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(id) || seen.has(id)) throw new Error(`Missing, unsafe, or duplicate candidate ID on line ${index + 1}`);
   seen.add(id);
 
   const claim = typeof row.claim === "string" ? row.claim.trim() : "";
@@ -51,7 +51,7 @@ for (let index = 0; index < lines.length; index += 1) {
   if (row.reviewStatus !== "approved") flags.push(reason("review-pending", "Candidate has not passed the existing review gate."));
   if (!claim || claim.length > 4000) flags.push(reason("claim-invalid", "Claim is missing or exceeds 4000 characters."));
   if (typeof row.claimType !== "string" || !["deterministic", "factual"].includes(row.claimType)) flags.push(reason("claim-type-invalid", "claimType must be deterministic or factual."));
-  if (SECRET.test(claim)) {
+  if (SECRET.test(JSON.stringify(row))) {
     rejected.push({ id, candidateHash, status: "rejected-sensitive-content", reasons: [reason("secret-detected", "Sensitive credential-shaped content was detected; content was not copied to quarantine.")] });
     continue;
   }
