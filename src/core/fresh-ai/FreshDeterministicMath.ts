@@ -161,7 +161,10 @@ function format(value: Rational): string {
 
 /** Returns null for ordinary prose; math-like malformed expressions return a safe error. */
 export function resolveFreshDeterministicMath(input: string): FreshMathResult | null {
-  const expression = input.trim();
+  // Accept the common calculator-style trailing equals sign (for example, "2+4=").
+  // Only one final equals sign is syntax sugar; embedded or repeated equals remain unsupported.
+  const raw = input.trim();
+  const expression = raw.endsWith("=") && !raw.endsWith("==") ? raw.slice(0, -1).trim() : raw;
   if (!expression || expression.length > MAX_EXPRESSION_LENGTH) return null;
   if (!/\d/.test(expression) || !/[+*/%^]|\d\s*-|\(/.test(expression)) return null;
   if (!/^[\d\s.+\-*/%^()]+$/.test(expression)) return null;
