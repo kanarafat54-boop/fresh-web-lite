@@ -3,6 +3,7 @@ import {
   classifyFreshTemporalIntent,
   createFreshSystemAwareness,
   formatFreshSystemAwareness,
+  resolveFreshSystemTimeAnswer,
 } from "../src/core/fresh-ai/FreshSystemAwareness.ts";
 
 assert.equal(classifyFreshTemporalIntent("What is happening today?"), "current");
