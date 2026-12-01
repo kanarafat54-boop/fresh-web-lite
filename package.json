@@ -192,7 +192,9 @@
     "test:fresh-shorts-turn-into": "node --experimental-strip-types scripts/test-fresh-shorts-turn-into.mjs",
     "test:fresh-shorts-sources": "node --experimental-strip-types scripts/test-fresh-shorts-sources.mjs",
     "test:fresh-shorts-tuning": "node --experimental-strip-types scripts/test-fresh-shorts-tuning.mjs",
-    "test:fresh-shorts-moments": "node --experimental-strip-types scripts/test-fresh-shorts-moments.mjs"
+    "test:fresh-shorts-moments": "node --experimental-strip-types scripts/test-fresh-shorts-moments.mjs",
+    "test:fresh-research-synthesis": "node scripts/test-fresh-research-synthesis.mjs",
+    "test:fresh-external-media-search": "node scripts/test-fresh-external-media-search.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.13.0",

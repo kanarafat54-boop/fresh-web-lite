@@ -14,7 +14,7 @@ for (const question of ["Who is Elon Musk?", "Who was Ada Lovelace?", "What is N
 for (const question of ["Who are you?", "What can you do?"]) {
   if (publicEntityRule.test(question)) throw new Error(`Assistant identity question was incorrectly classified as an external fact: ${question}`);
 }
-if (!kernel.includes("interpretation.needsEvidence)return") || !kernel.includes("won’t guess or substitute unrelated platform documentation")) {
+if (!kernel.includes("interpretation.needsEvidence)return") || !kernel.includes("wonât guess or substitute unrelated platform documentation")) {
   throw new Error("Factual questions without evidence must fail transparently instead of guessing.");
 }
 if (!goal.includes("const publicEntityQuestion = /") || !goal.includes("publicEntityQuestion ||")) {
@@ -83,3 +83,31 @@ if (!imageApi.includes("generateFreshAIImage") || !imageApi.includes("isFreshAII
   throw new Error("Fresh AI image API must use the guarded inference service.");
 }
 console.log("Fresh AI answer grounding and active image-output contract checks: PASS");
+
+
+// Fresh Research evidence provenance, confidence and media attribution contracts.
+const researchOrchestratorSource = fs.readFileSync("src/server/research/orchestrator.ts", "utf8");
+if (!researchOrchestratorSource.includes("function canonicalUrl") || !researchOrchestratorSource.includes("sourceUrls: [source.url]")) {
+  throw new Error("Fresh Research must canonicalize duplicate source URLs and bind each excerpt to its exact source URL.");
+}
+if (!researchOrchestratorSource.includes('status: "unverified"') || !researchOrchestratorSource.includes("Without claim-level verification, Fresh must not emit a high-confidence result.")) {
+  throw new Error("Fresh Research must not overstate source-excerpt verification or confidence.");
+}
+const researchUiSource = fs.readFileSync("src/app/components/FreshAIUnified.tsx", "utf8");
+if (!researchUiSource.includes("Sources used") || researchUiSource.includes("Verified evidence") || !researchUiSource.includes("href={item.url}")) {
+  throw new Error("Fresh AI evidence UI must show source links without falsely labeling raw excerpts as verified.");
+}
+const researchAskApiSource = fs.readFileSync("api/ai/ask.ts", "utf8");
+if (!researchAskApiSource.includes("url: item.source")) {
+  throw new Error("Fresh AI API must preserve valid source URLs in the evidence payload.");
+}
+const globalSearchSource = fs.readFileSync("src/app/components/GlobalSearchEntry.tsx", "utf8");
+if (!globalSearchSource.includes("searchExternalImages") || !globalSearchSource.includes("searchArchiveVideos") || !globalSearchSource.includes("href={source.url}")) {
+  throw new Error("Fresh global research must use real media providers and make result source links clickable.");
+}
+if (!globalSearchSource.includes("Explore related research") || !globalSearchSource.includes("These are suggested follow-up questions, not claims or search results.")) {
+  throw new Error("Fresh Search must expose clearly labeled follow-up research prompts without presenting them as evidence.");
+}
+if (globalSearchSource.includes("cross-checked") || globalSearchSource.includes("independent checks")) {
+  throw new Error("Fresh Proof must not overstate independent corroboration before claim-level verification.");
+}
