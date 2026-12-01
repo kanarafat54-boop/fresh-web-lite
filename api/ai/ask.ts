@@ -15,7 +15,7 @@ import { generateFreshNativeDimensionalArtifact } from "../../src/core/fresh-ai/
 import { inferFreshUnified, type FreshUnifiedInferenceResult } from "../../src/core/fresh-ai/FreshUnifiedModelInference.js";
 import { resolveFreshDeterministicMath } from "../../src/core/fresh-ai/FreshDeterministicMath.js";
 import { analyzeFreshEnglish } from "../../src/core/fresh-ai/FreshNativeEnglish.js";
-import { createFreshSystemAwareness, formatFreshSystemAwareness } from "../../src/core/fresh-ai/FreshSystemAwareness.js";
+import { createFreshSystemAwareness, formatFreshSystemAwareness, resolveFreshSystemTimeAnswer } from "../../src/core/fresh-ai/FreshSystemAwareness.js";
 import "../../src/core/ara6/agents/defaultAgents.js";
 export const config = { maxDuration: 60 };
 type Body = { timeZone?: string; goal?: string; route?: string; approve?: boolean; conversationId?: string; conversation?: FreshConversationTurn[]; workspaceContext?: FreshAIWorkspaceContext; model?: string; voiceModel?: string; mode?: string; image?: { size?: "1024x1024" | "1024x1536" | "1536x1024" | "auto"; quality?: "low" | "medium" | "high" | "auto" } };
@@ -318,6 +318,10 @@ export async function POST(req: Request): Promise<Response> {
     const conversation = [...stored.turns, ...clientTurns].slice(-12);
     const requestedTimeZone = typeof b.timeZone === "string" ? b.timeZone : req.headers.get("x-fresh-time-zone") ?? undefined;
     const systemAwareness = createFreshSystemAwareness(goal, conversation, { timeZone: requestedTimeZone });
+    const nativeTimeAnswer = resolveFreshSystemTimeAnswer(goal, systemAwareness);
+    if (nativeTimeAnswer) {
+      return json({ requestId, answer: nativeTimeAnswer, intent: "answer", status: "completed", model: "fresh-system-clock", provider: "fresh-native", evidence: [], confidence: "verified-system-time", truthStatus: "VERIFIED_SYSTEM_CONTEXT", verification: { method: "server-clock-and-validated-iana-time-zone", verified: true }, inference: { modelId: "fresh-unified-1", status: "not-required", reason: "The current time was resolved from the trusted system clock; no research or model inference was needed." }, workspace: workspaceContext });
+    }
 
     const nativeInferenceState: { value: FreshUnifiedInferenceResult | null } = { value: null };
     const gw = createFreshAIIntelligenceGateway({
