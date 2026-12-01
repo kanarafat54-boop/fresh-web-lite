@@ -12,6 +12,28 @@ Fresh AI reasons, remembers, retrieves, verifies and creates with Fresh-owned co
   master matrix) and `fresh_ai_training_examples` (138 live).
 - `fresh-unified-1` is declared `providerIndependent: true`, `externalProviderRequired: false`,
   `weightsStatus: "training-required"`. That last field is the honest status.
+- Deterministic arithmetic uses a constrained AST and exact rational arithmetic in
+  `FreshDeterministicMath.ts`; the bounded English layer in `FreshNativeEnglish.ts`
+  normalizes supported number words, extracts a small set of explicit arithmetic word
+  problems, and offers narrow grammar suggestions. These capabilities do not require
+  neural-weight training; unsupported language still falls through to the ordinary reasoning path.
+- PR #335 adds native server-clock and validated time-zone context plus supplied conversation
+  metadata. It does not establish general-purpose memory hydration or full temporal reasoning.
+
+## Zero-training deterministic math and English doctrine
+
+1. No model training is required for supported arithmetic, exact-rational calculations,
+   supported English arithmetic word problems, or the bounded lexical/grammar rules that
+   have deterministic implementations and tests.
+2. Kernel-first execution: only clearly recognized supported intents should be resolved
+   locally before web search. Ambiguous or unsupported requests must use the normal reasoning
+   path; do not force them through a narrow parser.
+3. Verification labels must match the work performed. Exact AST evaluation may emit
+   `VERIFIED_COMPUTATION`; lexical lookup needs a distinct lexical-verification label.
+4. Do not claim universal English understanding, zero hallucination, or 100% accuracy.
+   Publish supported syntax, resource limits, test coverage, and known gaps.
+5. The deterministic parser must not use `eval()`, `Function()`, or dynamic code execution.
+   The existing Fresh deterministic math kernel follows a constrained AST design.
 
 ## What the v3 bundle changes
 - Removes the Gemini interpret/answer code from `api/ai/ask.ts`. The endpoint can no longer
@@ -35,9 +57,18 @@ Fresh AI reasons, remembers, retrieves, verifies and creates with Fresh-owned co
    `websearch_to_tsquery` ranking) on `fresh_ai_knowledge`. Then ingest every doc in `docs/`
    with a generator like `scripts/generate-fresh-knowledge-from-matrix.mjs`.
 3. Learning loop: thumbs up/down in `fresh_ai_feedback` creates candidate knowledge and
-   preference pairs; the owner approves them (AI Governance already requires approval).
+   preference pairs; the current documented workflow still requires owner approval. The
+   automated promotion policy is a target and is not live until code, schema, permissions,
+   tests, monitoring, and rollback are verified.
 4. Train `fresh-unified-1`: needs a large first-party or consented corpus with provenance,
    a tokenizer, and GPU time. A small model trained on Fresh data can answer Fresh questions
    fluently. General open-ended conversation at the level of major assistants needs billions
    of tokens and very large compute, which is not realistic soon. Plan for domain-level
    independence first.
+
+## Autonomy policy
+
+See [FRESH_AI_AUTOMATION_POLICY.md](./FRESH_AI_AUTOMATION_POLICY.md) for the target policy
+for zero-approval routine work, automated knowledge validation, reversible execution,
+pre-authorized external actions, and audit logging. The policy is not evidence that all
+listed workflows have shipped.

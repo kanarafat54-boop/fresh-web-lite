@@ -1,6 +1,7 @@
 import { createVercelNodeHandler } from "../../src/server/vercelNodeAdapter.js";
 import { createClient } from "@supabase/supabase-js";
 import { createFreshAIServerSupabase } from "../../src/core/fresh-ai/FreshAIServerServices.js";
+import { screenSubmission } from "../../src/core/fresh-ai/FreshAICorrectionScreening.js";
 import { listCorrections, reviewCorrection } from "../../src/server/freshAICorrectionReview.js";
 
 export const config = { maxDuration: 10 };
@@ -75,6 +76,17 @@ async function submitFeedback(req: Request): Promise<Response> {
         return json({ error: "Question, original answer, and correction are required and must stay within their size limits." }, 400);
       }
 
+      // Screen at intake as well as at review. Hard flags never enter the shared-learning queue;
+      // soft flags remain pending and visible to the reviewer, never auto-promoted.
+      const screening = screenSubmission(question, correction);
+      if (screening.hard.length) {
+        return json({
+          error: "This correction cannot enter the learning queue as written. Remove the flagged content and try again.",
+          reviewStatus: "not-submitted",
+          screening,
+        }, 422);
+      }
+
       const authorizationId = crypto.randomUUID();
       const saved = await client.from("fresh_ai_feedback").insert({
         request_id: requestId,
@@ -101,7 +113,9 @@ async function submitFeedback(req: Request): Promise<Response> {
         prompt: question,
         preferred_output: correction,
         rejected_output: answer,
-        rationale: "Explicitly consented user correction; pending human review",
+        rationale: screening.soft.length
+          ? "Explicitly consented correction; pending human review with soft screening flags"
+          : "Explicitly consented correction; pending human review",
         label: "better",
         safety_checked: false,
       }).select("id").single();
@@ -113,8 +127,11 @@ async function submitFeedback(req: Request): Promise<Response> {
         feedbackId: saved.data.id,
         candidateId: pair.data.id,
         reviewStatus: "pending",
+        screening,
         training: "not-trained",
-        message: "Your opted-in correction is awaiting human review. It has not changed Fresh AI model weights.",
+        message: screening.soft.length
+          ? "Your opted-in correction is queued for review with screening flags. It has not changed shared knowledge or model weights."
+          : "Your opted-in correction is awaiting review. It has not changed shared knowledge or model weights.",
       }, 201);
     }
 
@@ -153,7 +170,7 @@ async function submitFeedback(req: Request): Promise<Response> {
 
 const isCorrectionReview = (req: Request) => new URL(req.url).searchParams.get("__fresh_corrections") === "1";
 
-// /api/ai/corrections is rewritten to this function (vercel.json) so the repo stays within its serverless function limit.
+// /api/ai/corrections is rewritten to this function (vercel.json) so it does not add a serverless function.
 export async function GET(req: Request): Promise<Response> {
   if (!isCorrectionReview(req)) return json({ error: "Not found" }, 404);
   return listCorrections(req);

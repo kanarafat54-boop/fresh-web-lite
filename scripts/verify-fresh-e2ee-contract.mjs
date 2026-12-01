@@ -5,21 +5,48 @@ const ask = read("api/ai/ask.ts");
 const stream = read("api/ai/stream.ts");
 const conversations = read("api/ai/conversations.ts");
 const client = read("src/app/components/FreshAIUnified.tsx");
+const conversationService = read("src/features/ai/services/conversationService.ts");
 const vault = read("src/core/crypto/FreshSecureVault.ts");
 
 const required = [
   [ask, "fresh-e2ee-v1:pending", "Ask persistence must use an E2EE pending envelope."],
+  [ask, 'x.content !== "[Encrypted — unlock vault to read]"', "Locked encrypted placeholders must not be forwarded as model context."],
+  [ask, '!x.content.startsWith("fresh-e2ee-v1:")', "Pending E2EE envelopes must not be forwarded as model context."],
   [stream, "fresh-e2ee-v1:pending", "Stream persistence must use an E2EE pending envelope."],
   [conversations, "looksSealed", "Conversation sealing endpoint must validate Fresh E2EE envelopes."],
   [conversations, "Server never decrypts", "Server must not decrypt client envelopes."],
   [client, "sealRecentTurns", "Client must perform conversation sealing."],
   [client, "conversationService.sealForStorage", "Client must seal both user and assistant turns."],
+  [client, "if (!response.ok)", "Client must detect a failed seal response."],
+  [conversationService, 'turn.content.startsWith("fresh-e2ee-v1:pending:")', "Pending markers must be handled as incomplete, not displayed as raw IDs."],
+  [conversationService, "[Secure history was not sealed; original text is unavailable]", "Pending markers must be rendered honestly without leaking internal request IDs."],
+  [client, "[open, isAI, vaultUnlocked]", "History hydration must retry when the vault unlocks."],
+  [client, "vaultUnlocked && !hasUnreadableEncrypted", "Unreadable sealed history must not be marked fully loaded."],
   [vault, "generateMasterKey", "Vault must generate client-side master key material."],
   [vault, "encryptText", "Vault must encrypt text before storage."],
 ];
 
 for (const [source, needle, message] of required) {
   if (!source.includes(needle)) throw new Error(message);
+}
+
+const wordProblemStart = ask.indexOf('if (englishAnalysis?.kind === "word-problem")');
+const grammarStart = ask.indexOf('if (englishAnalysis?.kind === "grammar")', wordProblemStart);
+const deterministicStart = ask.indexOf("const deterministicMath = resolveFreshDeterministicMath(goal)");
+const deterministicErrorStart = ask.indexOf('if (deterministicMath?.kind === "error")', deterministicStart);
+const artifactStart = ask.indexOf("if (nativeArtifact)");
+const conversationLoadStart = ask.indexOf("const stored = await loadConversation", artifactStart);
+if (wordProblemStart < 0 || grammarStart < 0 || !ask.slice(wordProblemStart, grammarStart).includes("conversationLedger")) {
+  throw new Error("Native English calculation must persist its user/assistant turns.");
+}
+if (grammarStart < 0 || deterministicStart < 0 || !ask.slice(grammarStart, deterministicStart).includes("conversationLedger")) {
+  throw new Error("Native grammar answers must persist their user/assistant turns.");
+}
+if (deterministicStart < 0 || deterministicErrorStart < 0 || !ask.slice(deterministicStart, deterministicErrorStart).includes("conversationLedger")) {
+  throw new Error("Deterministic math answers must persist their user/assistant turns.");
+}
+if (artifactStart < 0 || conversationLoadStart < 0 || !ask.slice(artifactStart, conversationLoadStart).includes("conversationLedger")) {
+  throw new Error("Native artifact answers must persist their user/assistant turns.");
 }
 
 if (/content:\s*goal\b/.test(ask) || /content:\s*answer\b/.test(ask)) {

@@ -128,17 +128,25 @@ export default function FreshAIUnified() {
         if (!response.ok) return;
         const payload = await response.json() as { conversation?: { id: string } | null; turns?: Array<{ role: "user" | "assistant"; content: string; created_at: string }> };
         if (cancelled) return;
-        historyLoadedRef.current = true;
-        if (!payload.conversation) return;
+        if (!payload.conversation) {
+          if (vaultUnlocked) historyLoadedRef.current = true;
+          return;
+        }
         setConversationId(payload.conversation.id);
         const rawTurns = (payload.turns ?? []).map((turn) => ({ role: turn.role, content: turn.content, createdAt: turn.created_at }));
         const opened = await conversationService.openTurns(rawTurns);
         if (cancelled) return;
         setTurns(opened.map((turn) => ({ role: turn.role, content: turn.content, createdAt: turn.createdAt })));
+        const hasUnreadableEncrypted = opened.some((turn) =>
+          turn.encrypted && turn.content === "[Encrypted — unlock vault to read]",
+        );
+        // Do not mark history complete while locked or while an ephemeral/wrong key
+        // leaves sealed turns unreadable. A later vault unlock must retry decryption.
+        if (vaultUnlocked && !hasUnreadableEncrypted) historyLoadedRef.current = true;
       } catch {}
     })();
     return () => { cancelled = true; };
-  }, [open, isAI]);
+  }, [open, isAI, vaultUnlocked]);
 
   useEffect(() => {
     if (!open || isAI) return;
@@ -198,12 +206,22 @@ export default function FreshAIUnified() {
   }
 
   async function sealRecentTurns(userText: string, assistantText: string, activeConversationId: string | null, token: string | undefined) {
-    if (!freshSecureVault.status().unlocked || !activeConversationId || !token || !assistantText) return;
+    if (!freshSecureVault.status().unlocked) {
+      setVaultMessage("Vault is locked; this exchange was not sealed for at-rest storage.");
+      return;
+    }
+    if (!activeConversationId || !token || !assistantText) {
+      setVaultMessage("This exchange was not linked to a saved conversation and could not be sealed.");
+      return;
+    }
     try {
       const sealedUser = await conversationService.sealForStorage(userText, "fresh-ai-conversation");
       const sealedAssistant = await conversationService.sealForStorage(assistantText, "fresh-ai-conversation");
-      if (!sealedUser.encrypted || !sealedAssistant.encrypted) return;
-      await fetch("/api/ai/conversations", {
+      if (!sealedUser.encrypted || !sealedAssistant.encrypted) {
+        setVaultMessage("This exchange could not be encrypted for secure history.");
+        return;
+      }
+      const response = await fetch("/api/ai/conversations", {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
         body: JSON.stringify({
@@ -213,8 +231,11 @@ export default function FreshAIUnified() {
           sealedAssistantContent: sealedAssistant.payload,
         }),
       });
+      if (!response.ok) {
+        setVaultMessage("Secure history could not be saved (HTTP " + response.status + "). This exchange may not be readable after a refresh.");
+      }
     } catch {
-      // Sealing is best-effort; do not fail the visible answer path.
+      setVaultMessage("Secure history could not be saved. This exchange may not be readable after a refresh.");
     }
   }
 
@@ -318,7 +339,7 @@ export default function FreshAIUnified() {
         method: "POST",
         signal: controller.signal,
         headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
-        body: JSON.stringify({ goal, route: activeRoute ?? "/", mode: mode.toLowerCase(), model: "fresh-unified-1", voiceModel: context.activeVoiceModelId, conversationId, conversation: previous, workspaceContext: context, approve, image: mode === "Create" ? { size: "1024x1024", quality: "auto" } : undefined }),
+        body: JSON.stringify({ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, goal, route: activeRoute ?? "/", mode: mode.toLowerCase(), model: "fresh-unified-1", voiceModel: context.activeVoiceModelId, conversationId, conversation: previous, workspaceContext: context, approve, image: mode === "Create" ? { size: "1024x1024", quality: "auto" } : undefined }),
       });
       const payload = await response.json() as AskPayload;
       if (!response.ok) throw new Error(payload.error || `Fresh AI request failed (${response.status})`);
@@ -403,7 +424,16 @@ export default function FreshAIUnified() {
           }),
         });
         if (!trainingResponse.ok) {
-          setError("Your rating was saved, but the training correction could not be stored. It has not been used for training.");
+          let message = "Your rating was saved, but the training correction could not be stored. It has not been used for training.";
+          try {
+            const payload = await trainingResponse.json() as { error?: unknown };
+            if (typeof payload.error === "string" && payload.error.trim()) {
+              message = payload.error.trim() + " Your rating was saved; the correction has not been used for training.";
+            }
+          } catch {
+            // Keep the safe fallback when the server does not return readable JSON.
+          }
+          setError(message);
           return;
         }
       }

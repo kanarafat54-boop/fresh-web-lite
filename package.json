@@ -5,6 +5,7 @@
   "scripts": {
     "test:fresh-deterministic-math": "node --experimental-strip-types scripts/test-fresh-deterministic-math.mjs",
     "test:fresh-native-english": "node --experimental-strip-types scripts/test-fresh-native-english.mjs",
+    "test:fresh-system-awareness": "node --experimental-strip-types scripts/test-fresh-system-awareness.mjs",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
@@ -192,7 +193,11 @@
     "test:fresh-shorts-turn-into": "node --experimental-strip-types scripts/test-fresh-shorts-turn-into.mjs",
     "test:fresh-shorts-sources": "node --experimental-strip-types scripts/test-fresh-shorts-sources.mjs",
     "test:fresh-shorts-tuning": "node --experimental-strip-types scripts/test-fresh-shorts-tuning.mjs",
-    "test:fresh-shorts-moments": "node --experimental-strip-types scripts/test-fresh-shorts-moments.mjs"
+    "test:fresh-shorts-moments": "node --experimental-strip-types scripts/test-fresh-shorts-moments.mjs",
+    "validate:fresh-learning-evidence": "node scripts/validate-fresh-learning-evidence.mjs",
+    "test:fresh-learning-evidence": "node scripts/test-fresh-learning-evidence.mjs",
+    "test:fresh-trusted-source-registry": "node scripts/test-fresh-trusted-source-registry.mjs",
+    "test:fresh-knowledge-version-ledger": "node scripts/test-fresh-knowledge-version-ledger.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.13.0",

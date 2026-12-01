@@ -32,6 +32,10 @@ jobs:
         run: python -m unittest discover -s training -p 'test_serve_fresh_unified_v2.py' -v
       - name: Fresh AI unified contract
         run: npm run test:fresh-ai
+      - name: Fresh AI native system-awareness tests
+        run: npm run test:fresh-system-awareness
+      - name: Fresh AI trusted-source registry tests
+        run: npm run test:fresh-trusted-source-registry
       - name: Fresh AI shared specialist engine fabric
         run: npm run test:fresh-ai-engine-fabric
       - name: Fresh AI cognitive diversity routing
