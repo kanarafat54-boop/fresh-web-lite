@@ -318,7 +318,7 @@ export default function FreshAIUnified() {
         method: "POST",
         signal: controller.signal,
         headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
-        body: JSON.stringify({ goal, route: activeRoute ?? "/", mode: mode.toLowerCase(), model: "fresh-unified-1", voiceModel: context.activeVoiceModelId, conversationId, conversation: previous, workspaceContext: context, approve, image: mode === "Create" ? { size: "1024x1024", quality: "auto" } : undefined }),
+        body: JSON.stringify({ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, goal, route: activeRoute ?? "/", mode: mode.toLowerCase(), model: "fresh-unified-1", voiceModel: context.activeVoiceModelId, conversationId, conversation: previous, workspaceContext: context, approve, image: mode === "Create" ? { size: "1024x1024", quality: "auto" } : undefined }),
       });
       const payload = await response.json() as AskPayload;
       if (!response.ok) throw new Error(payload.error || `Fresh AI request failed (${response.status})`);
