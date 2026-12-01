@@ -73,9 +73,19 @@ export function evaluateEvidence(evidence, registry, { now = Date.now(), claimKe
   }
   const groups = new Set(matched.map((item) => item.independenceGroup));
   if (groups.size < registry.policy.minimumIndependentSourceGroups) reasons.push("independent-source-groups-insufficient");
-  if (claimKey) {
-    const stances = new Set(matched.filter((item) => item.stance === "supports" || item.stance === "contradicts").map((item) => item.stance));
-    if (stances.size > 1) reasons.push("material-contradiction-detected");
+  // Contradictions are evaluated per claim, never across unrelated claims.
+  // A caller-level claimKey remains the fallback for legacy single-claim batches.
+  const stancesByClaim = new Map();
+  for (const item of evidence) {
+    const key = typeof item?.claimKey === "string" && item.claimKey.trim()
+      ? item.claimKey.trim()
+      : (typeof claimKey === "string" ? claimKey : "");
+    if (!key || !["supports", "contradicts"].includes(item?.stance)) continue;
+    if (!stancesByClaim.has(key)) stancesByClaim.set(key, new Set());
+    stancesByClaim.get(key).add(item.stance);
+  }
+  if ([...stancesByClaim.values()].some((stances) => stances.size > 1)) {
+    reasons.push("material-contradiction-detected");
   }
   return {
     eligible: reasons.length === 0 && registry.sources.length > 0,
