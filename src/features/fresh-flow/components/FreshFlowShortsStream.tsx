@@ -1364,7 +1364,7 @@ export default function FreshFlowShortsStream({
       {sourcesShortId && shorts.find((item) => item.id === sourcesShortId) ? <ShortsSourcesSheet shortId={sourcesShortId} userId={user && !isGuest ? user.id : null} isOwner={Boolean(user && !isGuest && shorts.find((item) => item.id === sourcesShortId)!.authorId === user.id)} onChanged={(count) => setSourceCounts((current) => ({ ...current, [sourcesShortId]: count }))} onClose={() => setSourcesShortId(null)} /> : null}
       {turnIntoId && shorts.find((item) => item.id === turnIntoId) ? (() => {
         const target = shorts.find((item) => item.id === turnIntoId)!;
-        return <ShortsTurnIntoSheet shortId={target.id} authorUsername={target.authorUsername} caption={target.caption ?? ""} chapters={normalizeChapters(target.chapters, durations[target.id] ?? 0)} originLine={originMarks[target.id]?.line ?? null} userId={user && !isGuest ? user.id : null} link={shortDeepLink(target.id, window.location.origin)} onClose={() => setTurnIntoId(null)} />;
+        return <ShortsTurnIntoSheet shortId={target.id} authorUsername={target.authorUsername} caption={target.caption ?? ""} chapters={normalizeChapters(target.chapters, durations[target.id] ?? 0)} originLine={originMarks[target.id]?.line ?? null} userId={user && !isGuest ? user.id : null} link={shortDeepLink(target.id, window.location.origin)} onOpenMail={() => { setTurnIntoId(null); setActiveRoute("fresh-mail"); }} onClose={() => setTurnIntoId(null)} />;
       })() : null}
       {wellbeingOpen ? <ShortsWellbeingSheet value={wellbeing} onChange={changeWellbeing} onClose={() => setWellbeingOpen(false)} /> : null}
       {nudgeShown ? (
