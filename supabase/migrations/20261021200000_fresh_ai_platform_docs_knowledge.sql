@@ -146,13 +146,11 @@ Fresh AI reasons, remembers, retrieves, verifies and creates with Fresh-owned co
 - Grounds answers in Fresh''s own knowledge on every request.
 - Keeps FRESHALLOWEXTERNALANSWERPROVIDER unset. CI still requires that opt-in string
  in the gateway, so leave the gateway guard in place and never set the variable.','docs/FRESH_AI_INDEPENDENCE_ROADMAP.md','1b3c2a09c9c64e99'),
- ('Doc: FRESH_AI_INDEPENDENCE_ROADMAP — Remaining non-AI dependencies (decide per item)','Per docs/FRESH_AI_INDEPENDENCE_ROADMAP.md (Fresh AI independence roadmap), section "Remaining non-AI dependencies (decide per item)": - Tavily web search (TAVILYAPIKEY): a search data API, not an AI model. Keep for live
- facts, or replace later with a Fresh crawler and index.
+ ('Doc: FRESH_AI_INDEPENDENCE_ROADMAP — Remaining non-AI dependencies (decide per item)','Per docs/FRESH_AI_INDEPENDENCE_ROADMAP.md (Fresh AI independence roadmap), section "Remaining non-AI dependencies (decide per item)": facts, or replace later with a Fresh crawler and index.
 - Supabase, Vercel, GitHub: infrastructure.
-- Delete from Vercel: GEMINIAPIKEY, OPENAIAPIKEY, CLAUDEAPIKEY.
 - Inert placeholder connectors for openai, anthropic, google-gemini and meta-ai are
  registered in src/features/ai/intelligence/registerConnectors.ts. They make no calls.
- Remove them if you do not want those names shown in the UI.','docs/FRESH_AI_INDEPENDENCE_ROADMAP.md','1cd1a292c35bfad3'),
+ Remove them if you do not want those names shown in the UI.','docs/FRESH_AI_INDEPENDENCE_ROADMAP.md','947ea6ff8760ba99'),
  ('Doc: FRESH_AI_INDEPENDENCE_ROADMAP — Stages','Per docs/FRESH_AI_INDEPENDENCE_ROADMAP.md (Fresh AI independence roadmap), section "Stages": 1. Knowledge-first assistant (this bundle). Accurate and honest, but not conversational.
 2. Better retrieval with no outside AI: Postgres full-text search (tsvector + GIN index +
  websearchtotsquery ranking) on freshaiknowledge. Then ingest every doc in docs/
