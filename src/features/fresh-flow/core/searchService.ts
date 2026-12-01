@@ -73,7 +73,6 @@ export async function searchVideos(query: string, limit = 20): Promise<VideoResu
     rows = fallbackData ?? [];
   }
 
-  rows = await keepVisibleAuthors(rows, (r: any) => String(r.author_id));
   const names = await namesFor([...new Set<string>(rows.map((r: any) => String(r.author_id)))]);
   return rows.map((r: any) => ({
     id: r.id,
@@ -140,8 +139,7 @@ export async function searchPeople(query: string, limit = 20): Promise<PersonRes
     .or(`username.ilike.%${query}%,full_name.ilike.%${query}%`)
     .limit(limit);
   if (error) throw new Error(error.message);
-  const visible = await keepVisibleAuthors(data ?? [], (r: any) => String(r.id));
-  return visible.map((r: any) => ({ id: r.id, username: r.username ?? "", fullName: r.full_name?.trim() ?? "" }));
+  return (data ?? []).map((r: any) => ({ id: r.id, username: r.username ?? "", fullName: r.full_name?.trim() ?? "" }));
 }
 
 /**
@@ -162,6 +160,7 @@ export async function searchTopics(query: string, limit = 15): Promise<TopicResu
   ];
   return results.slice(0, limit);
 }
+
 
 const SOUND_SEARCH_ROW_LIMIT = 200;
 
@@ -195,4 +194,48 @@ export async function searchSounds(query: string, limit = 20): Promise<SoundResu
   if (error) throw new Error(error.message);
   const rows = await keepVisibleAuthors(data ?? [], (r: any) => String(r.author_id));
   return groupSoundRows(rows as Array<{ sound_name?: string | null }>, limit, (data ?? []).length >= SOUND_SEARCH_ROW_LIMIT);
+}
+
+export type ExternalImageResult = {
+  title: string;
+  thumbnailUrl: string;
+  imageUrl: string;
+  sourceUrl: string;
+  description: string;
+  author: string;
+  license: string;
+  provider: "Wikimedia Commons";
+};
+
+export type ArchiveVideoResult = {
+  id: string;
+  title: string;
+  description: string;
+  creator: string;
+  date: string | null;
+  thumbnailUrl: string;
+  videoUrl: string;
+  sourceUrl: string;
+  provider: "Internet Archive";
+};
+
+async function searchExternalMedia<T>(endpoint: string, query: string, limit: number): Promise<T[]> {
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ query: query.trim(), limit }),
+  });
+  const payload = await response.json().catch(() => ({})) as { error?: string; results?: T[] };
+  if (!response.ok) throw new Error(payload.error || `Search failed with HTTP ${response.status}`);
+  return Array.isArray(payload.results) ? payload.results : [];
+}
+
+/** External, attributed image results from Wikimedia Commons (not fabricated placeholders). */
+export function searchExternalImages(query: string, limit = 12): Promise<ExternalImageResult[]> {
+  return searchExternalMedia<ExternalImageResult>("/api/research/images", query, Math.min(Math.max(limit, 1), 20));
+}
+
+/** Searchable, playable archive videos with a source page and provider attribution. */
+export function searchArchiveVideos(query: string, limit = 8): Promise<ArchiveVideoResult[]> {
+  return searchExternalMedia<ArchiveVideoResult>("/api/research/videos", query, Math.min(Math.max(limit, 1), 12));
 }

@@ -21,10 +21,18 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Vercel serverless function count
+        run: npm run verify:vercel-function-limit
       - name: Profile runtime schema contract
         run: node scripts/verify-profile-runtime-schema.mjs
       - name: Architecture contract
         run: npm run test:fresh-ecosystem-architecture
+      - name: Fresh Research synthesis and provenance contract
+        run: npm run test:fresh-research-synthesis
+      - name: Fresh external media retrieval and attribution contract
+        run: npm run test:fresh-external-media-search
+      - name: Fresh search Sounds contract
+        run: npm run test:fresh-search-sounds
       - name: Fresh platform constitution contract
         run: npm run test:fresh-platform-constitution
       - name: Production routing contract
