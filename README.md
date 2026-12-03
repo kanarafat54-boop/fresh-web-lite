@@ -1,57 +1,55 @@
-# Fresh Web Lite
+# Fresh Web Lite — Business (Local First)
 
-**One Platform · Endless Possibilities · Your Digital Life, Unified**
+**Built in Kampala. Solve local problems first. Scale to global solutions.**
 
-Fresh Flow · Fresh AI · 32 Ecosystems · **10,000 Accounts**
+This branch reorganises Fresh Web Lite into a **business site** focused on tools that help real people and businesses in Kampala, Uganda — then expand outward.
 
-## Scale
+## Mission
 
-- **10,000 generated accounts** with unique names, handles, bios, follower counts, integrity scores, verification flags
-- Deterministic generator (`src/lib/generator.ts`) — same ID always produces the same user/post
-- Up to 50,000 content items across types
-- Full **profile pages** for every account: `/profile/@handle`
+1. **Local first** — useful tools for Kampala traders, shops, freelancers, and service providers.
+2. **Hide unfinished work** — experimental platform features stay in the codebase but are not shown in the main product path until they are ready.
+3. **Reserve, do not lose** — advanced AI, Flow, Studio, research, and training systems remain available under reserved flags / lab routes.
+4. **Honest scope** — ship small, working business tools before claiming a universal platform.
 
-## Content types supported
+## Business tools (priority order)
 
-| Type | Route / Filter | Features |
-|------|----------------|----------|
-| Short video | `/flow` | Vertical feed, swipe, AI overlay |
-| Long video | `/flow` → Long | Cinematic |
-| News / Posts | `/flow` → News | Text + image |
-| Podcasts | `/podcasts` + Flow filter | Duration, play UI |
-| Music | `/music` + Flow filter | Now-playing bar, track list |
-| AR | `/ar-vr` + Flow filter | Spatial / AR badges |
-| VR | `/ar-vr` + Flow filter | 360° / immersive badges |
+| Tool | Local problem (Kampala) | Status on this branch |
+|------|-------------------------|------------------------|
+| Business profile | Digital presence for informal + formal businesses | Foundation |
+| Customer chat (AI-assisted) | Answer common questions in English / local context | Planned |
+| Simple catalog / price list | “What do you sell / offer today?” | Planned |
+| Payment request helper | Mobile-money friendly payment asks | Planned |
+| Local directory | Find nearby services | Planned |
 
-## Screens
+## Feature policy
 
-- `/` Welcome
-- `/auth` Sign in / Sign up
-- `/onboarding` Interests
-- `/home` Hub + 10k creators preview + content shortcuts
-- `/flow` Multi-type feed (filter tabs) + Fresh AI chat
-- `/podcasts` Dedicated podcast list
-- `/music` Dedicated music player UI
-- `/ar-vr` AR + VR galleries
-- `/ecosystems` 20 ecosystems
-- `/profile/[handle]` Full profile for any of the 10,000 users
+- **Main product path** (`/` and business routes): only finished or actively shipped business tools.
+- **Reserved** (code kept, UI hidden): Flow/shorts advanced surfaces, Studio, training pipelines, experimental AI labs, pure demos.
+- **Deprecated** (scheduled for removal): root one-off patch scripts and dead demo scaffolding that are not part of the product.
+
+See:
+- `src/config/featureFlags.ts` — what is on / off / reserved
+- `docs/business/local-first.md` — product direction
+- `docs/business/reserved-features.md` — what is hidden and why
 
 ## Run
 
 ```bash
-cd fresh-web-lite
 npm install
 npm run dev
 ```
 
 Open http://localhost:3000
 
-Try:
-- Open Flow → switch tabs (Podcast / Music / AR / VR)
-- Tap any creator name → full profile page
-- Tap Fx → Fresh AI
-- Home → Creators row → jump into any of the 10k accounts
+Business home: `/business`
 
-## Architecture note
+## Branch
 
-No database required for the demo. Everything is generated on the fly with a seeded hash so the experience feels populated at massive scale while staying lightweight.
+All local-first business reorganisation happens on **`business/local-first-kampala`**.  
+`main` is not modified by this work until reviewed and merged deliberately.
+
+## Related
+
+- Live product DB: Supabase project **Fresh Web Lite** (`fwbbyowalnfckpmbutcz`)
+- Independent DB research: private repo **freshdb** (Phase 0 only; not production)
+- Deploy: Vercel project **fresh-web-lite**
