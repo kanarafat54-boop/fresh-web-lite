@@ -4,11 +4,12 @@ import MemphisArafatPage from "./features/creator/MemphisArafatPage";
 import FreshTechPage from "./features/creator/FreshTechPage";
 import BusinessHome from "./features/business/BusinessHome";
 import PaymentRequestPanel from "./features/business/PaymentRequestPanel";
+import BusinessProfilePanel from "./features/business/BusinessProfilePanel";
 import { isFeatureEnabled } from "./config/featureFlags";
 
 /**
  * Root application is intentionally thin.
- * Local-first business path: home + payments. Platform surfaces stay in AppShell.
+ * Local-first business path: home, profile, payments. Platform surfaces stay in AppShell.
  */
 export default function App() {
   const path = window.location.pathname.replace(/\/+$/, "") || "/";
@@ -19,6 +20,10 @@ export default function App() {
 
   if (path === "/fresh-tech") {
     return <FreshTechPage />;
+  }
+
+  if (isFeatureEnabled("businessProfile") && path === "/business/profile") {
+    return <BusinessProfilePanel />;
   }
 
   if (isFeatureEnabled("businessPaymentRequest") && path === "/business/payments") {

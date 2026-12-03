@@ -1,8 +1,5 @@
 import { businessTools, originNote } from "./businessTools";
 
-/**
- * Business home — main product surface on the local-first branch.
- */
 export default function BusinessHome() {
   return (
     <main className="business-home" style={{ maxWidth: 720, margin: "0 auto", padding: "1.5rem" }}>
@@ -12,8 +9,9 @@ export default function BusinessHome() {
           Tools for businesses in Kampala
         </h1>
         <p style={{ lineHeight: 1.5 }}>{originNote}</p>
-        <p style={{ marginTop: "0.75rem" }}>
-          <a href="/business/payments">Open payment request + logistics →</a>
+        <p style={{ marginTop: "0.75rem", display: "flex", gap: "1rem", flexWrap: "wrap" }}>
+          <a href="/business/profile">Business profile →</a>
+          <a href="/business/payments">Payment request + logistics →</a>
         </p>
       </header>
 
@@ -34,7 +32,7 @@ export default function BusinessHome() {
             >
               <div style={{ display: "flex", justifyContent: "space-between", gap: "0.5rem" }}>
                 <strong>
-                  {tool.href ? <a href={tool.href}>{tool.title}</a> : tool.title}
+                  <a href={tool.href}>{tool.title}</a>
                 </strong>
                 <span style={{ fontSize: "0.85rem", opacity: 0.7 }}>{tool.status}</span>
               </div>
@@ -49,9 +47,8 @@ export default function BusinessHome() {
 
       <footer style={{ marginTop: "2.5rem", fontSize: "0.9rem", opacity: 0.75 }}>
         <p>
-          Payments: MTN MoMo + Airtel Money first; Flutterwave / Pesapal as aggregators. Logistics:
-          SafeBoda, Jumia Logistics, Glovo, and self-arrange. Live API keys are not stored in the
-          repo — sandbox requests only until merchant onboarding.
+          Profile saves on-device for now. Payments: MTN MoMo + Airtel Money first; Flutterwave /
+          Pesapal as aggregators. Live API keys are not in the repo.
         </p>
       </footer>
     </main>

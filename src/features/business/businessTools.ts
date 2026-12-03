@@ -1,8 +1,3 @@
-/**
- * Business tools registry — local Kampala problems first.
- * Only tools marked ready are promoted in the main UI.
- */
-
 export type BusinessToolStatus = "foundation" | "planned" | "reserved" | "shipped";
 
 export type BusinessTool = {
