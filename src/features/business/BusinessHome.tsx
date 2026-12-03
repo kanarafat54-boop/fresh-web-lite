@@ -2,17 +2,19 @@ import { businessTools, originNote } from "./businessTools";
 
 /**
  * Business home — main product surface on the local-first branch.
- * Unfinished platform features are not linked here.
  */
 export default function BusinessHome() {
   return (
     <main className="business-home" style={{ maxWidth: 720, margin: "0 auto", padding: "1.5rem" }}>
       <header>
-        <p style={{ opacity: 0.75, marginBottom: "0.5rem" }}>Fresh Web Lite · Business</p>
+        <p style={{ opacity: 0.75, marginBottom: "0.5rem" }}>Fresh Web Lite · Business · Kampala</p>
         <h1 style={{ fontSize: "1.75rem", marginBottom: "0.5rem" }}>
           Tools for businesses in Kampala
         </h1>
         <p style={{ lineHeight: 1.5 }}>{originNote}</p>
+        <p style={{ marginTop: "0.75rem" }}>
+          <a href="/business/payments">Open payment request + logistics →</a>
+        </p>
       </header>
 
       <section aria-labelledby="tools-heading" style={{ marginTop: "2rem" }}>
@@ -31,7 +33,9 @@ export default function BusinessHome() {
               }}
             >
               <div style={{ display: "flex", justifyContent: "space-between", gap: "0.5rem" }}>
-                <strong>{tool.title}</strong>
+                <strong>
+                  {tool.href ? <a href={tool.href}>{tool.title}</a> : tool.title}
+                </strong>
                 <span style={{ fontSize: "0.85rem", opacity: 0.7 }}>{tool.status}</span>
               </div>
               <p style={{ margin: "0.5rem 0 0", lineHeight: 1.45 }}>{tool.localProblem}</p>
@@ -45,8 +49,9 @@ export default function BusinessHome() {
 
       <footer style={{ marginTop: "2.5rem", fontSize: "0.9rem", opacity: 0.75 }}>
         <p>
-          Advanced platform features (Flow, Studio, research labs, training) are reserved and hidden
-          from this path until they are ready. See docs/business/reserved-features.md.
+          Payments: MTN MoMo + Airtel Money first; Flutterwave / Pesapal as aggregators. Logistics:
+          SafeBoda, Jumia Logistics, Glovo, and self-arrange. Live API keys are not stored in the
+          repo — sandbox requests only until merchant onboarding.
         </p>
       </footer>
     </main>

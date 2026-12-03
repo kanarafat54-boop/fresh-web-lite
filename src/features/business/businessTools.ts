@@ -25,6 +25,24 @@ export const businessTools: BusinessTool[] = [
     href: "/business/profile",
   },
   {
+    id: "payment-request",
+    title: "Payment request (MTN / Airtel / gateways)",
+    localProblem:
+      "Mobile-money payment asks are informal and hard to track across MTN MoMo and Airtel Money.",
+    globalPath: "Clear UGX payment requests on local rails, then multi-country wallets.",
+    status: "foundation",
+    href: "/business/payments",
+  },
+  {
+    id: "logistics",
+    title: "Kampala delivery partners",
+    localProblem:
+      "Last-mile in Kampala depends on bodas and a few apps; shops need a clear handoff choice.",
+    globalPath: "Partner catalog that expands city by city.",
+    status: "foundation",
+    href: "/business/payments",
+  },
+  {
     id: "catalog",
     title: "Catalog / price list",
     localProblem:
@@ -41,15 +59,6 @@ export const businessTools: BusinessTool[] = [
     globalPath: "AI-assisted FAQs and replies grounded in the business profile.",
     status: "planned",
     href: "/business/chat",
-  },
-  {
-    id: "payment-request",
-    title: "Payment request helper",
-    localProblem:
-      "Mobile-money payment asks are informal and hard to track.",
-    globalPath: "Clear payment requests that work with local rails first.",
-    status: "planned",
-    href: "/business/payments",
   },
   {
     id: "local-directory",

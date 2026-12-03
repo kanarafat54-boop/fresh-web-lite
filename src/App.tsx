@@ -3,12 +3,12 @@ import AppShell from "./app/AppShell";
 import MemphisArafatPage from "./features/creator/MemphisArafatPage";
 import FreshTechPage from "./features/creator/FreshTechPage";
 import BusinessHome from "./features/business/BusinessHome";
+import PaymentRequestPanel from "./features/business/PaymentRequestPanel";
 import { isFeatureEnabled } from "./config/featureFlags";
 
 /**
  * Root application is intentionally thin.
- * On the local-first business branch, the default product path is business tools.
- * Unfinished platform surfaces remain in AppShell / reserved routes, not the primary entry.
+ * Local-first business path: home + payments. Platform surfaces stay in AppShell.
  */
 export default function App() {
   const path = window.location.pathname.replace(/\/+$/, "") || "/";
@@ -19,6 +19,10 @@ export default function App() {
 
   if (path === "/fresh-tech") {
     return <FreshTechPage />;
+  }
+
+  if (isFeatureEnabled("businessPaymentRequest") && path === "/business/payments") {
+    return <PaymentRequestPanel />;
   }
 
   if (isFeatureEnabled("businessTools") && (path === "/" || path === "/business")) {
