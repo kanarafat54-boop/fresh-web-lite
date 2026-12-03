@@ -1,53 +1,28 @@
-import { useMemo, useState } from "react";
 import AppLayout from "../layouts/AppLayout";
-import { freshHomeDirections, getDirectionEcosystems, type FreshHomeDirectionId } from "../core/platform/freshHomeDirections";
+import BusinessHome from "../features/business/BusinessHome";
+import { isFeatureEnabled } from "../config/featureFlags";
 
+/**
+ * Default routes for the local-first business branch.
+ * Platform "directions" home is no longer the primary product surface.
+ */
 export default function AppRoutes() {
-  const [activeDirection, setActiveDirection] = useState<FreshHomeDirectionId | null>(null);
-  const ecosystems = useMemo(
-    () => (activeDirection ? getDirectionEcosystems(activeDirection) : []),
-    [activeDirection],
-  );
+  if (isFeatureEnabled("businessTools")) {
+    return (
+      <AppLayout>
+        <BusinessHome />
+      </AppLayout>
+    );
+  }
 
   return (
     <AppLayout>
       <section className="fresh-home" aria-labelledby="fresh-home-title">
         <header>
           <p className="fresh-home-kicker">Fresh Web Lite</p>
-          <h1 id="fresh-home-title">What do you want to do?</h1>
-          <p>Six simple directions into one connected platform architecture.</p>
+          <h1 id="fresh-home-title">Business tools are disabled</h1>
+          <p>Enable businessTools in feature flags to show the local-first product path.</p>
         </header>
-
-        <nav className="fresh-home-directions" aria-label="Fresh directions">
-          {freshHomeDirections.map((direction) => (
-            <button
-              key={direction.id}
-              type="button"
-              className="fresh-home-direction"
-              aria-label={`${direction.label}: ${direction.description}`}
-              aria-expanded={activeDirection === direction.id}
-              onClick={() => setActiveDirection((current) => current === direction.id ? null : direction.id)}
-            >
-              <span className="fresh-home-direction-title">{direction.label}</span>
-              <span className="fresh-home-direction-description">{direction.description}</span>
-            </button>
-          ))}
-        </nav>
-
-        {activeDirection && (
-          <section className="fresh-home-discovery" aria-label={`${activeDirection} discovery`}>
-            <h2>{freshHomeDirections.find((direction) => direction.id === activeDirection)?.label}</h2>
-            <p>Explore connected ecosystems without exposing the underlying implementation.</p>
-            <div className="fresh-home-ecosystems">
-              {ecosystems.map((entry) => (
-                <article key={entry.id} className="fresh-home-ecosystem">
-                  <h3>{entry.name}</h3>
-                  <span>{entry.kind === "platform-surface" ? "Platform" : entry.kind === "capability" ? "Capability" : "Ecosystem"}</span>
-                </article>
-              ))}
-            </div>
-          </section>
-        )}
       </section>
     </AppLayout>
   );
