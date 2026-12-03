@@ -9,6 +9,7 @@ import FreshAIRichText from "./FreshAIRichText";
 import "./FreshAIUnified.css";
 import "./FreshAIVault.css";
 import "./FreshAIArtifactPresentation.css";
+import FreshAIPluginsPanel from "./FreshAIPluginsPanel";
 
 type SpeechRecognitionLike = {
   continuous: boolean;
@@ -99,6 +100,7 @@ export default function FreshAIUnified() {
   const [feedback, setFeedback] = useState<Record<string, number>>({});
   const [voice, setVoice] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState<string | null>(null);
+  const [pluginsOpen, setPluginsOpen] = useState(false);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const [constellation, setConstellation] = useState(false);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
@@ -534,7 +536,8 @@ export default function FreshAIUnified() {
         {vaultMessage ? <small className="fresh-ai-vault-msg">{vaultMessage}</small> : <small className="fresh-ai-vault-msg">At-rest E2EE when unlocked — live AI requests still use plaintext on the server.</small>}
       </div>
       <form onSubmit={ask}><button className="fresh-ai-add" type="button" onClick={() => setConstellation((current) => !current)} aria-label="Open capabilities">＋</button><textarea ref={inputRef} rows={1} value={draft} onChange={(event) => { setDraft(event.target.value); resizeInput(); }} onKeyDown={keyDown} placeholder="Message Fresh AI…" /><button className={`fresh-ai-voice ${voice ? "active" : ""}`} type="button" onClick={startVoiceInput} aria-label={voice ? "Stop voice input" : "Start voice input"} title={voice ? "Stop voice input" : "Speak to Fresh AI"}>{voice ? "◉" : "◌"}</button><button className="fresh-ai-send" type="submit" disabled={!draft.trim() || loading || uploading} aria-label="Send">↑</button></form>
-      <div className="fresh-ai-composer-tools"><label className="fresh-ai-attach">⌕ {uploading ? "Uploading…" : "Attach"}<input type="file" multiple onChange={(event) => { void uploadFiles(event.target.files); event.currentTarget.value = ""; }} /></label><div className="fresh-ai-mode-strip">{modes.map((item) => { const available = isModeAvailable(item); return <button key={item} className={mode === item ? "active" : ""} type="button" disabled={!available} title={available ? `${item} mode` : `${item} mode is in development and is not executable yet`} aria-label={`${item} mode — ${available ? "available" : "in development"}`} onClick={() => setMode(item)}>{item}{available ? "" : " · Soon"}</button>; })}</div><span>{loading ? "Fresh is working…" : uploading ? "Securing files…" : "Enter to send · Shift+Enter for newline"}</span>{loading ? <button type="button" onClick={stop}>Stop</button> : null}</div>
+      <div className="fresh-ai-composer-tools"><button type="button" className="fresh-ai-plugins-toggle" onClick={() => setPluginsOpen(true)}>⌁ Plugins</button><label className="fresh-ai-attach">⌕ {uploading ? "Uploading…" : "Attach"}<input type="file" multiple onChange={(event) => { void uploadFiles(event.target.files); event.currentTarget.value = ""; }} /></label><div className="fresh-ai-mode-strip">{modes.map((item) => { const available = isModeAvailable(item); return <button key={item} className={mode === item ? "active" : ""} type="button" disabled={!available} title={available ? `${item} mode` : `${item} mode is in development and is not executable yet`} aria-label={`${item} mode — ${available ? "available" : "in development"}`} onClick={() => setMode(item)}>{item}{available ? "" : " · Soon"}</button>; })}</div><span>{loading ? "Fresh is working…" : uploading ? "Securing files…" : "Enter to send · Shift+Enter for newline"}</span>{loading ? <button type="button" onClick={stop}>Stop</button> : null}</div>
+      {pluginsOpen ? <FreshAIPluginsPanel onClose={() => setPluginsOpen(false)} /> : null}
       {attachments.length > 0 ? <div className="fresh-ai-composer-attachments" aria-label="Attached files">{attachments.map((file) => <span key={file.id}>◇ {file.name}{["image/png", "image/jpeg", "image/webp"].includes(file.mimeType) ? <button type="button" onClick={() => void analyzeImageAttachment(file)} disabled={Boolean(astraAnalyzingId)}>{astraAnalyzingId === file.id ? "Astra analyzing…" : "Analyze with Astra"}</button> : null}</span>)}</div> : null}
       <small className="fresh-ai-unified-status"><span>✦</span> {source || "Fresh AI"} · Runtime evolving · Vault {vaultUnlocked ? "unlocked · at-rest E2EE" : "locked"} · Weights training-required · Beyond-SI doctrine</small>
     </div>
