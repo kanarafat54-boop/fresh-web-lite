@@ -17,8 +17,9 @@ export const featureFlags = {
   businessProfile: "enabled" as FeatureState,
   businessCatalog: "reserved" as FeatureState,
   businessCustomerChat: "reserved" as FeatureState,
-  businessPaymentRequest: "reserved" as FeatureState,
+  businessPaymentRequest: "enabled" as FeatureState,
   businessLocalDirectory: "reserved" as FeatureState,
+  businessLogistics: "enabled" as FeatureState,
 
   /** Legacy / experimental platform surfaces — reserved, not deleted */
   freshFlow: "reserved" as FeatureState,
