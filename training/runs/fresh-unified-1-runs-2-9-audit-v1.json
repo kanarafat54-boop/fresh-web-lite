@@ -1,0 +1,145 @@
+{
+  "schema": "fresh-ai-run-evidence-audit-v1",
+  "modelId": "fresh-unified-1",
+  "baseline": {
+    "runId": "fresh-unified-1-run3",
+    "checkpointSha256": "298b558e89edab77745834389cb2b1979e632979f9be7b4adad1892c2f2fc25d",
+    "productionReady": false
+  },
+  "policy": {
+    "sourceOfTruth": "Original Google Drive manifests and evaluation reports",
+    "checkpointBinariesCommitted": false,
+    "checkpointBinariesIndependentlyRehashedInThisAudit": false,
+    "promotionAllowed": false,
+    "runtimeSwitchAllowed": false,
+    "note": "This audit records source-reported evidence and its limitations. It is not a new model evaluation or training run."
+  },
+  "runs": [
+    {
+      "run": 2,
+      "runId": "fresh-unified-1-run2",
+      "source": {
+        "manifest": "https://drive.google.com/file/d/1aJ2oIXoK0GPTZcMnS1fDiePOaX9VOtn0/view",
+        "samples": "https://drive.google.com/file/d/1MR3HMAa0J9w2sAdbg2Jc1L02Lqhyg_qk/view"
+      },
+      "training": {
+        "executionStatus": "completed",
+        "steps": 1476,
+        "tokensSeen": 0,
+        "finalTrainLoss": null,
+        "rawFinalTrainLoss": "NaN",
+        "heldOutLoss": 5.875432103872299,
+        "heldOutPerplexity": 356.1785335474277,
+        "checkpointSha256": "79dca1119f10ca3684580d94fc98d1340d151d4f8d4b65ce63537834d5acdcda",
+        "tokenizerSha256": "dc820bac32dd5f3bc0b47eac545d4baa33cde93da05014b2d90d0903b0c7b06c",
+        "pipelineSmokeTest": false,
+        "productionReady": false
+      },
+      "evidenceAssessment": {
+        "status": "invalid-metric-record",
+        "reasons": [
+          "The manifest reports zero tokens seen despite 1,476 completed steps.",
+          "The manifest records a non-finite final training loss (NaN).",
+          "The held-out loss/perplexity cannot repair the invalid training-metric record."
+        ]
+      },
+      "promotionEligible": false
+    },
+    {
+      "run": 4,
+      "runId": "fresh-unified-1-run4",
+      "source": {
+        "manifest": "https://drive.google.com/file/d/15W5M6xbbJOtAdTKZcOEEg_hEp7YB0x_j/view",
+        "evaluation": "https://drive.google.com/file/d/1fYQ8Ic1mEwpdZ-HoOkp1Bn7WFyflplWl/view",
+        "fingerprint": "https://drive.google.com/file/d/1gBNHM0DoCCklTANtJPvXn9Bmdw_FEI-d/view"
+      },
+      "training": {
+        "executionStatus": "completed",
+        "steps": 654,
+        "tokensSeen": 21430272,
+        "finalTrainLoss": 2.732230246067047,
+        "heldOutLoss": 3.6327612174777535,
+        "heldOutPerplexity": 37.81709380530405,
+        "checkpointSha256": "1eb0ef647755cb0d0f67d67bdedfa8a4489cb884c2584d1c6dc0d5b3c1c32538",
+        "initFromSha256": "298b558e89edab77745834389cb2b1979e632979f9be7b4adad1892c2f2fc25d",
+        "pipelineSmokeTest": false,
+        "productionReady": false
+      },
+      "evaluation": {
+        "label": "run4-leaky-reference",
+        "questions": 224,
+        "passRate": 0.20982142857142858,
+        "meanKeywordRecall": 0.23939732142857142,
+        "answerQuality": "sample-output-corruption-observed",
+        "benchmarkValidity": "invalid-for-candidate-selection"
+      },
+      "evidenceAssessment": {
+        "status": "leaky-reference-only",
+        "reasons": [
+          "The original evaluation report labels this run run4-leaky-reference.",
+          "The report's sample answers contain corrupted or repetitive text.",
+          "Do not use its recall result as a valid candidate-selection benchmark."
+        ]
+      },
+      "promotionEligible": false
+    },
+    {
+      "run": 5,
+      "runId": "fresh-unified-1-run5",
+      "source": {
+        "manifest": "https://drive.google.com/file/d/17AbgqudKdsDDSQ--nn-3E3QjGiKn-tkn/view",
+        "evaluation": "https://drive.google.com/file/d/1ZpWvYBI3hYBR0ZAe6a_Dn4odKPQiiCXr/view",
+        "evidenceIndex": "https://drive.google.com/file/d/1p5R77FHup5K4RFk12Rn31uVr2VBL1qYD/view"
+      },
+      "training": {
+        "executionStatus": "completed",
+        "steps": 654,
+        "tokensSeen": 21430272,
+        "finalTrainLoss": 2.925810694694519,
+        "heldOutLoss": 3.490281499665359,
+        "heldOutPerplexity": 32.79517823867461,
+        "checkpointSha256": "05b80bb2a5d39c69acd6c2c39ffd9e77c73564ee7aa16ec14200790f33ced7fb",
+        "initFromSha256": "298b558e89edab77745834389cb2b1979e632979f9be7b4adad1892c2f2fc25d",
+        "pipelineSmokeTest": false,
+        "productionReady": false
+      },
+      "evaluation": {
+        "questions": 224,
+        "passRate": 0,
+        "meanKeywordRecall": 0.032924107142857144,
+        "recallEvalFile": "/content/drive/MyDrive/FreshAI/run5/attempt-20261114-0827/data/fresh-knowledge-recall-v1.jsonl",
+        "answerQuality": "sample-output-corruption-observed",
+        "benchmarkValidity": "not-cleared"
+      },
+      "dataHygiene": {
+        "exactOverlapAudit": "reported-pass",
+        "auditSource": "run5-evidence-index.json",
+        "independentlyReproducedInThisAudit": false,
+        "scope": "The evidence index reports zero exact answer, validation-answer and question overlaps for its audited artifacts.",
+        "limitation": "An exact-overlap pass does not prove benchmark independence, semantic decontamination, correct prompt formatting, or useful generation."
+      },
+      "evidenceIndex": {
+        "allTechnicalGatesPassed": true,
+        "scope": "The listed gates cover checkpoint, tokenizer, data-hash, leakage-audit, tensor-finiteness and manifest integrity.",
+        "taskQualityGatePassed": false,
+        "productionReady": false
+      },
+      "evidenceAssessment": {
+        "status": "technical-integrity-reported-task-quality-failed",
+        "reasons": [
+          "The evaluation report records zero passes across 224 recall questions.",
+          "The report's sample answers contain corrupted or repetitive text.",
+          "The evidence index's allGatesPassed flag refers to its enumerated integrity and manifest checks; it does not establish task quality or production readiness.",
+          "Run 4 and Run 5 reference the same recall-evaluation file path; confirm the exact benchmark bytes and evaluation harness version before making comparative claims."
+        ]
+      },
+      "promotionEligible": false
+    }
+  ],
+  "crossRunRules": [
+    "Do not compare held-out loss or perplexity as generalization evidence until the evaluation data and harness are independently cleared.",
+    "Keep training/validation exact-overlap checks separate from benchmark contamination and output-quality checks.",
+    "A completed optimizer run or passed artifact-integrity gate does not imply capability, safety, grounding or production readiness.",
+    "No checkpoint may be promoted or attached to serving from this evidence audit."
+  ]
+}
