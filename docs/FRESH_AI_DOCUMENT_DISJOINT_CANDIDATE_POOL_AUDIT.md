@@ -52,7 +52,9 @@ The selected count is capped at 16 chunks per document. Shorter documents retain
 | FRESH_AI_UI_UX_DESIGN_CONSTITUTION.md | 42 | 16 |
 | **Total** | **308** | **221** |
 
-The 221 selected chunks are candidate records, not adjudicated independent reference units. If two wording variants are later created for each chunk, that would produce 442 prompt rows — **not 442 independent facts**. Results must retain pairing by source chunk and be aggregated at document level as well as overall. Related chunks from the same source document may also be correlated.
+The 221 selected chunks are candidate records, not adjudicated independent reference units. If two wording variants are later created for each chunk, that would produce 442 prompt rows — **not 442 independent facts**. Results must retain pairing by source chunk and be aggregated at document level as well as overall. Related chunks from the same source document may also be correlated. The 16-per-document SHA-256 cap is reproducible but not a quality ranking; human review must check whether it under-represents particular sections in longer documents.
+
+For this screening pass, the chunker replicated the training generator's cleaning and packing behavior: split at H1–H3 headings, remove fenced code blocks and config-like lines, strip Markdown, pack paragraph text into chunks up to 1,100 characters, and drop chunks shorter than 120 characters. This aligns candidate preparation with the existing training generator, but cleaning may remove useful technical context; every selected chunk needs human inspection.
 
 The deterministic selection rule sorts each document's candidate chunks by SHA-256 of `docs/<path>\n<heading>\n<chunk text>` and keeps the first 16. The selected-chunk hash manifest digest is:
 
@@ -101,11 +103,11 @@ Questions and references must preserve the source's status and date. A proposal 
 
 ## Independent review
 
-Gemini was asked to review the supplied audit summary and candidate-selection design. It recommended retaining the set as a candidate pool until every reference is human-verified, status classes are separated, abstention cases are added, and the evaluation harness passes a known-good sanity check. Gemini did not independently inspect the underlying repository or training archive; its review is advisory.
+Gemini was asked to review the supplied audit summaries and candidate-selection design. It recommended retaining the set as a candidate pool until every selected chunk is human-verified, status classes are separated, abstention cases are added, and the evaluation harness passes a known-good sanity check. Its updated review also flagged possible context loss from Markdown/config cleaning, possible selection bias from the per-document cap, the small document-level sample size, and the need for semantic-neighbor screening. Gemini did not independently inspect the underlying repository or training archive; its review is advisory.
 
 ## FutureAGI integration and evaluator status
 
-The FutureAGI workspace currently returns **zero GitHub-sourced agents** from its GitHub-source agent listing. This means the workspace does not yet show a GitHub agent/repository source, even though the GitHub connector can read the repository separately.
+The FutureAGI workspace currently returns **zero GitHub-sourced agents** from its GitHub-source agent listing. The workspace does not yet show a GitHub-sourced agent; this does not by itself prove the account connection failed. Repository/agent discovery through FutureAGI is not yet verified, even though the separate GitHub connector can read the repository.
 
 The existing six-row Fresh AI dataset has a dataset-level status of `Completed`, but all six groundedness metric cells are in an error state. There is no valid groundedness score from that run. Do not use that status as evidence that the evaluator is healthy.
 
