@@ -1,0 +1,187 @@
+{
+  "schema": "fresh-ai-run-evidence-audit-v1",
+  "modelId": "fresh-unified-1",
+  "baseline": {
+    "runId": "fresh-unified-1-run3",
+    "checkpointSha256": "298b558e89edab77745834389cb2b1979e632979f9be7b4adad1892c2f2fc25d",
+    "productionReady": false
+  },
+  "policy": {
+    "sourceOfTruth": "Original Google Drive manifests, training corpora, evaluation reports and fingerprints",
+    "checkpointBinariesCommitted": false,
+    "checkpointBinariesIndependentlyRehashedInThisAudit": false,
+    "promotionAllowed": false,
+    "runtimeSwitchAllowed": false,
+    "note": "This audit records source-reported evidence and independently reconstructed Run 4/5 benchmark overlaps. It is not a new model evaluation or training run."
+  },
+  "benchmarkAudit": {
+    "file": "fresh-unified-1-run4-run5-benchmark-audit-v1.json",
+    "schema": "fresh-ai-run4-run5-benchmark-audit-v1",
+    "benchmarkSha256": "5b032f54e6ce05bc00f2737829b1c8221174b8dfc371aaf461c47f1aee697c26",
+    "independentlyReproducedFromDriveBytes": true,
+    "decision": "Run 4 contaminated; Run 5 exact-answer-disjoint but source-document-overlapping; neither approved for candidate selection."
+  },
+  "runs": [
+    {
+      "run": 2,
+      "runId": "fresh-unified-1-run2",
+      "source": {
+        "manifest": "https://drive.google.com/file/d/1aJ2oIXoK0GPTZcMnS1fDiePOaX9VOtn0/view",
+        "samples": "https://drive.google.com/file/d/1MR3HMAa0J9w2sAdbg2Jc1L02Lqhyg_qk/view"
+      },
+      "training": {
+        "executionStatus": "completed",
+        "steps": 1476,
+        "tokensSeen": 0,
+        "finalTrainLoss": null,
+        "rawFinalTrainLoss": "NaN",
+        "heldOutLoss": 5.875432103872299,
+        "heldOutPerplexity": 356.1785335474277,
+        "checkpointSha256": "79dca1119f10ca3684580d94fc98d1340d151d4f8d4b65ce63537834d5acdcda",
+        "tokenizerSha256": "dc820bac32dd5f3bc0b47eac545d4baa33cde93da05014b2d90d0903b0c7b06c",
+        "pipelineSmokeTest": false,
+        "productionReady": false
+      },
+      "evidenceAssessment": {
+        "status": "invalid-metric-record",
+        "reasons": [
+          "The manifest reports zero tokens seen despite 1,476 completed steps.",
+          "The manifest records a non-finite final training loss (NaN).",
+          "The held-out loss/perplexity cannot repair the invalid training-metric record."
+        ]
+      },
+      "promotionEligible": false
+    },
+    {
+      "run": 4,
+      "runId": "fresh-unified-1-run4",
+      "source": {
+        "manifest": "https://drive.google.com/file/d/15W5M6xbbJOtAdTKZcOEEg_hEp7YB0x_j/view",
+        "evaluation": "https://drive.google.com/file/d/1fYQ8Ic1mEwpdZ-HoOkp1Bn7WFyflplWl/view",
+        "fingerprint": "https://drive.google.com/file/d/1gBNHM0DoCCklTANtJPvXn9Bmdw_FEI-d/view"
+      },
+      "training": {
+        "executionStatus": "completed",
+        "steps": 654,
+        "tokensSeen": 21430272,
+        "finalTrainLoss": 2.732230246067047,
+        "heldOutLoss": 3.6327612174777535,
+        "heldOutPerplexity": 37.81709380530405,
+        "checkpointSha256": "1eb0ef647755cb0d0f67d67bdedfa8a4489cb884c2584d1c6dc0d5b3c1c32538",
+        "initFromSha256": "298b558e89edab77745834389cb2b1979e632979f9be7b4adad1892c2f2fc25d",
+        "pipelineSmokeTest": false,
+        "productionReady": false
+      },
+      "evaluation": {
+        "label": "run4-leaky-reference",
+        "questions": 224,
+        "passRate": 0.20982142857142858,
+        "meanKeywordRecall": 0.23939732142857142,
+        "answerQuality": "sample-output-corruption-observed",
+        "benchmarkValidity": "contaminated-not-valid-for-candidate-selection"
+      },
+      "independentlyReproducedDataHygiene": {
+        "trainRows": 19044,
+        "validationRows": 315,
+        "trainJsonlGzSha256": "fdc6ac6029f2fc1d3e6c4534ca6ed77c8da9af25e48752e41a3c0871f329a1e2",
+        "validationJsonlGzSha256": "24cae15d69e382728742798c34ee39c810957c83aeb675729f51bed050464243",
+        "exactReferenceAnswerOverlapWithTrain": 112,
+        "exactReferenceAnswerOverlapWithValidation": 11,
+        "exactQuestionOverlapWithTrain": 0,
+        "sharedSourceDocuments": 24,
+        "evaluationSourceDocuments": 24,
+        "evaluationPromptsFromSharedSourceDocuments": 224
+      },
+      "evidenceAssessment": {
+        "status": "contaminated-reference-benchmark",
+        "reasons": [
+          "The 224-row report uses the shared benchmark SHA-256 recorded in the benchmark reconstruction.",
+          "Independent comparison against the original Run 4 training JSONL.GZ found 112 of 224 evaluation references exactly in training targets and 11 in validation targets.",
+          "Run 4's earlier 428-question audit also recorded 428 exact answer overlaps, but that earlier dataset has a different hash from the later 224-row benchmark.",
+          "The report is explicitly labelled run4-leaky-reference and sample answers contain corrupted or repetitive text.",
+          "The 47/224 pass result is contaminated and cannot be used as a generalization or candidate-selection score."
+        ]
+      },
+      "promotionEligible": false
+    },
+    {
+      "run": 5,
+      "runId": "fresh-unified-1-run5",
+      "source": {
+        "manifest": "https://drive.google.com/file/d/17AbgqudKdsDDSQ--nn-3E3QjGiKn-tkn/view",
+        "evaluation": "https://drive.google.com/file/d/1ZpWvYBI3hYBR0ZAe6a_Dn4odKPQiiCXr/view",
+        "evidenceIndex": "https://drive.google.com/file/d/1p5R77FHup5K4RFk12Rn31uVr2VBL1qYD/view"
+      },
+      "training": {
+        "executionStatus": "completed",
+        "steps": 654,
+        "tokensSeen": 21430272,
+        "finalTrainLoss": 2.925810694694519,
+        "heldOutLoss": 3.490281499665359,
+        "heldOutPerplexity": 32.79517823867461,
+        "checkpointSha256": "05b80bb2a5d39c69acd6c2c39ffd9e77c73564ee7aa16ec14200790f33ced7fb",
+        "initFromSha256": "298b558e89edab77745834389cb2b1979e632979f9be7b4adad1892c2f2fc25d",
+        "pipelineSmokeTest": false,
+        "productionReady": false
+      },
+      "evaluation": {
+        "questions": 224,
+        "passRate": 0,
+        "meanKeywordRecall": 0.032924107142857144,
+        "recallEvalFile": "/content/drive/MyDrive/FreshAI/run5/attempt-20261114-0827/data/fresh-knowledge-recall-v1.jsonl",
+        "answerQuality": "sample-output-corruption-observed",
+        "benchmarkValidity": "answer-disjoint-but-source-document-overlapping"
+      },
+      "dataHygiene": {
+        "exactOverlapAudit": "independently-reproduced-pass",
+        "auditSource": "run5-evidence-index.json plus independent raw JSONL reconstruction",
+        "independentlyReproducedInThisAudit": true,
+        "scope": "Zero exact normalized reference-answer overlap with train or validation targets and zero exact question overlap, using the original Run 5 train/validation JSONL.GZ files.",
+        "limitation": "The split is by normalized answer chunk, not by source document. 23 of 24 evaluation source documents are also present in training metadata (214 of 224 prompts). The remaining metadata-source-disjoint slice is only 10 prompts and 5 unique answers; content-level overlap outside metadata.source has not been ruled out."
+      },
+      "sourceDocumentAudit": {
+        "sharedSourceDocuments": 23,
+        "evaluationSourceDocuments": 24,
+        "promptsFromSharedSourceDocuments": 214,
+        "metadataSourceDisjointPrompts": 10,
+        "metadataSourceDisjointUniqueReferenceAnswers": 5,
+        "metadataSourceDisjointDocuments": [
+          "docs/FRESH_FLOW_MEDIA_ARCHITECTURE.md"
+        ],
+        "nearDuplicateScreen": {
+          "sameSourceEvaluationPrompts": 214,
+          "maxTokenJaccardAtLeast030": 8,
+          "maxTokenJaccardAtLeast040": 0,
+          "referenceTokenContainmentAtLeast050": 16,
+          "referenceTokenContainmentAtLeast070": 2,
+          "interpretation": "Exploratory token-set screen only; not proof of semantic leakage."
+        }
+      },
+      "evidenceIndex": {
+        "allTechnicalGatesPassed": true,
+        "scope": "The listed gates cover checkpoint, tokenizer, data-hash, leakage-audit, tensor-finiteness and manifest integrity.",
+        "taskQualityGatePassed": false,
+        "productionReady": false
+      },
+      "evidenceAssessment": {
+        "status": "answer-disjoint-source-overlapping-task-quality-failed",
+        "reasons": [
+          "The evaluation report records zero passes across 224 prompts and mean keyword recall 0.0329.",
+          "Exact answer and question overlap checks were independently reproduced from the saved raw data and found zero exact overlaps.",
+          "The benchmark is not document-disjoint: 23 of 24 evaluation source documents appear in Run 5 training metadata.",
+          "The only metadata-source-disjoint slice contains 10 prompts but only 5 unique reference answers, which is too small for a reliable standalone score.",
+          "Sample outputs are corrupted or repetitive; keyword recall does not measure semantic correctness, grounding, coherence or hallucination.",
+          "The training corpora and training notebook commits differ between Runs 4 and 5, so the 47-to-0 score change cannot be attributed solely to answer decontamination."
+        ]
+      },
+      "promotionEligible": false
+    }
+  ],
+  "crossRunRules": [
+    "Do not compare held-out loss or perplexity as generalization evidence until the evaluation data and harness are independently cleared.",
+    "Keep exact answer overlap, source-document overlap, benchmark contamination and output quality as separate evaluation gates.",
+    "A completed optimizer run or passed artifact-integrity gate does not imply capability, safety, grounding or production readiness.",
+    "Do not change decoding settings for only one checkpoint; any decoder comparison must be paired across checkpoints and fully fingerprinted.",
+    "No checkpoint may be promoted or attached to serving from this evidence audit."
+  ]
+}
