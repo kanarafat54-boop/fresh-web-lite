@@ -48,9 +48,9 @@
     "provider": "Gemini via connected Composio account",
     "model": "gemini-3.5-flash-lite",
     "role": "advisory review of supplied audit summary, not independent inspection of source files",
-    "decision": "Keep as a candidate pool until all 224 references are human-verified and the evaluation pipeline passes a known-good sanity check.",
+    "decision": "Keep as a candidate pool until all 221 selected candidate chunk records are human-reviewed, reference answers are authored/adjudicated, status classes are separated, and the evaluation pipeline passes a known-good sanity check.",
     "requirements": [
-      "Human-verify all 224 question/reference units against their source excerpts.",
+      "Human-review all 221 selected candidate chunk records and author/adjudicate question-reference units against their source excerpts.",
       "Tag proposed, pre-implementation and dated snapshot documents; evaluate these in separate sub-suites.",
       "Add unanswerable and abstention controls.",
       "Do not count two wording variants per reference as independent observations.",
