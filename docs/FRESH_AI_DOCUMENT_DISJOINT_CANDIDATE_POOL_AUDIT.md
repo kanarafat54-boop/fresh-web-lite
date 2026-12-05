@@ -8,9 +8,9 @@
 
 The audit found a promising document-disjoint candidate pool, but it is **not approved for checkpoint scoring, training selection, or promotion**.
 
-Twenty documents outside Run 5's explicit training-document allowlist were fetched from the pinned source revision. None of their paths appear in the Run 5 training-row `metadata.source` values. The candidate documents produced 316 chunks; a deterministic cap of 16 chunks per document yields 224 distinct candidate reference chunks across all 20 documents.
+Twenty documents outside Run 5's explicit training-document allowlist were fetched from the pinned source revision. None of their paths appear in the Run 5 training-row `metadata.source` values. Using the training generator's cleaning and paragraph-packing rules, the 20 candidate documents produce 308 chunks. A deterministic cap of 16 chunks per document yields 221 selected candidate chunk records.
 
-This is materially better than Run 5's previous 224 prompt rows representing only 112 unique answers from 24 documents, where 23/24 evaluation source documents also appeared in training metadata. It is still a candidate pool, not proof of semantic or pretraining independence.
+This is materially better than Run 5's previous 224 prompt rows representing only 112 unique answers from 24 documents, where 23/24 evaluation source documents also appeared in training metadata. The 221 selected records are not yet 221 independent facts: chunks from one document may be correlated. This remains a candidate pool, not proof of semantic or pretraining independence.
 
 ## Training corpus verified
 
@@ -33,31 +33,31 @@ The selected count is capped at 16 chunks per document. Shorter documents retain
 | FRESH_AI_ASTRA_ARCHITECTURE.md | 7 | 7 |
 | FRESH_AI_AGENT_ROLES.md | 4 | 4 |
 | FRESH_AI_CONTINUOUS_LEARNING_LOOP.md | 6 | 6 |
-| FRESH_AI_MULTIMODAL_CORPUS_EXPANSION.md | 8 | 8 |
+| FRESH_AI_MULTIMODAL_CORPUS_EXPANSION.md | 7 | 7 |
 | FRESH_AI_SHARED_ENGINE_FABRIC.md | 5 | 5 |
 | FRESH_RESEARCH_SEARCH_EXPERIENCE_AND_EVIDENCE_CONTRACT.md | 14 | 14 |
-| FRESH_PLATFORM_WHOLE_CAPABILITY_BASELINE.md | 19 | 16 |
-| FRESH_FLOW_UNIVERSAL_MEDIA_ARCHITECTURE.md | 50 | 16 |
+| FRESH_PLATFORM_WHOLE_CAPABILITY_BASELINE.md | 18 | 16 |
+| FRESH_FLOW_UNIVERSAL_MEDIA_ARCHITECTURE.md | 48 | 16 |
 | FRESH_DISTRIBUTED_COMPUTE_ARCHITECTURE.md | 8 | 8 |
 | FRESH_AI_COGNITIVE_DIVERSITY_AND_UNKNOWN_MINDS.md | 24 | 16 |
 | FRESH_AI_HUGGING_FACE_DATASET_CANDIDATES.md | 6 | 6 |
 | FRESH_AI_LUGANDA_CORPUS_REVIEW_20261027.md | 8 | 8 |
-| FRESH_AI_NATIVE_IMAGE_MODEL_PLAN.md | 10 | 10 |
-| FRESH_ARCHITECTURE_ADOPTION_AND_FUTURE_SYSTEMS.md | 21 | 16 |
-| FRESH_FLOW_LANDING_AND_SYSTEM_EXPERIENCE_SPEC.md | 20 | 16 |
-| FRESH_FLOW_NAVIGATION_MODEL.md | 14 | 14 |
+| FRESH_AI_NATIVE_IMAGE_MODEL_PLAN.md | 9 | 9 |
+| FRESH_ARCHITECTURE_ADOPTION_AND_FUTURE_SYSTEMS.md | 20 | 16 |
+| FRESH_FLOW_LANDING_AND_SYSTEM_EXPERIENCE_SPEC.md | 19 | 16 |
+| FRESH_FLOW_NAVIGATION_MODEL.md | 13 | 13 |
 | FRESH_FLOW_RUNTIME_FABRIC.md | 6 | 6 |
 | FRESH_PLATFORM_CONSTITUTION.md | 22 | 16 |
 | FRESH_STUDIO_FANTASY_CINEMA_ARCHITECTURE.md | 22 | 16 |
 | FRESH_AI_UI_UX_DESIGN_CONSTITUTION.md | 42 | 16 |
-| **Total** | **316** | **224** |
+| **Total** | **308** | **221** |
 
-The 224 selected chunks are the independent reference units. If two wording variants are later created for each chunk, that would produce 448 prompt rows — **not 448 independent facts**. Results must retain pairing by source chunk and be aggregated at document level as well as overall.
+The 221 selected chunks are candidate records, not adjudicated independent reference units. If two wording variants are later created for each chunk, that would produce 442 prompt rows — **not 442 independent facts**. Results must retain pairing by source chunk and be aggregated at document level as well as overall. Related chunks from the same source document may also be correlated.
 
 The deterministic selection rule sorts each document's candidate chunks by SHA-256 of `docs/<path>\n<heading>\n<chunk text>` and keeps the first 16. The selected-chunk hash manifest digest is:
 
 ```text
-66a73828ee75c5ea024eff0074e9606b127902bcc35167885ed6b8541981b5e4
+1b9b2dd298d6d1ea7811a8f6e403e3575c91efcdc8701ef2836fbf1b74e87c36
 ```
 
 Per-document source SHA-256 values and chunk counts are recorded in the JSON audit.
@@ -71,9 +71,9 @@ The following checks were run against the complete Run 5 training archive:
 | Candidate paths in the 24-file generator allowlist | 0 |
 | Candidate paths in training-row `metadata.source` | 0 |
 | Exact normalized candidate-chunk matches against training inputs or targets | 0 |
-| Candidate chunks | 316 |
-| Unique training input/target texts | 26,750 |
-| Hashed five-word-shingle comparisons | 8,453,000 |
+| Candidate chunks before per-document cap | 308 |
+| Selected candidate chunks | 221 |\n| Unique training input/target texts | 26,750 |
+| Hashed five-word-shingle comparisons | 5,911,750 |
 | Maximum five-gram containment | 0.1406 |
 | Maximum five-gram Jaccard | 0.0545 |
 | Candidate chunks with containment ≥ 0.20 | 0 |
