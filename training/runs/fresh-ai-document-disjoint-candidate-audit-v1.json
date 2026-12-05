@@ -1,0 +1,186 @@
+{
+  "schema": "fresh-ai-document-disjoint-candidate-audit-v1",
+  "status": "candidate-pool-only",
+  "source_revision": "485cd62f50b114a0de6ee4aa10966e5b2e0f25b5",
+  "training_corpus": {
+    "drive_file_id": "1oT-XGDDTa_aibn_Nfrum2t-XHnljzWCL",
+    "sha256": "9266acb220e90fb67a6e88fe0c57d8616a9c18acd447429a6f1424bd6a2c6291",
+    "rows": 17096,
+    "unique_targets": 14947,
+    "unique_inputs": 11804,
+    "allowlisted_document_count": 24
+  },
+  "candidate_selection": {
+    "document_count": 20,
+    "available_chunks": 316,
+    "max_chunks_per_document": 16,
+    "selected_unique_chunks": 224,
+    "question_variants_per_chunk": 2,
+    "resulting_question_rows_if_expanded": 448,
+    "independent_reference_units": 224,
+    "deterministic_selection": "Sort each document's candidate chunks by SHA-256 of `docs/<path>\\n<heading>\\n<chunk text>` and keep the first 16.",
+    "selected_chunk_hashes_sha256": "66a73828ee75c5ea024eff0074e9606b127902bcc35167885ed6b8541981b5e4"
+  },
+  "overlap_audit": {
+    "candidate_paths_in_training_generator_allowlist": 0,
+    "candidate_paths_in_training_metadata_source": 0,
+    "exact_normalized_chunk_matches_against_training_inputs_or_targets": 0,
+    "training_texts_compared": 26750,
+    "all_pairs_5gram_screen_pairs": 8453000,
+    "hashing_vectorizer_features": 4194304,
+    "max_5gram_containment": 0.1406,
+    "max_5gram_jaccard": 0.0545,
+    "chunks_with_5gram_containment_at_least_0_20": 0,
+    "caveat": "Hashed lexical screening only. It does not establish semantic independence, exclude paraphrase-level overlap, or rule out contamination in the base model's pretraining."
+  },
+  "futureagi": {
+    "github_sourced_agents_visible": 0,
+    "existing_dataset_id": "5d02695a-0d23-4008-ad3b-d1cdfbd4b941",
+    "groundedness_evaluation_id": "01d8cafd-dc9c-4b6d-a583-785e4e27f4c0",
+    "dataset_level_status": "Completed",
+    "row_level_metric_status": "6 of 6 rows are errors; no valid score"
+  },
+  "external_review": {
+    "provider": "Gemini via connected Composio account",
+    "model": "gemini-3.5-flash-lite",
+    "role": "advisory review of supplied audit summary, not independent inspection of source files",
+    "decision": "Keep as a candidate pool until all 224 references are human-verified and the evaluation pipeline passes a known-good sanity check.",
+    "requirements": [
+      "Human-verify all 224 question/reference units against their source excerpts.",
+      "Tag proposed, pre-implementation and dated snapshot documents; evaluate these in separate sub-suites.",
+      "Add unanswerable and abstention controls.",
+      "Do not count two wording variants per reference as independent observations.",
+      "Repair FutureAGI evaluation errors and validate with known-good and negative baselines."
+    ]
+  },
+  "documents": [
+    {
+      "path": "docs/FRESH_AI_ASTRA_ARCHITECTURE.md",
+      "sha256": "38c10e9ae6945fe7244cae989fc2430cd5b3281253495a463d8cd9b66d66b6c1",
+      "candidate_chunks": 7,
+      "selected_chunks": 7
+    },
+    {
+      "path": "docs/FRESH_AI_AGENT_ROLES.md",
+      "sha256": "a13b74f2e4149544222c87169cbf728afd20f4760b8d30c3d7c0488cb182003d",
+      "candidate_chunks": 4,
+      "selected_chunks": 4
+    },
+    {
+      "path": "docs/FRESH_AI_CONTINUOUS_LEARNING_LOOP.md",
+      "sha256": "50495b8c7b0f3291ac1c406e7d1d831ec2f4451c5ca4ff4068a43bc23152cdab",
+      "candidate_chunks": 6,
+      "selected_chunks": 6
+    },
+    {
+      "path": "docs/FRESH_AI_MULTIMODAL_CORPUS_EXPANSION.md",
+      "sha256": "072323e16da56610a5fa42e54f3e1f44ccc4d398b5bb5fd618c35b0843c15149",
+      "candidate_chunks": 8,
+      "selected_chunks": 8
+    },
+    {
+      "path": "docs/FRESH_AI_SHARED_ENGINE_FABRIC.md",
+      "sha256": "01b81c3649f014c80531b2cbaf9cf0f9bbd4978c71b789c51b0d856d9cc918b9",
+      "candidate_chunks": 5,
+      "selected_chunks": 5
+    },
+    {
+      "path": "docs/FRESH_RESEARCH_SEARCH_EXPERIENCE_AND_EVIDENCE_CONTRACT.md",
+      "sha256": "72a93f69c91c1f6eb636b20bcfe735fbab489b723dfc395940e665709dc3945d",
+      "candidate_chunks": 14,
+      "selected_chunks": 14
+    },
+    {
+      "path": "docs/FRESH_PLATFORM_WHOLE_CAPABILITY_BASELINE.md",
+      "sha256": "8efb4aa091e192d1eee3196b3a0283999e3f973c2d5c11e38aeed6fca5db73c2",
+      "candidate_chunks": 19,
+      "selected_chunks": 16
+    },
+    {
+      "path": "docs/FRESH_FLOW_UNIVERSAL_MEDIA_ARCHITECTURE.md",
+      "sha256": "1a709f25e04276f42b778a38e0a50567062a85ca17b265b5fde350475be0a61a",
+      "candidate_chunks": 50,
+      "selected_chunks": 16
+    },
+    {
+      "path": "docs/FRESH_DISTRIBUTED_COMPUTE_ARCHITECTURE.md",
+      "sha256": "9eea41e14590153163ec6214f1f3d7460d884daf5ef30d470706f0beacb8b842",
+      "candidate_chunks": 8,
+      "selected_chunks": 8
+    },
+    {
+      "path": "docs/FRESH_AI_COGNITIVE_DIVERSITY_AND_UNKNOWN_MINDS.md",
+      "sha256": "de0cf7e500ba7bb9b96baebe2e2f8badd817616ef565be6abe5186f43f0a81fb",
+      "candidate_chunks": 24,
+      "selected_chunks": 16
+    },
+    {
+      "path": "docs/FRESH_AI_HUGGING_FACE_DATASET_CANDIDATES.md",
+      "sha256": "48564f435961b8b30f22e047d8d40bdb5eef9993b4402ef685ffc69773e522cc",
+      "candidate_chunks": 6,
+      "selected_chunks": 6
+    },
+    {
+      "path": "docs/FRESH_AI_LUGANDA_CORPUS_REVIEW_20261027.md",
+      "sha256": "819d17f3ecb221e63c560076b70c477560d9d49b57320f0e2948180de7942946",
+      "candidate_chunks": 8,
+      "selected_chunks": 8
+    },
+    {
+      "path": "docs/FRESH_AI_NATIVE_IMAGE_MODEL_PLAN.md",
+      "sha256": "da3b0eb19cee51c1d4b62351a5509ef0b5bcb57871d12789c58ca02930f6b5f6",
+      "candidate_chunks": 10,
+      "selected_chunks": 10
+    },
+    {
+      "path": "docs/FRESH_ARCHITECTURE_ADOPTION_AND_FUTURE_SYSTEMS.md",
+      "sha256": "2e555aa9f85bc26ce824ad9cb480676ed85d34bb01459a36ac1eecf05b6ad9ba",
+      "candidate_chunks": 21,
+      "selected_chunks": 16
+    },
+    {
+      "path": "docs/FRESH_FLOW_LANDING_AND_SYSTEM_EXPERIENCE_SPEC.md",
+      "sha256": "6be54c19638dec24176aa83b9990829eef70ba35d6d9b873a746ac785f5d1557",
+      "candidate_chunks": 20,
+      "selected_chunks": 16
+    },
+    {
+      "path": "docs/FRESH_FLOW_NAVIGATION_MODEL.md",
+      "sha256": "6efb940e5e75bad7eb468d92aef86f14de16b9b62daa8db41b3acb4e4c075c06",
+      "candidate_chunks": 14,
+      "selected_chunks": 14
+    },
+    {
+      "path": "docs/FRESH_FLOW_RUNTIME_FABRIC.md",
+      "sha256": "d2f76498c983b783f69e2372d4f7fdb4bd5b97a8e03d0c945a0445802d369a24",
+      "candidate_chunks": 6,
+      "selected_chunks": 6
+    },
+    {
+      "path": "docs/FRESH_PLATFORM_CONSTITUTION.md",
+      "sha256": "6e01dca82613144b4a859017fc4286f353573349ae6453d9cf4f5110d2d8490e",
+      "candidate_chunks": 22,
+      "selected_chunks": 16
+    },
+    {
+      "path": "docs/FRESH_STUDIO_FANTASY_CINEMA_ARCHITECTURE.md",
+      "sha256": "5f4d35b3f448a5b38df7380226162aad654004c1ebf594138ad2aa3f9cfe0441",
+      "candidate_chunks": 22,
+      "selected_chunks": 16
+    },
+    {
+      "path": "docs/FRESH_AI_UI_UX_DESIGN_CONSTITUTION.md",
+      "sha256": "16cc48923ae8a41ff9bb0d92250b0bc195197c8825818ab063c6b4bfb4630307",
+      "candidate_chunks": 42,
+      "selected_chunks": 16
+    }
+  ],
+  "promotion": {
+    "benchmark_ready": false,
+    "candidate_selection_allowed": false,
+    "training_run_authorized": false,
+    "checkpoint_promotion_allowed": false,
+    "runtime_switch_allowed": false,
+    "production_changes_allowed": false
+  }
+}
