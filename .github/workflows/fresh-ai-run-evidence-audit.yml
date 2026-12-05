@@ -6,16 +6,26 @@ on:
     paths:
       - "training/runs/fresh-unified-1-runs-2-9-audit-v1.json"
       - "training/runs/fresh-unified-1-run4-run5-benchmark-audit-v1.json"
+      - "training/runs/colab-experiment-registry-v1.json"
+      - "training/runs/fresh-ai-document-disjoint-candidate-audit-v1.json"
       - "training/audit_fresh_run_evidence.py"
+      - "training/validate_fresh_ai_candidate_pool.py"
       - "training/test_fresh_run_evidence_audit.py"
+      - "scripts/verify-fresh-ai-colab-experiments.mjs"
+      - "src/core/fresh-ai/FreshAIColabExperimentRegistry.ts"
       - ".github/workflows/fresh-ai-run-evidence-audit.yml"
   pull_request:
     branches: [main]
     paths:
       - "training/runs/fresh-unified-1-runs-2-9-audit-v1.json"
       - "training/runs/fresh-unified-1-run4-run5-benchmark-audit-v1.json"
+      - "training/runs/colab-experiment-registry-v1.json"
+      - "training/runs/fresh-ai-document-disjoint-candidate-audit-v1.json"
       - "training/audit_fresh_run_evidence.py"
+      - "training/validate_fresh_ai_candidate_pool.py"
       - "training/test_fresh_run_evidence_audit.py"
+      - "scripts/verify-fresh-ai-colab-experiments.mjs"
+      - "src/core/fresh-ai/FreshAIColabExperimentRegistry.ts"
       - ".github/workflows/fresh-ai-run-evidence-audit.yml"
   workflow_dispatch:
 
@@ -31,7 +41,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
       - name: Run deterministic evidence consistency tests
         run: python3 -m unittest training.test_fresh_run_evidence_audit
-      - name: Print evidence audit status
+      - name: Validate document-disjoint candidate pool
+        run: python3 training/validate_fresh_ai_candidate_pool.py
+      - name: Verify Colab experiment registry and runtime mirror
+        run: node scripts/verify-fresh-ai-colab-experiments.mjs
+      - name: Print historical evidence audit status
         run: python3 training/audit_fresh_run_evidence.py
