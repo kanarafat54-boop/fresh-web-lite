@@ -21,7 +21,8 @@
     "deterministic_selection": "Sort each document's candidate chunks by SHA-256 of `docs/<path>\\n<heading>\\n<chunk text>` and keep the first 16.",
     "selected_chunk_hashes_sha256": "1b9b2dd298d6d1ea7811a8f6e403e3575c91efcdc8701ef2836fbf1b74e87c36",
     "unit_note": "Selected chunks are candidate records, not yet human-adjudicated independent facts; multiple chunks from one source document may be correlated.",
-    "chunking": "Replicated the training generator's cleaning and packing rules for candidate docs: split at H1-H3 headings; remove fenced code blocks and config-like lines; strip Markdown; pack paragraph text into chunks up to 1,100 characters; drop chunks shorter than 120 characters."
+    "chunking": "Replicated the training generator's cleaning and packing rules for candidate docs: split at H1-H3 headings; remove fenced code blocks and config-like lines; strip Markdown; pack paragraph text into chunks up to 1,100 characters; drop chunks shorter than 120 characters.",
+    "selection_cap_note": "The per-document cap is a deterministic SHA-256 ordering rule, not a quality ranking or a guarantee of semantic coverage; review selection bias and chunk coverage before finalizing."
   },
   "overlap_audit": {
     "candidate_paths_in_training_generator_allowlist": 0,
@@ -40,7 +41,8 @@
     "existing_dataset_id": "5d02695a-0d23-4008-ad3b-d1cdfbd4b941",
     "groundedness_evaluation_id": "01d8cafd-dc9c-4b6d-a583-785e4e27f4c0",
     "dataset_level_status": "Completed",
-    "row_level_metric_status": "6 of 6 rows are errors; no valid score"
+    "row_level_metric_status": "6 of 6 rows are errors; no valid score",
+    "github_source_agent_note": "Zero GitHub-sourced agents are visible in the current FutureAGI listing; this does not by itself prove the account connection failed, but repository/agent discovery is not verified."
   },
   "external_review": {
     "provider": "Gemini via connected Composio account",
@@ -52,8 +54,12 @@
       "Tag proposed, pre-implementation and dated snapshot documents; evaluate these in separate sub-suites.",
       "Add unanswerable and abstention controls.",
       "Do not count two wording variants per reference as independent observations.",
-      "Repair FutureAGI evaluation errors and validate with known-good and negative baselines."
-    ]
+      "Repair FutureAGI evaluation errors and validate with known-good and negative baselines.",
+      "Human-check whether cleaning and paragraph packing removed technical details needed to answer questions.",
+      "Check whether the deterministic 16-chunk cap creates section or content-selection bias within longer documents.",
+      "Perform a semantic nearest-neighbor or embedding-space contamination screen against training texts before claiming stronger decontamination."
+    ],
+    "updated_review_conclusion": "Remain candidate-pool-only. The updated reviewer flagged possible context loss from cleaning, arbitrary cap bias, small document-level sample size, and the need for semantic-neighbor screening."
   },
   "documents": [
     {
