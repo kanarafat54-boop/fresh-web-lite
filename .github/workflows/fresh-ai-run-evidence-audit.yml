@@ -2,7 +2,6 @@ name: Fresh AI run evidence audit
 
 on:
   push:
-    branches: [main]
     paths:
       - "training/runs/fresh-unified-1-runs-2-9-audit-v1.json"
       - "training/runs/fresh-unified-1-run4-run5-benchmark-audit-v1.json"
