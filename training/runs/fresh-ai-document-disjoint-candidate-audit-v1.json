@@ -12,21 +12,23 @@
   },
   "candidate_selection": {
     "document_count": 20,
-    "available_chunks": 316,
+    "available_chunks": 308,
     "max_chunks_per_document": 16,
-    "selected_unique_chunks": 224,
+    "selected_unique_chunks": 221,
     "question_variants_per_chunk": 2,
-    "resulting_question_rows_if_expanded": 448,
-    "independent_reference_units": 224,
+    "resulting_question_rows_if_expanded": 442,
+    "independent_reference_units": null,
     "deterministic_selection": "Sort each document's candidate chunks by SHA-256 of `docs/<path>\\n<heading>\\n<chunk text>` and keep the first 16.",
-    "selected_chunk_hashes_sha256": "66a73828ee75c5ea024eff0074e9606b127902bcc35167885ed6b8541981b5e4"
+    "selected_chunk_hashes_sha256": "1b9b2dd298d6d1ea7811a8f6e403e3575c91efcdc8701ef2836fbf1b74e87c36",
+    "unit_note": "Selected chunks are candidate records, not yet human-adjudicated independent facts; multiple chunks from one source document may be correlated.",
+    "chunking": "Replicated the training generator's cleaning and packing rules for candidate docs: split at H1-H3 headings; remove fenced code blocks and config-like lines; strip Markdown; pack paragraph text into chunks up to 1,100 characters; drop chunks shorter than 120 characters."
   },
   "overlap_audit": {
     "candidate_paths_in_training_generator_allowlist": 0,
     "candidate_paths_in_training_metadata_source": 0,
     "exact_normalized_chunk_matches_against_training_inputs_or_targets": 0,
     "training_texts_compared": 26750,
-    "all_pairs_5gram_screen_pairs": 8453000,
+    "all_pairs_5gram_screen_pairs": 5911750,
     "hashing_vectorizer_features": 4194304,
     "max_5gram_containment": 0.1406,
     "max_5gram_jaccard": 0.0545,
@@ -75,8 +77,8 @@
     {
       "path": "docs/FRESH_AI_MULTIMODAL_CORPUS_EXPANSION.md",
       "sha256": "072323e16da56610a5fa42e54f3e1f44ccc4d398b5bb5fd618c35b0843c15149",
-      "candidate_chunks": 8,
-      "selected_chunks": 8
+      "candidate_chunks": 7,
+      "selected_chunks": 7
     },
     {
       "path": "docs/FRESH_AI_SHARED_ENGINE_FABRIC.md",
@@ -93,13 +95,13 @@
     {
       "path": "docs/FRESH_PLATFORM_WHOLE_CAPABILITY_BASELINE.md",
       "sha256": "8efb4aa091e192d1eee3196b3a0283999e3f973c2d5c11e38aeed6fca5db73c2",
-      "candidate_chunks": 19,
+      "candidate_chunks": 18,
       "selected_chunks": 16
     },
     {
       "path": "docs/FRESH_FLOW_UNIVERSAL_MEDIA_ARCHITECTURE.md",
       "sha256": "1a709f25e04276f42b778a38e0a50567062a85ca17b265b5fde350475be0a61a",
-      "candidate_chunks": 50,
+      "candidate_chunks": 48,
       "selected_chunks": 16
     },
     {
@@ -129,26 +131,26 @@
     {
       "path": "docs/FRESH_AI_NATIVE_IMAGE_MODEL_PLAN.md",
       "sha256": "da3b0eb19cee51c1d4b62351a5509ef0b5bcb57871d12789c58ca02930f6b5f6",
-      "candidate_chunks": 10,
-      "selected_chunks": 10
+      "candidate_chunks": 9,
+      "selected_chunks": 9
     },
     {
       "path": "docs/FRESH_ARCHITECTURE_ADOPTION_AND_FUTURE_SYSTEMS.md",
       "sha256": "2e555aa9f85bc26ce824ad9cb480676ed85d34bb01459a36ac1eecf05b6ad9ba",
-      "candidate_chunks": 21,
+      "candidate_chunks": 20,
       "selected_chunks": 16
     },
     {
       "path": "docs/FRESH_FLOW_LANDING_AND_SYSTEM_EXPERIENCE_SPEC.md",
       "sha256": "6be54c19638dec24176aa83b9990829eef70ba35d6d9b873a746ac785f5d1557",
-      "candidate_chunks": 20,
+      "candidate_chunks": 19,
       "selected_chunks": 16
     },
     {
       "path": "docs/FRESH_FLOW_NAVIGATION_MODEL.md",
       "sha256": "6efb940e5e75bad7eb468d92aef86f14de16b9b62daa8db41b3acb4e4c075c06",
-      "candidate_chunks": 14,
-      "selected_chunks": 14
+      "candidate_chunks": 13,
+      "selected_chunks": 13
     },
     {
       "path": "docs/FRESH_FLOW_RUNTIME_FABRIC.md",
