@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "training/runs/fresh-unified-1-runs-2-9-audit-v1.json"
+      - "training/runs/fresh-unified-1-run4-run5-benchmark-audit-v1.json"
       - "training/audit_fresh_run_evidence.py"
       - "training/test_fresh_run_evidence_audit.py"
       - ".github/workflows/fresh-ai-run-evidence-audit.yml"
@@ -12,6 +13,7 @@ on:
     branches: [main]
     paths:
       - "training/runs/fresh-unified-1-runs-2-9-audit-v1.json"
+      - "training/runs/fresh-unified-1-run4-run5-benchmark-audit-v1.json"
       - "training/audit_fresh_run_evidence.py"
       - "training/test_fresh_run_evidence_audit.py"
       - ".github/workflows/fresh-ai-run-evidence-audit.yml"

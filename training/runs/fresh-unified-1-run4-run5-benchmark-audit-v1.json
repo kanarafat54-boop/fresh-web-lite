@@ -1,0 +1,205 @@
+{
+  "schema": "fresh-ai-run4-run5-benchmark-audit-v1",
+  "status": "reconstructed-from-original-drive-artifacts",
+  "decision": {
+    "run4CandidateSelectionAllowed": false,
+    "run5CandidateSelectionAllowed": false,
+    "trainingRunAuthorizedByThisAudit": false,
+    "checkpointPromotionAllowed": false,
+    "runtimeSwitchAllowed": false
+  },
+  "method": {
+    "artifacts": "Original Google Drive benchmark JSONL, training/validation JSONL.GZ, evaluation reports, fingerprints and Colab notebooks",
+    "byteVerification": "Downloaded original bytes and independently computed SHA-256; compressed training files were decompressed and parsed as JSONL",
+    "overlapNormalization": "Remove Per docs citation prefix; Unicode NFKC; case-fold; collapse whitespace",
+    "sourceDocumentCheck": "Compare evaluation source paths with training-row metadata.source; metadata-level check only",
+    "similarityScreen": "Token-set Jaccard and reference-token containment against training targets from the same metadata.source; exploratory screen, not proof of semantic leakage"
+  },
+  "benchmark": {
+    "fileName": "fresh-knowledge-recall-v1.jsonl",
+    "driveCopies": [
+      "https://drive.google.com/file/d/1fimujRPisV2GIuO4D9Rvr_ImaT9k5wRI/view",
+      "https://drive.google.com/file/d/1f0SjoMFlJbsXU5Q7kdEt2xC3zt2OlFVx/view"
+    ],
+    "bytes": 215030,
+    "sha256": "5b032f54e6ce05bc00f2737829b1c8221174b8dfc371aaf461c47f1aee697c26",
+    "rows": 224,
+    "uniqueReferenceAnswers": 112,
+    "questionTemplates": 2,
+    "rowsPerTemplate": {
+      "0": 112,
+      "1": 112
+    },
+    "sourceDocumentCount": 24,
+    "reportPath": "/content/drive/MyDrive/FreshAI/run5/attempt-20261114-0827/data/fresh-knowledge-recall-v1.jsonl",
+    "conclusion": "Runs 4 and 5 used byte-identical copies of the same 224-row benchmark."
+  },
+  "evaluator": {
+    "sourceCommit": "485cd62f50b114a0de6ee4aa10966e5b2e0f25b5",
+    "scriptPath": "training/eval_fresh_model.py",
+    "scriptGitBlobSha1": "074770623235cc8ec3ae36015173b29ddc2f2771",
+    "generation": {
+      "strategy": "greedy_argmax",
+      "maxNewTokens": 120,
+      "sequenceLength": 1024,
+      "limitRecall": 0,
+      "perGroupLimit": 100,
+      "note": "Same evaluator commit and defaults for both reports. The saved fingerprint files do not explicitly record maxNewTokens, sequenceLength or decoding strategy."
+    },
+    "metric": {
+      "name": "keyword recall",
+      "passThreshold": "At least 50% of row keywords",
+      "limitations": [
+        "Does not measure semantic correctness or factual support.",
+        "Can false-fail correct paraphrases and synonyms.",
+        "Can false-pass incoherent or hallucinated text containing keywords.",
+        "The 224 prompt rows represent only 112 unique reference answers; the two template rows per answer are paired, not independent facts."
+      ]
+    }
+  },
+  "run4": {
+    "notebook": "https://colab.research.google.com/drive/1D_OnFwm0Rjn32oRnBw0pTE90399xO35E",
+    "trainingCommit": "6d3dfbfdea8f7a103cb54e43661deac3bda71f69",
+    "trainingRecipe": "training/mix_recipe_sft_v1.json",
+    "trainJsonlGz": {
+      "driveFile": "https://drive.google.com/file/d/1sq7YOrRRtbwPoHbGWYeEwjI_3lJL2a43/view",
+      "sha256": "fdc6ac6029f2fc1d3e6c4534ca6ed77c8da9af25e48752e41a3c0871f329a1e2",
+      "rows": 19044
+    },
+    "validationJsonlGz": {
+      "driveFile": "https://drive.google.com/file/d/1TywmUpKV9tMoRAXqtNfU2zKtQMLwpGpx/view",
+      "sha256": "24cae15d69e382728742798c34ee39c810957c83aeb675729f51bed050464243",
+      "rows": 315
+    },
+    "report": {
+      "driveFile": "https://drive.google.com/file/d/1fYQ8Ic1mEwpdZ-HoOkp1Bn7WFyflplWl/view",
+      "sha256": "9f7c92ec21d0ee9b1ecb60284e8111b4e15857301122deeee363b81bb2043e7f",
+      "label": "run4-leaky-reference",
+      "checkpointSha256": "1eb0ef647755cb0d0f67d67bdedfa8a4489cb884c2584d1c6dc0d5b3c1c32538",
+      "questions": 224,
+      "passed": 47,
+      "passRate": 0.20982142857142858,
+      "meanKeywordRecall": 0.23939732142857142
+    },
+    "fingerprint": {
+      "driveFile": "https://drive.google.com/file/d/1gBNHM0DoCCklTANtJPvXn9Bmdw_FEI-d/view",
+      "sha256": "e4696c062aa41652d79cd7c6c1beadc064209cd82f36c66a6346035665595b37",
+      "evaluationCommit": "485cd62f50b114a0de6ee4aa10966e5b2e0f25b5",
+      "recallSha256": "5b032f54e6ce05bc00f2737829b1c8221174b8dfc371aaf461c47f1aee697c26",
+      "validationSha256": "0fffea314f4765b85e4f5e06b659cf26e8aa0c8ce9c6717d0e3ac78d4787e446",
+      "tokenizerSha256": "dc820bac32dd5f3bc0b47eac545d4baa33cde93da05014b2d90d0903b0c7b06c",
+      "modelSpecSha256": "0296b679c303c2c0d3f000ef40c26ffdfb852cbfd5f51afe7ee7c5e68bc4319f"
+    },
+    "independentlyReproducedOverlap": {
+      "exactReferenceOverlapWithTrain": 112,
+      "exactReferenceOverlapWithValidation": 11,
+      "exactQuestionOverlapWithTrain": 0,
+      "sharedSourceDocuments": 24,
+      "evaluationSourceDocuments": 24,
+      "evaluationPromptsFromSharedSourceDocuments": 224
+    },
+    "olderNotebookAudit": {
+      "driveFile": "https://drive.google.com/file/d/1gCbM10t3Pvr2POKdmhbuTjUzJQoR7h8x/view",
+      "evaluationQuestions": 428,
+      "exactReferenceAnswerOverlap": 428,
+      "recallEvalSha256": "d6878f4d17998c1de0d43e3181165b0d824ff71636637e1faeb8bb25347d677f",
+      "note": "This was an earlier 428-question set, distinct from the later shared 224-row benchmark used in eval-run4.json and eval-run5.json."
+    },
+    "assessment": "Contaminated benchmark. The later 224-row report has 112 exact reference answers in Run 4 training targets and 11 in validation. Its 47/224 score is not a valid generalization or candidate-selection result."
+  },
+  "run5": {
+    "notebook": "https://colab.research.google.com/drive/12KDqYMj7ocq2HN0MljmQM94VZ4a18gRB",
+    "trainingCommit": "485cd62f50b114a0de6ee4aa10966e5b2e0f25b5",
+    "generator": {
+      "scriptPath": "scripts/generate-fresh-knowledge-sft.mjs",
+      "gitBlobSha1": "45b44ce307e58f20186fd16da287c8f1eceb2515",
+      "method": "Deterministically split normalized answer content by a 50% SHA-256 threshold before generating six training templates and two evaluation templates."
+    },
+    "trainJsonlGz": {
+      "driveFile": "https://drive.google.com/file/d/1oT-XGDDTa_aibn_Nfrum2t-XHnljzWCL/view",
+      "sha256": "9266acb220e90fb67a6e88fe0c57d8616a9c18acd447429a6f1424bd6a2c6291",
+      "rows": 17096
+    },
+    "validationJsonlGz": {
+      "driveFile": "https://drive.google.com/file/d/13hnCEu2au_wEOX3X-eU1cEAXzm8Zklgk/view",
+      "sha256": "0fffea314f4765b85e4f5e06b659cf26e8aa0c8ce9c6717d0e3ac78d4787e446",
+      "rows": 277
+    },
+    "freshDocsQaSource": {
+      "driveFile": "https://drive.google.com/file/d/1SiPqRbM47zfY0jOrRFEVEixsi92YI8h4/view",
+      "sha256": "da264b9cf517e00d383783b881275755da0395019fcb55a9a0c19b2bddfbbb22",
+      "rows": 618
+    },
+    "report": {
+      "driveFile": "https://drive.google.com/file/d/1ZpWvYBI3hYBR0ZAe6a_Dn4odKPQiiCXr/view",
+      "sha256": "c15fdefbbed932f74c3c7308659cc978db52eb1d1fb7d7b396614df500a4c298",
+      "label": "run5-candidate",
+      "checkpointSha256": "05b80bb2a5d39c69acd6c2c39ffd9e77c73564ee7aa16ec14200790f33ced7fb",
+      "questions": 224,
+      "passed": 0,
+      "passRate": 0,
+      "meanKeywordRecall": 0.032924107142857144
+    },
+    "fingerprint": {
+      "driveFile": "https://drive.google.com/file/d/1h9qqdCXYt2seDD3IBq9K4JFVwaS-yO4A/view",
+      "sha256": "86a4f61ee2a84633319d81c03060c5d4b9541ef1623625eab39c1bbe7e71fe19",
+      "evaluationCommit": "485cd62f50b114a0de6ee4aa10966e5b2e0f25b5",
+      "recallSha256": "5b032f54e6ce05bc00f2737829b1c8221174b8dfc371aaf461c47f1aee697c26",
+      "validationSha256": "0fffea314f4765b85e4f5e06b659cf26e8aa0c8ce9c6717d0e3ac78d4787e446",
+      "tokenizerSha256": "dc820bac32dd5f3bc0b47eac545d4baa33cde93da05014b2d90d0903b0c7b06c",
+      "modelSpecSha256": "0296b679c303c2c0d3f000ef40c26ffdfb852cbfd5f51afe7ee7c5e68bc4319f"
+    },
+    "independentlyReproducedOverlap": {
+      "exactReferenceOverlapWithTrain": 0,
+      "exactReferenceOverlapWithValidation": 0,
+      "exactQuestionOverlapWithTrain": 0,
+      "sharedSourceDocuments": 23,
+      "evaluationSourceDocuments": 24,
+      "evaluationPromptsFromSharedSourceDocuments": 214,
+      "metadataSourceDisjointPrompts": 10,
+      "metadataSourceDisjointUniqueReferenceAnswers": 5,
+      "metadataSourceDisjointDocuments": [
+        "docs/FRESH_FLOW_MEDIA_ARCHITECTURE.md"
+      ],
+      "sameSourceSimilarityScreen": {
+        "evaluationPromptsWithSameSourceTrainingCandidates": 214,
+        "maxTokenJaccardAtLeast030": 8,
+        "maxTokenJaccardAtLeast040": 0,
+        "referenceTokenContainmentAtLeast050": 16,
+        "referenceTokenContainmentAtLeast070": 2,
+        "note": "Exploratory same-source token-set screen; it flags possible shared content but does not establish semantic leakage."
+      }
+    },
+    "assessment": "Exact-answer-disjoint from the saved train and validation targets, but not document-disjoint. It is an internal held-out-chunk benchmark over largely shared source documents, not a clean unseen-document generalization benchmark. The report records 0/224 and sample output corruption."
+  },
+  "comparisonCaveats": [
+    "The evaluation reports use the same benchmark bytes, evaluation script commit, tokenizer, model specification and validation hash; the checkpoint is the main report-level difference.",
+    "The training corpora and training notebook commits differ between Runs 4 and 5, so the 47-to-0 score change cannot be attributed solely to answer decontamination.",
+    "Run 4's own training validation data hash differs from the shared evaluation report validation hash; the two reports use the same later validation file for their per-group evaluation, but the original manifest held-out losses are from each run's own training validation data.",
+    "The evaluator fingerprint does not explicitly record decoding strategy, max_new_tokens or sequence length, even though these defaults can be recovered from the pinned evaluator source.",
+    "Keyword pass rate is not a semantic, groundedness, coherence, safety or hallucination metric."
+  ],
+  "nextSteps": [
+    "Build a document-disjoint benchmark from source documents absent from all training sources; the current metadata-source-disjoint slice is only 10 prompts and 5 unique answers, too small for a reliable score.",
+    "Run a source-content and chunk-overlap audit, including exact, normalized, sliding-window n-gram and near-duplicate checks across all train inputs and targets.",
+    "Measure the two prompt templates separately and retain paired per-answer results.",
+    "Add deterministic output-quality gates for empty, truncated, malformed, prompt-echoed and repetitive outputs.",
+    "Re-evaluate existing checkpoints with one locked, fully fingerprinted decoding configuration; do not change sampling settings for only one checkpoint.",
+    "Use semantic or LLM judging only after deterministic checks, with human adjudication and retained raw outputs."
+  ],
+  "externalReview": {
+    "provider": "Gemini via connected Google/Composio account",
+    "model": "gemini-3.5-flash-lite",
+    "role": "advisory independent review",
+    "conclusion": "Agreed that Run 4 is contaminated, Run 5 is exact-answer-disjoint but source-document-overlapping, and the keyword pass rate is insufficient by itself.",
+    "adoptedRecommendations": [
+      "Document-disjoint evaluation",
+      "Near-duplicate and chunk-overlap screening",
+      "Template sensitivity analysis",
+      "Output-quality checks"
+    ],
+    "notAdoptedWithoutPairedTesting": [
+      "Changing greedy decoding to stochastic sampling for only one checkpoint; any decoding change must be applied identically to all checkpoints in a controlled paired evaluation."
+    ]
+  }
+}

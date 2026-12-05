@@ -7,12 +7,19 @@
     "productionReady": false
   },
   "policy": {
-    "sourceOfTruth": "Original Google Drive manifests and evaluation reports",
+    "sourceOfTruth": "Original Google Drive manifests, training corpora, evaluation reports and fingerprints",
     "checkpointBinariesCommitted": false,
     "checkpointBinariesIndependentlyRehashedInThisAudit": false,
     "promotionAllowed": false,
     "runtimeSwitchAllowed": false,
-    "note": "This audit records source-reported evidence and its limitations. It is not a new model evaluation or training run."
+    "note": "This audit records source-reported evidence and independently reconstructed Run 4/5 benchmark overlaps. It is not a new model evaluation or training run."
+  },
+  "benchmarkAudit": {
+    "file": "fresh-unified-1-run4-run5-benchmark-audit-v1.json",
+    "schema": "fresh-ai-run4-run5-benchmark-audit-v1",
+    "benchmarkSha256": "5b032f54e6ce05bc00f2737829b1c8221174b8dfc371aaf461c47f1aee697c26",
+    "independentlyReproducedFromDriveBytes": true,
+    "decision": "Run 4 contaminated; Run 5 exact-answer-disjoint but source-document-overlapping; neither approved for candidate selection."
   },
   "runs": [
     {
@@ -71,14 +78,28 @@
         "passRate": 0.20982142857142858,
         "meanKeywordRecall": 0.23939732142857142,
         "answerQuality": "sample-output-corruption-observed",
-        "benchmarkValidity": "invalid-for-candidate-selection"
+        "benchmarkValidity": "contaminated-not-valid-for-candidate-selection"
+      },
+      "independentlyReproducedDataHygiene": {
+        "trainRows": 19044,
+        "validationRows": 315,
+        "trainJsonlGzSha256": "fdc6ac6029f2fc1d3e6c4534ca6ed77c8da9af25e48752e41a3c0871f329a1e2",
+        "validationJsonlGzSha256": "24cae15d69e382728742798c34ee39c810957c83aeb675729f51bed050464243",
+        "exactReferenceAnswerOverlapWithTrain": 112,
+        "exactReferenceAnswerOverlapWithValidation": 11,
+        "exactQuestionOverlapWithTrain": 0,
+        "sharedSourceDocuments": 24,
+        "evaluationSourceDocuments": 24,
+        "evaluationPromptsFromSharedSourceDocuments": 224
       },
       "evidenceAssessment": {
-        "status": "leaky-reference-only",
+        "status": "contaminated-reference-benchmark",
         "reasons": [
-          "The original evaluation report labels this run run4-leaky-reference.",
-          "The report's sample answers contain corrupted or repetitive text.",
-          "Do not use its recall result as a valid candidate-selection benchmark."
+          "The 224-row report uses the shared benchmark SHA-256 recorded in the benchmark reconstruction.",
+          "Independent comparison against the original Run 4 training JSONL.GZ found 112 of 224 evaluation references exactly in training targets and 11 in validation targets.",
+          "Run 4's earlier 428-question audit also recorded 428 exact answer overlaps, but that earlier dataset has a different hash from the later 224-row benchmark.",
+          "The report is explicitly labelled run4-leaky-reference and sample answers contain corrupted or repetitive text.",
+          "The 47/224 pass result is contaminated and cannot be used as a generalization or candidate-selection score."
         ]
       },
       "promotionEligible": false
@@ -109,14 +130,32 @@
         "meanKeywordRecall": 0.032924107142857144,
         "recallEvalFile": "/content/drive/MyDrive/FreshAI/run5/attempt-20261114-0827/data/fresh-knowledge-recall-v1.jsonl",
         "answerQuality": "sample-output-corruption-observed",
-        "benchmarkValidity": "not-cleared"
+        "benchmarkValidity": "answer-disjoint-but-source-document-overlapping"
       },
       "dataHygiene": {
-        "exactOverlapAudit": "reported-pass",
-        "auditSource": "run5-evidence-index.json",
-        "independentlyReproducedInThisAudit": false,
-        "scope": "The evidence index reports zero exact answer, validation-answer and question overlaps for its audited artifacts.",
-        "limitation": "An exact-overlap pass does not prove benchmark independence, semantic decontamination, correct prompt formatting, or useful generation."
+        "exactOverlapAudit": "independently-reproduced-pass",
+        "auditSource": "run5-evidence-index.json plus independent raw JSONL reconstruction",
+        "independentlyReproducedInThisAudit": true,
+        "scope": "Zero exact normalized reference-answer overlap with train or validation targets and zero exact question overlap, using the original Run 5 train/validation JSONL.GZ files.",
+        "limitation": "The split is by normalized answer chunk, not by source document. 23 of 24 evaluation source documents are also present in training metadata (214 of 224 prompts). The remaining metadata-source-disjoint slice is only 10 prompts and 5 unique answers; content-level overlap outside metadata.source has not been ruled out."
+      },
+      "sourceDocumentAudit": {
+        "sharedSourceDocuments": 23,
+        "evaluationSourceDocuments": 24,
+        "promptsFromSharedSourceDocuments": 214,
+        "metadataSourceDisjointPrompts": 10,
+        "metadataSourceDisjointUniqueReferenceAnswers": 5,
+        "metadataSourceDisjointDocuments": [
+          "docs/FRESH_FLOW_MEDIA_ARCHITECTURE.md"
+        ],
+        "nearDuplicateScreen": {
+          "sameSourceEvaluationPrompts": 214,
+          "maxTokenJaccardAtLeast030": 8,
+          "maxTokenJaccardAtLeast040": 0,
+          "referenceTokenContainmentAtLeast050": 16,
+          "referenceTokenContainmentAtLeast070": 2,
+          "interpretation": "Exploratory token-set screen only; not proof of semantic leakage."
+        }
       },
       "evidenceIndex": {
         "allTechnicalGatesPassed": true,
@@ -125,12 +164,14 @@
         "productionReady": false
       },
       "evidenceAssessment": {
-        "status": "technical-integrity-reported-task-quality-failed",
+        "status": "answer-disjoint-source-overlapping-task-quality-failed",
         "reasons": [
-          "The evaluation report records zero passes across 224 recall questions.",
-          "The report's sample answers contain corrupted or repetitive text.",
-          "The evidence index's allGatesPassed flag refers to its enumerated integrity and manifest checks; it does not establish task quality or production readiness.",
-          "Run 4 and Run 5 reference the same recall-evaluation file path; confirm the exact benchmark bytes and evaluation harness version before making comparative claims."
+          "The evaluation report records zero passes across 224 prompts and mean keyword recall 0.0329.",
+          "Exact answer and question overlap checks were independently reproduced from the saved raw data and found zero exact overlaps.",
+          "The benchmark is not document-disjoint: 23 of 24 evaluation source documents appear in Run 5 training metadata.",
+          "The only metadata-source-disjoint slice contains 10 prompts but only 5 unique reference answers, which is too small for a reliable standalone score.",
+          "Sample outputs are corrupted or repetitive; keyword recall does not measure semantic correctness, grounding, coherence or hallucination.",
+          "The training corpora and training notebook commits differ between Runs 4 and 5, so the 47-to-0 score change cannot be attributed solely to answer decontamination."
         ]
       },
       "promotionEligible": false
@@ -138,8 +179,9 @@
   ],
   "crossRunRules": [
     "Do not compare held-out loss or perplexity as generalization evidence until the evaluation data and harness are independently cleared.",
-    "Keep training/validation exact-overlap checks separate from benchmark contamination and output-quality checks.",
+    "Keep exact answer overlap, source-document overlap, benchmark contamination and output quality as separate evaluation gates.",
     "A completed optimizer run or passed artifact-integrity gate does not imply capability, safety, grounding or production readiness.",
+    "Do not change decoding settings for only one checkpoint; any decoder comparison must be paired across checkpoints and fully fingerprinted.",
     "No checkpoint may be promoted or attached to serving from this evidence audit."
   ]
 }
