@@ -106,7 +106,10 @@ class FreshRunEvidenceAuditTests(unittest.TestCase):
                             for error in validate_candidate_pool(audit)))
 
     def test_candidate_pool_malformed_or_missing_fields_fail_safely(self):
-        self.assertTrue(validate_candidate_pool(None))
+        self.assertEqual(
+            validate_candidate_pool(None),
+            ["candidate-pool document must be a JSON object"],
+        )
         self.assertTrue(validate_candidate_pool({"schema": ""}))
         audit = copy.deepcopy(load_candidate_pool())
         del audit["candidate_selection"]
@@ -124,7 +127,7 @@ class FreshRunEvidenceAuditTests(unittest.TestCase):
         audit["promotion"] = []
         errors = validate_candidate_pool(audit)
         self.assertIn("candidate_selection must be an object", errors)
-        self.assertIn("documents array must contain exactly 20 entries", errors)
+        self.assertIn("candidate documents array must contain exactly 20 entries", errors)
         self.assertIn("documents[0] must be an object", errors)
         self.assertIn("promotion must be an object", errors)
 
