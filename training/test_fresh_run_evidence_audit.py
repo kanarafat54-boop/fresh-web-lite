@@ -7,6 +7,11 @@ from training.audit_fresh_run_evidence import (
     validate_audit,
     validate_benchmark_audit,
 )
+from training.validate_fresh_ai_candidate_pool import (
+    PROTECTED_FLAGS,
+    load_candidate_pool,
+    validate_candidate_pool,
+)
 
 
 class FreshRunEvidenceAuditTests(unittest.TestCase):
@@ -65,6 +70,52 @@ class FreshRunEvidenceAuditTests(unittest.TestCase):
         self.assertEqual(run5["metadataSourceDisjointPrompts"], 10)
         self.assertEqual(run5["metadataSourceDisjointUniqueReferenceAnswers"], 5)
         self.assertFalse(benchmark["decision"]["run5CandidateSelectionAllowed"])
+
+
+    def test_document_disjoint_candidate_pool_is_consistent(self):
+        audit = load_candidate_pool()
+        self.assertEqual(validate_candidate_pool(audit), [])
+
+    def test_each_candidate_pool_protected_flag_fails_when_enabled(self):
+        for flag in PROTECTED_FLAGS:
+            with self.subTest(flag=flag):
+                audit = copy.deepcopy(load_candidate_pool())
+                audit["promotion"][flag] = True
+                self.assertIn(
+                    f"promotion.{flag} must remain false",
+                    validate_candidate_pool(audit),
+                )
+
+    def test_candidate_pool_rejects_wrong_schema_and_status(self):
+        audit = copy.deepcopy(load_candidate_pool())
+        audit["schema"] = "unexpected"
+        audit["status"] = "benchmark-ready"
+        errors = validate_candidate_pool(audit)
+        self.assertIn("unexpected candidate-pool schema", errors)
+        self.assertIn("candidate-pool status must remain candidate-pool-only", errors)
+
+    def test_candidate_pool_requires_exactly_221_selected_chunks(self):
+        audit = copy.deepcopy(load_candidate_pool())
+        audit["candidate_selection"]["selected_unique_chunks"] = 220
+        self.assertIn("selected_unique_chunks must remain 221", validate_candidate_pool(audit))
+
+    def test_candidate_pool_rejects_duplicate_document_paths(self):
+        audit = copy.deepcopy(load_candidate_pool())
+        audit["documents"][1]["path"] = audit["documents"][0]["path"]
+        self.assertTrue(any("duplicate candidate document path" in error
+                            for error in validate_candidate_pool(audit)))
+
+    def test_candidate_pool_malformed_or_missing_fields_fail_safely(self):
+        self.assertTrue(validate_candidate_pool(None))
+        self.assertTrue(validate_candidate_pool({"schema": EXPECTED_SCHEMA if False else ""}))
+        audit = copy.deepcopy(load_candidate_pool())
+        del audit["candidate_selection"]
+        del audit["promotion"]
+        del audit["documents"]
+        errors = validate_candidate_pool(audit)
+        self.assertIn("candidate_selection must be an object", errors)
+        self.assertIn("documents must be an array", errors)
+        self.assertIn("promotion must be an object", errors)
 
 
 if __name__ == "__main__":
