@@ -12,6 +12,7 @@ on:
       - "training/validate_fresh_ai_candidate_pool.py"
       - "training/strict_json.py"
       - "training/test_fresh_run_evidence_audit.py"
+      - "training/test_strict_json.py"
       - "scripts/verify-fresh-ai-colab-experiments.mjs"
       - "scripts/generate-fresh-knowledge-from-docs.mjs"
       - "src/core/fresh-ai/FreshAIColabExperimentRegistry.ts"
@@ -29,6 +30,7 @@ on:
       - "training/validate_fresh_ai_candidate_pool.py"
       - "training/strict_json.py"
       - "training/test_fresh_run_evidence_audit.py"
+      - "training/test_strict_json.py"
       - "scripts/verify-fresh-ai-colab-experiments.mjs"
       - "scripts/generate-fresh-knowledge-from-docs.mjs"
       - "src/core/fresh-ai/FreshAIColabExperimentRegistry.ts"
@@ -55,7 +57,9 @@ jobs:
         with:
           node-version: "22"
       - name: Run deterministic evidence consistency tests
-        run: python3 -m unittest training.test_fresh_run_evidence_audit
+        run: |
+          python3 -m unittest training.test_fresh_run_evidence_audit
+          python3 -m unittest training.test_strict_json
       - name: Validate document-disjoint candidate pool and source hashes
         run: python3 training/validate_fresh_ai_candidate_pool.py
       - name: Verify Colab registry, TypeScript exports and training-source exclusions
