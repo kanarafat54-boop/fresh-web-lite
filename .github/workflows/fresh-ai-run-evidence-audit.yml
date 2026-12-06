@@ -1,0 +1,68 @@
+name: Fresh AI run evidence audit
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "training/runs/fresh-unified-1-runs-2-9-audit-v1.json"
+      - "training/runs/fresh-unified-1-run4-run5-benchmark-audit-v1.json"
+      - "training/runs/colab-experiment-registry-v1.json"
+      - "training/runs/fresh-ai-document-disjoint-candidate-audit-v1.json"
+      - "training/audit_fresh_run_evidence.py"
+      - "training/validate_fresh_ai_candidate_pool.py"
+      - "training/strict_json.py"
+      - "training/test_fresh_run_evidence_audit.py"
+      - "training/test_strict_json.py"
+      - "scripts/verify-fresh-ai-colab-experiments.mjs"
+      - "scripts/generate-fresh-knowledge-from-docs.mjs"
+      - "src/core/fresh-ai/FreshAIColabExperimentRegistry.ts"
+      - "src/core/fresh-ai/FreshAITrainingPipeline.ts"
+      - "docs/*.md"
+      - ".github/workflows/fresh-ai-run-evidence-audit.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "training/runs/fresh-unified-1-runs-2-9-audit-v1.json"
+      - "training/runs/fresh-unified-1-run4-run5-benchmark-audit-v1.json"
+      - "training/runs/colab-experiment-registry-v1.json"
+      - "training/runs/fresh-ai-document-disjoint-candidate-audit-v1.json"
+      - "training/audit_fresh_run_evidence.py"
+      - "training/validate_fresh_ai_candidate_pool.py"
+      - "training/strict_json.py"
+      - "training/test_fresh_run_evidence_audit.py"
+      - "training/test_strict_json.py"
+      - "scripts/verify-fresh-ai-colab-experiments.mjs"
+      - "scripts/generate-fresh-knowledge-from-docs.mjs"
+      - "src/core/fresh-ai/FreshAIColabExperimentRegistry.ts"
+      - "src/core/fresh-ai/FreshAITrainingPipeline.ts"
+      - "docs/*.md"
+      - ".github/workflows/fresh-ai-run-evidence-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-historical-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run deterministic evidence consistency tests
+        run: |
+          python3 -m unittest training.test_fresh_run_evidence_audit
+          python3 -m unittest training.test_strict_json
+      - name: Validate document-disjoint candidate pool and source hashes
+        run: python3 training/validate_fresh_ai_candidate_pool.py
+      - name: Verify Colab registry, TypeScript exports and training-source exclusions
+        run: node --experimental-strip-types scripts/verify-fresh-ai-colab-experiments.mjs
+      - name: Validate historical evidence audit
+        run: python3 training/audit_fresh_run_evidence.py
