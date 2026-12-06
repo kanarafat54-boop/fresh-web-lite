@@ -113,7 +113,7 @@ The existing six-row Fresh AI dataset has a dataset-level status of `Completed`,
 
 ## Required gates before benchmark use
 
-1. Human-review all 224 selected chunks and their questions; confirm each is answerable from the supplied source excerpt alone.
+1. Human-review all 221 selected chunks and their questions; confirm each is answerable from the supplied source excerpt alone.
 2. Author concise, human-verified reference answers rather than treating raw source chunks as unquestionable gold answers.
 3. Tag source status, date, document domain, and source lineage; keep proposed/pre-implementation/datetime-snapshot material in separate sub-suites.
 4. Add unanswerable and abstention cases, including questions about features explicitly absent, unverified, or not yet implemented.
