@@ -16,6 +16,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -49,7 +51,12 @@ jobs:
           grep -q '"weightsCreated": false' artifacts/fresh-training/user-intake-curated-v1.manifest.json
           grep -q '"checkpointCreated": false' artifacts/fresh-training/user-intake-curated-v1.manifest.json
       - name: Verify registered Fresh AI Colab experiments 6–9
-        run: node scripts/verify-fresh-ai-colab-experiments.mjs
+        run: node --experimental-strip-types scripts/verify-fresh-ai-colab-experiments.mjs
+      - name: Validate Fresh AI candidate-pool and historical evidence
+        run: |
+          python3 -m unittest training.test_fresh_run_evidence_audit
+          python3 training/validate_fresh_ai_candidate_pool.py
+          python3 training/audit_fresh_run_evidence.py
       - name: Install Fresh training backend
         run: python3 -m pip install -r training/requirements.txt
       - name: Train and evaluate Fresh Astra Vision v0.1 on synthetic CPU pilot
