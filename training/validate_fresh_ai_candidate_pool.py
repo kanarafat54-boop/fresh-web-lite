@@ -13,7 +13,10 @@ import re
 from pathlib import Path
 from typing import Any
 
-from training.strict_json import strict_json_loads
+try:
+    from training.strict_json import strict_json_loads
+except ModuleNotFoundError:  # direct execution: python training/validate_fresh_ai_candidate_pool.py
+    from strict_json import strict_json_loads
 
 ROOT = Path(__file__).resolve().parent
 REPO_ROOT = ROOT.parent
