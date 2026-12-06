@@ -4,7 +4,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from training.strict_json import strict_json_loads
+try:
+    from training.strict_json import strict_json_loads
+except ModuleNotFoundError:  # direct execution: python training/audit_fresh_run_evidence.py
+    from strict_json import strict_json_loads
 
 ROOT = Path(__file__).resolve().parent
 AUDIT_PATH = ROOT / "runs" / "fresh-unified-1-runs-2-9-audit-v1.json"
@@ -31,7 +34,7 @@ def _is_object(value: Any) -> bool:
 
 
 def _exact_number(value: Any, expected: int | float) -> bool:
-    return type(value) in (int, float) and value == expected
+    return type(value) is int and value == expected
 
 
 def validate_audit(audit: Any) -> list[str]:
@@ -96,7 +99,7 @@ def validate_audit(audit: Any) -> list[str]:
     run5 = runs.get(5, {})
     evaluation5 = run5.get("evaluation", {})
     if not _is_object(evaluation5): evaluation5 = {}
-    if not _exact_number(evaluation5.get("questions"), 224) or not _exact_number(evaluation5.get("passRate"), 0):
+    if not _exact_number(evaluation5.get("questions"), 224) or not (type(evaluation5.get("passRate")) is int and evaluation5.get("passRate") == 0 or type(evaluation5.get("passRate")) is float and evaluation5.get("passRate") == 0.0):
         errors.append("Run 5 recall report must remain recorded as 0/224")
     hygiene5 = run5.get("dataHygiene", {})
     if not _is_object(hygiene5): hygiene5 = {}
