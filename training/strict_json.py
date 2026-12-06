@@ -44,7 +44,7 @@ def strict_json_loads(raw: str) -> Any:
         raise TypeError("JSON input must be text")
     if len(raw) > MAX_JSON_CHARS:
         raise ValueError(f"JSON input exceeds {MAX_JSON_CHARS} characters")
-    if raw.startswith("\\ufeff"):
+    if raw.startswith("\ufeff"):
         raise ValueError("JSON input must not contain a UTF-8 BOM")
     try:
         return json.loads(
