@@ -1,5 +1,7 @@
 """CPU-only tests for boundary-preserving Fresh Unified example packing."""
 import unittest
+import tempfile
+from pathlib import Path
 
 import numpy as np
 
@@ -53,6 +55,25 @@ class ExamplePackingTests(unittest.TestCase):
             fp.collate_examples([[fp.BOS, 10, fp.SEP, 20, fp.SEP, 21, fp.EOS]], seq_len=8)
         with self.assertRaisesRegex(ValueError, "non-empty prompt and target"):
             fp.collate_examples([[fp.BOS, fp.SEP, 20, 21, fp.EOS]], seq_len=8)
+
+    def test_versioned_stream_round_trip_preserves_row_boundaries(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            examples = [
+                [fp.BOS, 10, fp.SEP, 20, fp.EOS],
+                [fp.BOS, 30, 31, fp.SEP, 40, fp.EOS],
+            ]
+            manifest = fp.write_example_stream(examples, tmp, metadata={"purpose": "unit-test"})
+            self.assertEqual(manifest["schema"], "fresh-example-token-stream-v1")
+            self.assertEqual(manifest["rows"], 2)
+            self.assertEqual(list(fp.iter_example_stream(tmp)), examples)
+
+    def test_versioned_stream_detects_corrupted_token_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fp.write_example_stream([[fp.BOS, 10, fp.SEP, 20, fp.EOS]], tmp)
+            token_path = Path(tmp) / "tokens.u16"
+            token_path.write_bytes(token_path.read_bytes() + b"\x01\x00")
+            with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                list(fp.iter_example_stream(tmp))
 
     def test_invalid_sequence_length_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "positive"):
