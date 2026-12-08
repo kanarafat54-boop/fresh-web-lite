@@ -14,7 +14,7 @@ from training.generate_fresh_ai_candidate_chunk_manifest import (
 class CandidateChunkManifestTests(unittest.TestCase):
     def test_minimum_length_applies_to_cleaned_section_not_final_fragment(self):
         # Historical packing can leave a short tail after a full-sized chunk.
-        chunks = pack_paragraphs("a" * 1000 + "\\n" + "b" * 117)
+        chunks = pack_paragraphs("a" * 1000 + "\n" + "b" * 117)
         self.assertEqual([len(chunk) for chunk in chunks], [1000, 117])
 
     def test_rebuilds_all_221_identities_from_pinned_source_documents(self):
