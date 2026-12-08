@@ -79,6 +79,17 @@ The export contains 240 train rows and one validation row with source type \`syn
 
 The Run 9 mix manifest says \`productionTrainingEligible: false\`; the Run 9 checkpoint manifest says \`productionReady: false\`. This validation does not override either gate.
 
+## Code regression checks
+
+Against the latest PR head `1e572518b780faf051400a2447777b147027152b`:
+
+- Python syntax compilation passed for the packer, tokenizer, model, checkpoint helper, evaluator, trainer, and focused tests.
+- Focused CPU regression suite: **34/34 passed**, including a new test using the real `tokenizers` library.
+- `train_fresh_unified_full.py --help` exposes both example-stream flags and `--validate-only`.
+- `training/requirements.txt` now pins `tokenizers==0.23.3`, the version used for this real-data conversion.
+
+These are local isolated checks, not a GitHub Actions run. The current head has Vercel/Netlify checks in progress, but no `fresh-training-contracts` Actions run was returned.
+
 ## Required next engineering decision
 
 Do not relax the overlength check, silently truncate, or silently drop rows. Before any training is considered, define and test a documented policy for long examples. Candidate approaches include source-aware segmentation for passage-copy rows and explicit rejection/quarantine for examples that cannot be segmented without changing their meaning. Rebuild both splits under a new manifest, then repeat the cross-split leakage audit and no-training preflight. Resolve the missing authorization IDs before any training approval.
