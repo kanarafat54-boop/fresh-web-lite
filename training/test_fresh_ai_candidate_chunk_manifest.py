@@ -22,6 +22,10 @@ class CandidateChunkManifestTests(unittest.TestCase):
         audit = json.loads((ROOT / "training/runs/fresh-ai-document-disjoint-candidate-audit-v1.json").read_text(encoding="utf-8"))
         manifest = build_manifest(audit, ROOT)
         self.assertEqual(len(manifest["rows"]), 221)
+        short_rows = [row for row in manifest["rows"] if len(row["chunk_text"]) < 120]
+        self.assertEqual(len(short_rows), 1)
+        self.assertEqual(len(short_rows[0]["chunk_text"]), 117)
+        self.assertEqual(short_rows[0]["path"], "docs/FRESH_FLOW_UNIVERSAL_MEDIA_ARCHITECTURE.md")
         self.assertEqual(sum(item["candidate_chunks"] for item in manifest["documents"]), 308)
         self.assertEqual(manifest["historical_aggregate"]["sha256"], HISTORICAL_DIGEST)
         self.assertFalse(manifest["historical_aggregate"]["recomputed"])
