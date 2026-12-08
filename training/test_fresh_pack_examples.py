@@ -52,7 +52,7 @@ class ExamplePackingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exactly one SEP"):
             fp.collate_examples([[fp.BOS, 10, fp.SEP, 20, fp.SEP, 21, fp.EOS]], seq_len=8)
         with self.assertRaisesRegex(ValueError, "non-empty prompt and target"):
-            fp.collate_examples([[fp.BOS, fp.SEP, 20, fp.EOS]], seq_len=8)
+            fp.collate_examples([[fp.BOS, fp.SEP, 20, 21, fp.EOS]], seq_len=8)
 
     def test_invalid_sequence_length_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "positive"):
