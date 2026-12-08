@@ -1,7 +1,7 @@
 """Fresh Unified full training loop (GPU, resumable). Provider-independent, from-scratch weights.
 
-Inputs are produced by build_training_mix.py (authorized rows only) and fresh_tokenizer_v2.py
-(train.bin / validation.bin token streams). Writes resumable checkpoints and, at the end, a
+Inputs are produced by build_training_mix.py (authorized rows only) and fresh_tokenizer_v2.py.
+The legacy flat-stream path remains available; the opt-in example-stream path preserves row boundaries. Writes resumable checkpoints and, at the end, a
 checkpoint manifest that is explicitly NOT production-ready: promotion needs held-out
 evaluation, safety review and grounding tests (see docs/FRESH_AI_READINESS_AUDIT.md).
 """
@@ -254,7 +254,7 @@ def main() -> int:
             raise SystemExit(f"non-finite loss at step {step}; stopping (checkpoint kept at last save)")
         if step % 10 == 0 or step == 1:
             rate = session_tokens / max(1e-9, time.time() - t0)
-            print(f"step {step}/{max_steps} loss {total:.4f} lr {lr:.2e} {rate:,.0f} tok/s")
+            print(f"step {step}/{max_steps} loss {train_loss:.4f} lr {lr:.2e} {rate:,.0f} tok/s")
         if step % args.eval_every == 0 or step == max_steps:
             val_loss = evaluate()
             print(f"  eval step {step}: val_loss {val_loss:.4f} ppl {math.exp(val_loss):.1f}")
