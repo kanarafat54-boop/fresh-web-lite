@@ -71,3 +71,58 @@ def iter_batches(stream: np.ndarray, seq_len: int, batch_blocks: int, start_step
         pairs = [get_block(stream, int(i), seq_len) for i in idx]
         yield np.stack([p[0] for p in pairs]), np.stack([p[1] for p in pairs])
         step += 1
+
+
+def row_to_example(row: dict, encode) -> list[int]:
+    """Return one boundary-preserving [BOS] prompt [SEP] target [EOS] sequence."""
+    if not isinstance(row, dict) or not isinstance(row.get("input"), str) or not isinstance(row.get("target"), str):
+        raise ValueError("each example must contain string input and target fields")
+    return [BOS] + list(encode(row["input"])) + [SEP] + list(encode(row["target"])) + [EOS]
+
+
+def collate_examples(
+    examples: Iterable[Iterable[int]],
+    seq_len: int,
+    *,
+    pad_id: int = PAD,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Build isolated fixed-width examples with prompt/padding loss masked.
+
+    Each source example occupies exactly one batch row. Sequences include BOS and EOS;
+    seq_len is the maximum number of next-token predictions (len(sequence) - 1).
+    Overlength examples are rejected rather than silently truncated. The returned
+    attention mask is True for real input tokens and False for padding keys.
+    """
+    if seq_len <= 0:
+        raise ValueError("seq_len must be positive")
+    rows = [list(map(int, example)) for example in examples]
+    if not rows:
+        raise ValueError("at least one example is required")
+
+    x = np.full((len(rows), seq_len), pad_id, dtype=np.int64)
+    y = np.full((len(rows), seq_len), -100, dtype=np.int64)
+    attention_mask = np.zeros((len(rows), seq_len), dtype=np.bool_)
+
+    for row_index, tokens in enumerate(rows):
+        if len(tokens) < 4 or tokens[0] != BOS or tokens[-1] != EOS:
+            raise ValueError("example must have BOS, prompt, SEP, target, and EOS")
+        if tokens.count(SEP) != 1:
+            raise ValueError("example must contain exactly one SEP token")
+        sep_index = tokens.index(SEP)
+        if sep_index < 1 or sep_index >= len(tokens) - 2:
+            raise ValueError("example must contain a non-empty prompt and target")
+        prediction_count = len(tokens) - 1
+        if prediction_count > seq_len:
+            raise ValueError(
+                f"example {row_index} requires {prediction_count} positions; seq_len is {seq_len}"
+            )
+
+        valid_inputs = tokens[:-1]
+        labels = tokens[1:]
+        x[row_index, :prediction_count] = valid_inputs
+        y[row_index, :prediction_count] = labels
+        # Labels at positions 0..sep_index predict prompt tokens and SEP; mask them.
+        y[row_index, : sep_index + 1] = -100
+        attention_mask[row_index, :prediction_count] = True
+
+    return x, y, attention_mask
