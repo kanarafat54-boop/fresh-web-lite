@@ -1,86 +1,90 @@
-# Fresh AI Run 9 pre-training candidate repair — 2026-12-08
+# Fresh AI Run 9 pre-training candidate — 2026-12-08
 
 ## Status
 
-**Validation-only gate: PASS. Training: NOT STARTED.** This is a prepared candidate data package, not a checkpoint or a production-ready model.
+**Technical validate-only gate: PASS. Training: NOT STARTED.** This is a prepared candidate dataset, not a checkpoint or production-ready model.
 
 - PR: https://github.com/kanarafat54-boop/fresh-web-lite/pull/323
 - Working branch: `feat/fresh-ai-colab-runs-6-9-evidence`
-- PR was verified open, draft, and unmerged at base revision `69599d0b7b66f6e32eb28907661d48ee4c435632`. Keep it open, draft, and unmerged.
-- Run 9 tokenizer: `fresh-unified-tokenizer-v2`, SHA-256 `dc820bac32dd5f3bc0b47eac545d4baa33cde93da05014b2d90d0903b0c7b06c`, vocabulary 32,000.
+- Keep PR #323 open, draft, and unmerged.
+- Run 9 notebook pins Fresh Web Lite commit `485cd62f50b114a0de6ee4aa10966e5b2e0f25b5`.
+- Tokenizer: `fresh-unified-tokenizer-v2`, SHA-256 `dc820bac32dd5f3bc0b47eac545d4baa33cde93da05014b2d90d0903b0c7b06c`, vocabulary 32,000.
 - Model spec: `training/model_spec_v2.json`.
 - Sequence length: 1,024.
 
-## Source artifacts
+## Original source exports
 
-Original Drive exports were read without modification.
+The original Drive train and validation exports were read without modification.
 
-| Split | Source rows | Source SHA-256 |
-|---|---:|---|
-| Train | 20,069 | `5dfdba643b8732f22b57815c526049966083cf282fce401435283c91655ec1c5` |
-| Validation | 358 | `9c849a5d3ca7177f8e3560e13b5e642ab9b2991b16ef52b7c51f38fec6b0ddce` |
+| Split | Source rows | Retained | Quarantined |
+|---|---:|---:|---:|
+| Train | 20,069 | 18,096 | 1,973 |
+| Validation | 358 | 324 | 34 |
+| **Total** | **20,427** | **18,420** | **2,007** |
 
-## Repair policy
+Quarantine reason: trainer prediction-position count exceeds 1,024. No truncation, segmentation, prompt rewriting, target rewriting, or split reassignment was performed.
 
-1. No truncation, semantic segmentation, prompt rewriting, target rewriting, or train/validation reassignment.
-2. Quarantine every row whose trainer prediction-position count exceeds 1,024.
-3. Preserve all repeated training examples and their multiplicity. There were 108 training IDs with five identical copies each (540 rows, 432 additional occurrences); no conflicting payloads were found. Each copy now has a deterministic unique ID and carries `originalId` plus `duplicateOccurrence`.
-4. Resolve the 241 missing materialized authorization IDs only for rows whose metadata already identified `sourceType=synthetic-starter` and `license=internal-synthetic`, using the eligible repository registry entry `fwl-internal-synthetic-v1`. Its registry entry records verified training and derivative-model permissions and evidence reference `repo-authored-synthetic-v1`. The derived rows carry the authorization ID and evidence reference. The source exports remain untouched.
-5. Preserve the original split assignments.
+The row-level quarantine ledger has 2,007 entries; SHA-256: `b447898a66bae60a42ef8dd98df9122834d9d188f59285c2c4f22e121d25cd3c`.
 
-## Results
+## Repair and integrity
 
-| Split | Kept rows | Quarantined overlength |
-|---|---:|---:|
-| Train | 18,096 | 1,973 |
-| Validation | 324 | 34 |
-| **Total** | **18,420** | **2,007** |
-
-- Quarantine reason: over sequence limit only.
-- Quarantine ledger: 2,007 row-level entries; SHA-256 `b447898a66bae60a42ef8dd98df9122834d9d188f59285c2c4f22e121d25cd3c`.
+- 108 training IDs had five identical copies each: 540 rows, with 432 extra occurrences preserved.
+- Repeated examples were not deduplicated. Deterministic unique IDs were assigned, with `originalId` and `duplicateOccurrence` preserved.
+- 241 missing authorization IDs were materialized only for rows already marked `sourceType=synthetic-starter` and `license=internal-synthetic`, using `fwl-internal-synthetic-v1` and evidence reference `repo-authored-synthetic-v1`.
 - Authorization validator: 0 errors in either split.
-- Unique IDs: 18,096 train and 324 validation.
 - Cross-split ID overlap: 0.
 - Cross-split normalized target-hash overlap: 0.
-- Duplicate training occurrences were retained, not deduplicated.
+- Original source exports remain untouched.
 
 ## Encoded example streams
 
-Both splits were encoded independently with the pinned Run 9 tokenizer into `fresh-example-token-stream-v1` format. Row boundaries are preserved.
+Both splits use `fresh-example-token-stream-v1`, with example boundaries preserved.
 
-| Split | Rows | Tokens | Token-file SHA-256 | Offset-file SHA-256 |
+| Split | Rows | Tokens | Token file SHA-256 | Offset file SHA-256 |
 |---|---:|---:|---|---|
 | Train | 18,096 | 4,256,823 | `153a95ebe2b521f5991604845d7b3de491858ea7655d27adaa2ca74b2aa1bec5` | `2b5472204a17b365da771728acf3880ac0284d5a7ca3cc114e3c66d0f6144bb3` |
 | Validation | 324 | 72,359 | `0a9d67a4f38dc3a16f608a5c3c182da59a21d61c31431db6d26e85c05a232869` | `7ec7e7287a51f243a737c672f57755ccaf4a49377d3a27bfe299b781deac37ec` |
 
-## Actual trainer preflight
+## Trainer validate-only and tests
 
-The repository's `training/train_fresh_unified_full.py` was run with both example-stream directories, the Run 9 tokenizer, `model_spec_v2.json`, `--seq-len 1024`, `--micro-batch 1`, `--accum 1`, and `--validate-only`.
+The repository trainer `training/train_fresh_unified_full.py` was run with the two example-stream directories, tokenizer v2, `model_spec_v2.json`, sequence length 1,024, micro-batch 1, accumulation 1, and `--validate-only`.
 
-Result:
+Result: exit code 0; status `validated-no-training`.
 
-- Exit code: 0.
-- Status: `validated-no-training`.
 - Train audit: 18,096 rows, 0 overlength.
 - Validation audit: 324 rows, 0 overlength.
-- Dropped training rows per epoch at the validation batch configuration: 0.
+- Dropped train rows per epoch: 0.
 - Checkpoint created: false.
 - Training started: false.
 - Output directory created: false.
 
-Focused regression suite: **23 passed, 0 failed** across `test_fresh_pack`, `test_fresh_pack_examples`, `test_fresh_tokenizer_v2_examples`, and `test_fresh_unified_example_trainer`.
+Focused regression tests: **23 passed, 0 failed** across `test_fresh_pack`, `test_fresh_pack_examples`, `test_fresh_tokenizer_v2_examples`, and `test_fresh_unified_example_trainer`. These were isolated workbench tests, not GitHub Actions CI.
 
-## Preserved artifacts
+## Source attribution
 
-- Candidate package (ZIP): https://drive.google.com/file/d/1Vlgdpg_nEPMg1gFq3g3ooSm0xvn6uLsf/view
-- Standalone manifest: https://drive.google.com/file/d/1py4xdflnqkbmi5rb2LK8N8XbJBwJ4hx2/view
-- Manifest SHA-256: `26e78633989f0dda2eca662c3764247f7c488649000263d37d4957e9ad69eb05`
-- ZIP SHA-256: `a7fe1737d268e6c5d2c64e9c85fd7029c2fadf2e33f46aa4f655d568d7d7217f`
+The original Run 9 notebook pins commit `485cd62f50b114a0de6ee4aa10966e5b2e0f25b5`. The four screened source-corpus Git blob IDs at that exact commit were verified to match the files used for reconciliation.
 
-The ZIP contains the repaired JSONL.GZ splits, both encoded example-stream directories (manifests, token files and offset indexes), the row-level quarantine ledger, and the final manifest.
+The retained candidate has a deterministic row-level attribution index:
 
-## Remaining gate before any training
+- 18,420 / 18,420 retained rows mapped; 0 missing mappings.
+- 6,349 OASST1 rows.
+- 3,364 Dolly rows.
+- 5,282 Wikipedia rows (977 English, 4,305 Swahili).
+- 3,425 Fresh internal docs/synthetic rows.
+- Duplicate-normalized IDs retain their original row ID and occurrence.
 
-This preflight proves structural validity, authorization-registry compatibility, tokenizer binding, and split-level hash disjointness. It does **not** prove semantic benchmark decontamination, general-corpus representativeness, model capability, or complete source-level licensing/attribution compliance. Those need final human review before training use.
+See [the row-level attribution audit](FRESH_AI_RUN9_ATTRIBUTION_INDEX_2026-12-08.md) and [the updated attribution gate](FRESH_AI_RUN9_LICENSE_ATTRIBUTION_GATE_2026-12-08.md).
 
-No model forward pass, optimizer step, training run, checkpoint save/load/promotion, production change, or original Drive source mutation occurred. No training approval is implied by this report.
+The source mapping has known limitations: Wikipedia article revision IDs and per-page imported-content licence flags are absent from the source schema. 976 retained Dolly rows contain embedded Wikipedia context, but the Dolly source does not provide individual article URLs; those are credited at dataset level, not page level. The Run 9 notebook pins the repository and screened corpus blobs, not upstream Hugging Face commit SHAs. This is a traceability record, not legal clearance or a legal opinion.
+
+## Preserved artifact
+
+- [Attribution-indexed candidate v2 (Google Drive)](https://drive.google.com/file/d/189lA8itf-VNnQbRVSXQvcpCx1kTTwX94/view)
+- Outer ZIP SHA-256: `8e9bd8b6794c07bc89ad36468fcb9c491766a9adf367adeb66670d0b74d65233`
+- Compressed attribution index SHA-256: `dbc793de75c547726264b7b22e30b90b1685ac55c4a52e35e03d1849e801064d`
+
+The package contains repaired train/validation JSONL.GZ, encoded example streams, the quarantine ledger, updated manifests, and the row-level attribution index and notes.
+
+## Training gate
+
+No model forward pass, optimizer step, training run, checkpoint save/load/promotion, or production change occurred. The candidate is technically preflighted and source-row indexed, but the residual source/licence limitations remain explicit. **Training is not authorized by this report; the exact training configuration must be presented for explicit approval before any run starts.**
