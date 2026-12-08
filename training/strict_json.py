@@ -5,8 +5,6 @@ import json
 import math
 from typing import Any
 
-# Evidence files are small, checked-in artifacts. Bound parser work so malformed
-# or hostile inputs cannot consume unbounded memory/CPU in CI.
 MAX_JSON_CHARS = 8 * 1024 * 1024
 MAX_INTEGER_DIGITS = 128
 MAX_JSON_DEPTH = 256
@@ -47,7 +45,7 @@ def _check_nesting(raw: str) -> None:
         if in_string:
             if escaped:
                 escaped = False
-            elif char == "\\\\":
+            elif char == "\\":
                 escaped = True
             elif char == '"':
                 in_string = False
@@ -68,7 +66,7 @@ def strict_json_loads(raw: str) -> Any:
         raise TypeError("JSON input must be text")
     if len(raw) > MAX_JSON_CHARS:
         raise ValueError(f"JSON input exceeds {MAX_JSON_CHARS} characters")
-    if raw.startswith("\\ufeff"):
+    if raw.startswith("\ufeff"):
         raise ValueError("JSON input must not contain a UTF-8 BOM")
     _check_nesting(raw)
     try:
@@ -81,4 +79,3 @@ def strict_json_loads(raw: str) -> Any:
         )
     except RecursionError as exc:
         raise ValueError("JSON input is nested too deeply") from exc
-}
