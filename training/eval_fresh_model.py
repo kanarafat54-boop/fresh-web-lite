@@ -18,6 +18,7 @@ from pathlib import Path
 
 import fresh_eval as fe
 import fresh_pack as fp
+from fresh_checkpoint import safe_torch_load, extract_model_state_dict
 
 
 def read_jsonl(path: Path):
@@ -48,8 +49,8 @@ def main() -> int:
     device = "cuda" if torch.cuda.is_available() else "cpu"
     spec = json.loads(Path(args.spec).read_text(encoding="utf-8"))
     model = build_fresh_model(spec).to(device)
-    ck = torch.load(args.checkpoint, map_location=device)
-    model.load_state_dict(ck.get("state_dict") or ck["model"])
+    ck = safe_torch_load(args.checkpoint, map_location=device)
+    model.load_state_dict(extract_model_state_dict(ck), strict=True)
     model.eval()
     tok = Tokenizer.from_file(args.tokenizer)
     use_amp = device == "cuda"
