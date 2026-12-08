@@ -38,8 +38,10 @@ def sha256_file(path: Path) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--train-bin", required=True)
-    ap.add_argument("--val-bin", required=True)
+    ap.add_argument("--train-bin", default=None, help="Legacy flat uint16 stream; mutually exclusive with example directories")
+    ap.add_argument("--val-bin", default=None, help="Legacy flat uint16 stream; mutually exclusive with example directories")
+    ap.add_argument("--train-examples-dir", default=None, help="Versioned fresh-example-token-stream-v1 directory")
+    ap.add_argument("--val-examples-dir", default=None, help="Versioned fresh-example-token-stream-v1 directory")
     ap.add_argument("--tokenizer", required=True)
     ap.add_argument("--spec", default=str(Path(__file__).with_name("model_spec.json")))
     ap.add_argument("--out-dir", required=True)
@@ -60,6 +62,11 @@ def main() -> int:
     ap.add_argument("--compile", action="store_true", help="torch.compile the training forward pass (try in the smoke test first)")
     args = ap.parse_args()
 
+    legacy_mode = bool(args.train_bin and args.val_bin and not args.train_examples_dir and not args.val_examples_dir)
+    example_mode = bool(args.train_examples_dir and args.val_examples_dir and not args.train_bin and not args.val_bin)
+    if not (legacy_mode or example_mode):
+        ap.error("provide either both --train-bin/--val-bin or both --train-examples-dir/--val-examples-dir")
+
     import torch
     from fresh_model import build_fresh_model
 
@@ -71,15 +78,39 @@ def main() -> int:
 
     out = Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    train = np.fromfile(args.train_bin, dtype=np.uint16)
-    val = np.fromfile(args.val_bin, dtype=np.uint16)
     batch_blocks = args.micro_batch * args.accum
-    blocks = fp.n_blocks(len(train), args.seq_len)
-    if blocks < batch_blocks:
-        raise SystemExit(f"train stream too small: {blocks} blocks < batch of {batch_blocks}")
-    max_steps = args.max_steps or fp.steps_for(blocks, batch_blocks, args.epochs)
     tokens_per_step = batch_blocks * args.seq_len
-    print(f"train_tokens={len(train):,} val_tokens={len(val):,} blocks={blocks:,} steps={max_steps:,} tokens/step={tokens_per_step:,}")
+    train_examples = val_examples = None
+    if legacy_mode:
+        train = np.fromfile(args.train_bin, dtype=np.uint16)
+        val = np.fromfile(args.val_bin, dtype=np.uint16)
+        blocks = fp.n_blocks(len(train), args.seq_len)
+        if blocks < batch_blocks:
+            raise SystemExit(f"train stream too small: {blocks} blocks < batch of {batch_blocks}")
+        max_steps = args.max_steps or fp.steps_for(blocks, batch_blocks, args.epochs)
+        data_format = "legacy-flat-stream-v1"
+        print(f"train_tokens={len(train):,} val_tokens={len(val):,} blocks={blocks:,} steps={max_steps:,} tokens/step={tokens_per_step:,}")
+    else:
+        train_examples = fp.ExampleTokenDataset(args.train_examples_dir)
+        val_examples = fp.ExampleTokenDataset(args.val_examples_dir)
+        train_overlength = train_examples.count_overlength(args.seq_len)
+        val_overlength = val_examples.count_overlength(args.seq_len)
+        if train_overlength or val_overlength:
+            raise SystemExit(
+                f"example stream contains overlength rows: train={train_overlength}, validation={val_overlength}; "
+                "re-encode with a suitable sequence policy; no rows were truncated"
+            )
+        train_batches_per_epoch = len(train_examples) // batch_blocks
+        if train_batches_per_epoch < 1:
+            raise SystemExit(f"train example stream too small: {len(train_examples)} rows < batch of {batch_blocks}")
+        max_steps = args.max_steps or max(1, int(train_batches_per_epoch * args.epochs))
+        data_format = "fresh-example-token-stream-v1"
+        dropped_rows = len(train_examples) % batch_blocks
+        print(
+            f"train_examples={len(train_examples):,} val_examples={len(val_examples):,} "
+            f"batches/epoch={train_batches_per_epoch:,} dropped_train_rows/epoch={dropped_rows} "
+            f"steps={max_steps:,} padded_positions/step={tokens_per_step:,}"
+        )
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     torch.manual_seed(args.seed)
@@ -102,16 +133,21 @@ def main() -> int:
         print(f"initialized weights from {args.init_from}")
     last = out / "last.pt"
     step = 0
+    tokens_seen = 0
     resumed_loss = float("nan")
     if last.exists():
         ck = safe_torch_load(last, map_location=device)
         model.load_state_dict(extract_model_state_dict(ck), strict=True)
         if not isinstance(ck.get("optimizer"), dict) or not isinstance(ck.get("step"), int):
             raise ValueError("resumable checkpoint is missing optimizer state or integer step")
+        saved_format = ck.get("trainingDataFormat", "legacy-flat-stream-v1")
+        if saved_format != data_format:
+            raise ValueError(f"cannot resume {saved_format} checkpoint with {data_format} inputs")
         opt.load_state_dict(ck["optimizer"])
         if ck.get("scaler"):
             scaler.load_state_dict(ck["scaler"])
         step = ck["step"]
+        tokens_seen = int(ck.get("tokens_seen", step * tokens_per_step))
         resumed_loss = ck.get("train_loss", float("nan"))
         print(f"resumed from step {step}")
 
@@ -121,33 +157,66 @@ def main() -> int:
     @torch.no_grad()
     def evaluate() -> float:
         model.eval()
-        count = min(args.eval_blocks, fp.n_blocks(len(val), args.seq_len))
-        if count == 0:
+        if legacy_mode:
+            count = min(args.eval_blocks, fp.n_blocks(len(val), args.seq_len))
+            if count == 0:
+                model.train()
+                return float("nan")
+            losses = []
+            for i in range(0, count, args.micro_batch):
+                pairs = [fp.get_block(val, j, args.seq_len) for j in range(i, min(i + args.micro_batch, count))]
+                x = torch.from_numpy(np.stack([p[0] for p in pairs])).to(device)
+                y = torch.from_numpy(np.stack([p[1] for p in pairs])).to(device)
+                with autocast():
+                    _, loss = model(x, y)
+                losses.append(float(loss) * len(pairs))
             model.train()
-            return float("nan")
-        losses = []
-        for i in range(0, count, args.micro_batch):
-            pairs = [fp.get_block(val, j, args.seq_len) for j in range(i, min(i + args.micro_batch, count))]
-            x = torch.from_numpy(np.stack([p[0] for p in pairs])).to(device)
-            y = torch.from_numpy(np.stack([p[1] for p in pairs])).to(device)
+            return sum(losses) / count
+
+        max_eval_batches = min(args.eval_blocks, math.ceil(len(val_examples) / args.micro_batch))
+        loss_sum = 0.0
+        supervised_tokens = 0
+        for batch_index in range(max_eval_batches):
+            start = batch_index * args.micro_batch
+            examples = [val_examples[i] for i in range(start, min(start + args.micro_batch, len(val_examples)))]
+            x_np, y_np, mask_np = fp.collate_examples(examples, args.seq_len)
+            x = torch.from_numpy(x_np).to(device)
+            y = torch.from_numpy(y_np).to(device)
+            mask = torch.from_numpy(mask_np).to(device)
             with autocast():
-                _, loss = model(x, y)
-            losses.append(float(loss) * len(pairs))
+                logits, _ = model(x, y, attention_mask=mask)
+                batch_loss_sum = torch.nn.functional.cross_entropy(
+                    logits.reshape(-1, model.vocab_size), y.reshape(-1),
+                    ignore_index=-100, reduction="sum"
+                )
+            count_labels = int((y != -100).sum())
+            loss_sum += float(batch_loss_sum)
+            supervised_tokens += count_labels
         model.train()
-        return sum(losses) / count
+        return loss_sum / supervised_tokens if supervised_tokens else float("nan")
 
     def save_last():
         tmp = out / "last.pt.tmp"
         torch.save({"model": model.state_dict(), "optimizer": opt.state_dict(), "scaler": scaler.state_dict(), "step": step,
-                    "train_loss": train_loss}, tmp)
+                    "train_loss": train_loss, "tokens_seen": tokens_seen, "trainingDataFormat": data_format}, tmp)
         os.replace(tmp, last)
 
     model.train()
     train_model = torch.compile(model) if args.compile else model
-    batches = fp.iter_batches(train, args.seq_len, batch_blocks, step, args.seed)
+    batches = (fp.iter_batches(train, args.seq_len, batch_blocks, step, args.seed)
+               if legacy_mode else fp.iter_example_batches(train_examples, args.seq_len, batch_blocks, step, args.seed))
     t0, session_tokens, train_loss, val_loss = time.time(), 0, resumed_loss, float("nan")
     while step < max_steps:
-        xs, ys = next(batches)
+        batch = next(batches)
+        if legacy_mode:
+            xs, ys = batch
+            masks = None
+            supervised_tokens = None
+        else:
+            xs, ys, masks = batch
+            supervised_tokens = int((ys != -100).sum())
+            if supervised_tokens <= 0:
+                raise SystemExit("example batch contains no supervised target tokens")
         lr = fp.cosine_lr(step, warmup=args.warmup, max_steps=max_steps, peak=args.lr)
         for g in opt.param_groups:
             g["lr"] = lr
@@ -157,17 +226,30 @@ def main() -> int:
             sl = slice(m * args.micro_batch, (m + 1) * args.micro_batch)
             x = torch.from_numpy(xs[sl]).to(device)
             y = torch.from_numpy(ys[sl]).to(device)
+            mask = torch.from_numpy(masks[sl]).to(device) if masks is not None else None
             with autocast():
-                _, loss = train_model(x, y)
-            scaler.scale(loss / args.accum).backward()
-            total += float(loss.detach()) / args.accum
+                if mask is None:
+                    _, loss = train_model(x, y)
+                    scaled_loss = loss / args.accum
+                    total += float(loss.detach()) / args.accum
+                else:
+                    logits, _ = train_model(x, y, attention_mask=mask)
+                    loss_sum = torch.nn.functional.cross_entropy(
+                        logits.reshape(-1, model.vocab_size), y.reshape(-1),
+                        ignore_index=-100, reduction="sum"
+                    )
+                    scaled_loss = loss_sum / supervised_tokens
+                    total += float(loss_sum.detach())
+            scaler.scale(scaled_loss).backward()
         scaler.unscale_(opt)
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         scaler.step(opt)
         scaler.update()
         step += 1
-        session_tokens += tokens_per_step
-        train_loss = total
+        step_tokens = tokens_per_step if masks is None else int(masks.sum())
+        session_tokens += step_tokens
+        tokens_seen += step_tokens
+        train_loss = total if masks is None else total / supervised_tokens
         if not math.isfinite(total):
             raise SystemExit(f"non-finite loss at step {step}; stopping (checkpoint kept at last save)")
         if step % 10 == 0 or step == 1:
@@ -187,11 +269,16 @@ def main() -> int:
     manifest = {
         "schema": "fresh-unified-checkpoint-v1", "modelId": MODEL_ID, "runId": args.run_id, "executionStatus": "completed",
         "tokenizerId": "fresh-unified-tokenizer-v2", "tokenizerSha256": sha256_file(Path(args.tokenizer)),
-        "trainBinSha256": sha256_file(Path(args.train_bin)), "valBinSha256": sha256_file(Path(args.val_bin)),
+        "trainingDataFormat": data_format,
+        "trainBinSha256": sha256_file(Path(args.train_bin)) if args.train_bin else None,
+        "valBinSha256": sha256_file(Path(args.val_bin)) if args.val_bin else None,
+        "trainExampleManifestSha256": sha256_file(Path(args.train_examples_dir) / "manifest.json") if args.train_examples_dir else None,
+        "valExampleManifestSha256": sha256_file(Path(args.val_examples_dir) / "manifest.json") if args.val_examples_dir else None,
+        "droppedTrainRowsPerEpoch": (len(train_examples) % batch_blocks) if example_mode else 0,
         "mixManifestSha256": sha256_file(Path(args.mix_manifest)) if args.mix_manifest else None,
         "initFromSha256": sha256_file(Path(args.init_from)) if args.init_from else None,
         "checkpointSha256": sha256_file(final), "parameters": n_params, "steps": step, "seqLen": args.seq_len,
-        "tokensSeen": step * tokens_per_step,
+        "tokensSeen": tokens_seen,
         "finalTrainLoss": train_loss if math.isfinite(train_loss) else None, "heldOutLoss": val_loss,
         "heldOutPerplexity": math.exp(val_loss) if math.isfinite(val_loss) else None, "device": device,
         "pipelineSmokeTest": smoke, "productionReady": False,
