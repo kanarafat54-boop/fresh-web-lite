@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync, unlinkSync } from "node:fs";
+import path from "node:path";
 import { FRESH_AI_COLAB_EXPERIMENTS, FRESH_AI_COLAB_EXPERIMENT_POLICY } from "../src/core/fresh-ai/FreshAIColabExperimentRegistry.ts";
 import { ALLOWLIST, DENYLIST } from "./generate-fresh-knowledge-from-docs.mjs";
 
@@ -35,11 +37,55 @@ assert.equal(FRESH_AI_COLAB_EXPERIMENT_POLICY.autoPromotion, false);
 assert.equal(trainingPipeline.FRESH_AI_COLAB_EXPERIMENTS, FRESH_AI_COLAB_EXPERIMENTS);
 assert.equal(trainingPipeline.FRESH_AI_COLAB_EXPERIMENT_POLICY, FRESH_AI_COLAB_EXPERIMENT_POLICY);
 
-const candidatePaths = new Set(candidate.documents.map((doc) => doc.path.replace(/^docs\//, "")));
-for (const path of candidatePaths) {
-  assert.ok(!ALLOWLIST.includes(path), `candidate document is training-generator allowlisted: ${path}`);
-  assert.ok(!DENYLIST.includes(path), `candidate document is training-generator denylisted: ${path}`);
+// Candidate-pool integrity: validate per-document accounting, source bytes,
+// aggregate counts, and policy locks before trusting the audit summary.
+assert.equal(candidate.schema, "fresh-ai-document-disjoint-candidate-audit-v1");
+assert.equal(candidate.status, "candidate-pool-only");
+assert.match(candidate.source_revision, /^[a-f0-9]{40}$/);
+assert.equal(candidate.training_corpus.allowlisted_document_count, ALLOWLIST.length);
+assert.equal(candidate.candidate_selection.document_count, 20);
+assert.equal(candidate.candidate_selection.available_chunks, 308);
+assert.equal(candidate.candidate_selection.max_chunks_per_document, 16);
+assert.equal(candidate.candidate_selection.selected_unique_chunks, 221);
+assert.equal(candidate.candidate_selection.question_variants_per_chunk, 2);
+assert.equal(candidate.candidate_selection.resulting_question_rows_if_expanded, 442);
+assert.match(candidate.candidate_selection.selected_chunk_hashes_sha256, /^[a-f0-9]{64}$/);
+assert.equal(candidate.documents.length, candidate.candidate_selection.document_count);
+
+const candidatePaths = new Set();
+let candidateChunkTotal = 0;
+let selectedChunkTotal = 0;
+for (const doc of candidate.documents) {
+  assert.equal(typeof doc.path, "string");
+  assert.match(doc.path, /^docs\/[A-Z0-9_]+\.md$/);
+  const relative = doc.path.replace(/^docs\//, "");
+  const folded = relative.toLocaleLowerCase("en-US");
+  assert.ok(!candidatePaths.has(folded), \`duplicate candidate path: \${doc.path}\`);
+  candidatePaths.add(folded);
+  assert.ok(!ALLOWLIST.includes(relative), \`candidate document is training-generator allowlisted: \${relative}\`);
+  assert.ok(!DENYLIST.includes(relative), \`candidate document is training-generator denylisted: \${relative}\`);
+  assert.match(doc.sha256, /^[a-f0-9]{64}$/);
+  assert.ok(Number.isSafeInteger(doc.candidate_chunks) && doc.candidate_chunks >= 0);
+  assert.ok(Number.isSafeInteger(doc.selected_chunks) && doc.selected_chunks >= 0);
+  assert.ok(doc.selected_chunks <= Math.min(doc.candidate_chunks, candidate.candidate_selection.max_chunks_per_document));
+  assert.equal(doc.selected_chunks, Math.min(doc.candidate_chunks, candidate.candidate_selection.max_chunks_per_document));
+  const bytes = readFileSync(path.join("docs", relative));
+  const actualHash = createHash("sha256").update(bytes).digest("hex");
+  assert.equal(actualHash, doc.sha256, \`candidate source document changed: \${doc.path}\`);
+  candidateChunkTotal += doc.candidate_chunks;
+  selectedChunkTotal += doc.selected_chunks;
 }
+assert.equal(candidateChunkTotal, candidate.candidate_selection.available_chunks);
+assert.equal(selectedChunkTotal, candidate.candidate_selection.selected_unique_chunks);
+assert.equal(candidate.training_corpus.rows, 17096);
+assert.equal(candidate.training_corpus.unique_targets, 14947);
+assert.equal(candidate.training_corpus.unique_inputs, 11804);
+assert.match(candidate.training_corpus.sha256, /^[a-f0-9]{64}$/);
+assert.deepEqual(Object.keys(candidate.promotion).sort(), [
+  "benchmark_ready", "candidate_selection_allowed", "checkpoint_promotion_allowed",
+  "production_changes_allowed", "runtime_switch_allowed", "training_run_authorized",
+].sort());
+assert.ok(Object.values(candidate.promotion).every((value) => value === false));
 
 for (const run of registry.runs) {
   assert.ok([6, 7, 8, 9].includes(run.run));
