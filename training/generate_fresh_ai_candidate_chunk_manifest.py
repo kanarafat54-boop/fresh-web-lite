@@ -164,7 +164,8 @@ def build_manifest(audit: dict[str, Any], repo_root: Path = ROOT) -> dict[str, A
         "chunking_contract": {
             "section_headings": "H1-H3 outside fenced code blocks",
             "max_chunk_chars": MAX_CHUNK_CHARS,
-            "min_chunk_chars": MIN_CHUNK_CHARS,
+            "min_cleaned_section_chars": MIN_CHUNK_CHARS,
+            "minimum_length_scope": "The 120-character threshold applies to the cleaned section before paragraph packing. A final packed fragment may be shorter; this preserves the historical chunking behavior and identity selection.",
             "config_line_filter": "Same expression as scripts/generate-fresh-knowledge-from-docs.mjs",
             "markdown_cleaning": "Mirrors stripMarkdown in scripts/generate-fresh-knowledge-from-docs.mjs",
         },
