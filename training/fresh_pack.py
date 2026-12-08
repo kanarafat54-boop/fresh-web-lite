@@ -127,3 +127,95 @@ def collate_examples(
         attention_mask[row_index, :prediction_count] = True
 
     return x, y, attention_mask
+
+
+
+def write_example_stream(examples: Iterable[Iterable[int]], output_dir, *, metadata: dict | None = None) -> dict:
+    """Write an append-only, row-boundary-preserving token stream and offset index."""
+    import hashlib
+    import json
+    from pathlib import Path
+
+    out = Path(output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    tokens_path = out / "tokens.u16"
+    offsets_path = out / "offsets.u64"
+    rows = 0
+    token_count = 0
+    with tokens_path.open("wb") as token_file, offsets_path.open("wb") as offsets_file:
+        np.asarray([0], dtype="<u8").tofile(offsets_file)
+        for example in examples:
+            values = list(map(int, example))
+            if not values:
+                raise ValueError(f"example {rows} is empty")
+            if any(value < 0 or value > 65535 for value in values):
+                raise ValueError(f"example {rows} contains a token outside uint16 range")
+            np.asarray(values, dtype="<u2").tofile(token_file)
+            token_count += len(values)
+            rows += 1
+            np.asarray([token_count], dtype="<u8").tofile(offsets_file)
+    if rows == 0:
+        raise ValueError("at least one example is required")
+
+    def digest(path: Path) -> str:
+        h = hashlib.sha256()
+        with path.open("rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                h.update(chunk)
+        return h.hexdigest()
+
+    manifest = {
+        "schema": "fresh-example-token-stream-v1",
+        "rows": rows,
+        "tokenCount": token_count,
+        "tokenDtype": "little-endian-uint16",
+        "offsetDtype": "little-endian-uint64",
+        "tokensFile": tokens_path.name,
+        "offsetsFile": offsets_path.name,
+        "tokensSha256": digest(tokens_path),
+        "offsetsSha256": digest(offsets_path),
+        "metadata": metadata or {},
+        "trainingStarted": False,
+        "checkpointCreated": False,
+    }
+    (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    return manifest
+
+
+def iter_example_stream(output_dir, *, verify_hashes: bool = True) -> Iterator[list[int]]:
+    """Read a versioned example stream, validating its manifest and row offsets."""
+    import hashlib
+    import json
+    from pathlib import Path
+
+    root = Path(output_dir)
+    manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+    if manifest.get("schema") != "fresh-example-token-stream-v1":
+        raise ValueError("unsupported example-stream schema")
+    tokens_path = root / manifest["tokensFile"]
+    offsets_path = root / manifest["offsetsFile"]
+
+    def digest(path: Path) -> str:
+        h = hashlib.sha256()
+        with path.open("rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                h.update(chunk)
+        return h.hexdigest()
+
+    if verify_hashes:
+        if digest(tokens_path) != manifest.get("tokensSha256"):
+            raise ValueError("token stream SHA-256 mismatch")
+        if digest(offsets_path) != manifest.get("offsetsSha256"):
+            raise ValueError("offset index SHA-256 mismatch")
+    tokens = np.fromfile(tokens_path, dtype="<u2")
+    offsets = np.fromfile(offsets_path, dtype="<u8")
+    if len(offsets) != int(manifest["rows"]) + 1:
+        raise ValueError("offset count does not match manifest row count")
+    if len(offsets) == 0 or offsets[0] != 0 or offsets[-1] != len(tokens):
+        raise ValueError("offset boundaries do not match token stream")
+    if np.any(offsets[1:] <= offsets[:-1]):
+        raise ValueError("offsets must be strictly increasing")
+    if len(tokens) != int(manifest["tokenCount"]):
+        raise ValueError("token count does not match manifest")
+    for start, end in zip(offsets[:-1], offsets[1:]):
+        yield tokens[int(start):int(end)].astype(np.int64).tolist()
