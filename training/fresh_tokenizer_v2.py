@@ -96,6 +96,49 @@ def encode_split(tokenizer_path: Path, input_path: Path, output: Path, chunk: in
     return {"rows": rows_n, "tokens": int(len(stream)), "sha256": sha256_file(output), "output": str(output)}
 
 
+
+
+def encode_examples(tokenizer_path: Path, input_path: Path, output_dir: Path, chunk: int = 2000) -> dict:
+    """Encode each JSONL row independently into a versioned boundary-preserving stream."""
+    from tokenizers import Tokenizer
+
+    if chunk <= 0:
+        raise ValueError("chunk must be positive")
+    tok = Tokenizer.from_file(str(tokenizer_path))
+    vocab = tok.get_vocab_size()
+    if vocab > 65536:
+        raise SystemExit("vocab too large for uint16 example stream")
+
+    def encoded_rows():
+        batch: list[dict] = []
+        for row in read_rows(input_path):
+            batch.append(row)
+            if len(batch) >= chunk:
+                yield from encode_batch(batch)
+                batch = []
+        if batch:
+            yield from encode_batch(batch)
+
+    def encode_batch(rows: list[dict]):
+        inputs = tok.encode_batch([r["input"] for r in rows])
+        targets = tok.encode_batch([r["target"] for r in rows])
+        for source, target in zip(inputs, targets):
+            yield [fp.BOS] + source.ids + [fp.SEP] + target.ids + [fp.EOS]
+
+    return fp.write_example_stream(
+        encoded_rows(),
+        output_dir,
+        metadata={
+            "tokenizerId": TOKENIZER_ID,
+            "tokenizerSha256": sha256_file(tokenizer_path),
+            "sourceSha256": sha256_file(input_path),
+            "sourceFile": input_path.name,
+            "vocabSize": vocab,
+            "encoding": "independent-input-separator-target-v1",
+        },
+    )
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -107,11 +150,18 @@ def main() -> int:
     e.add_argument("--tokenizer", required=True)
     e.add_argument("--input", required=True)
     e.add_argument("--output", required=True)
+    x = sub.add_parser("encode-examples")
+    x.add_argument("--tokenizer", required=True)
+    x.add_argument("--input", required=True)
+    x.add_argument("--output-dir", required=True)
+    x.add_argument("--chunk", type=int, default=2000)
     a = ap.parse_args()
     if a.cmd == "train":
         print(json.dumps(train(Path(a.mix_train), Path(a.output), a.vocab_size), indent=2))
-    else:
+    elif a.cmd == "encode":
         print(json.dumps(encode_split(Path(a.tokenizer), Path(a.input), Path(a.output)), indent=2))
+    else:
+        print(json.dumps(encode_examples(Path(a.tokenizer), Path(a.input), Path(a.output_dir), a.chunk), indent=2))
     return 0
 
 
