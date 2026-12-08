@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import fresh_pack as fp
-from fresh_tokenizer_v2 import encode_examples
+from fresh_tokenizer_v2 import encode_examples, SPECIALS
 
 
 class FakeEncoding:
@@ -29,6 +29,42 @@ class FakeTokenizer:
 
 
 class TokenizerExampleExportTests(unittest.TestCase):
+
+    def test_real_tokenizers_library_round_trip(self):
+        from tokenizers import Tokenizer, decoders, models, pre_tokenizers, trainers
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            tokenizer_path = root / "tokenizer.json"
+            tok = Tokenizer(models.BPE(unk_token=None))
+            tok.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=False)
+            tok.decoder = decoders.ByteLevel()
+            trainer = trainers.BpeTrainer(
+                vocab_size=300,
+                special_tokens=SPECIALS,
+                show_progress=False,
+                initial_alphabet=pre_tokenizers.ByteLevel.alphabet(),
+            )
+            tok.train_from_iterator(
+                ["Fresh AI boundary test", "Keep prompts separate from targets", "Uganda technology"],
+                trainer=trainer,
+            )
+            for token_id, special in enumerate(SPECIALS):
+                self.assertEqual(tok.token_to_id(special), token_id)
+            tok.save(str(tokenizer_path))
+            source_path = root / "source.jsonl"
+            source_path.write_text(
+                json.dumps({"input": "Fresh AI", "target": "separate examples"}) + "\n",
+                encoding="utf-8",
+            )
+            manifest = encode_examples(tokenizer_path, source_path, root / "encoded")
+            dataset = fp.ExampleTokenDataset(root / "encoded")
+            self.assertEqual(len(dataset), 1)
+            self.assertEqual(dataset[0][0], fp.BOS)
+            self.assertEqual(dataset[0][-1], fp.EOS)
+            self.assertEqual(dataset[0].count(fp.SEP), 1)
+            self.assertEqual(manifest["metadata"]["tokenizerSha256"], manifest["metadata"]["tokenizerSha256"])
+
     def test_encode_examples_writes_rows_and_provenance(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
