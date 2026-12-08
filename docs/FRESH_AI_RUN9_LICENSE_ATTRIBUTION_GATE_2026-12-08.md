@@ -2,50 +2,47 @@
 
 ## Decision
 
-**Do not start training from the full Run 9 candidate until the source-attribution requirements below are reconciled.** The technical preflight passed, but a registry authorization flag is not itself proof that the candidate carries every attribution record needed for redistribution or model documentation.
+The source-row traceability work is complete for the retained candidate, but the remaining attribution limitations must remain explicit. **Do not start training until the owner reviews the residual source/licence caveats and explicitly approves the final training configuration.**
 
-## Source counts in the repaired candidate
+## Completed reconciliation
 
-| Source | Train | Validation | Recorded licence |
-|---|---:|---:|---|
-| OpenAssistant/oasst1 | 6,225 | 124 | Apache-2.0 |
-| databricks/databricks-dolly-15k | 3,313 | 51 | CC-BY-SA-3.0 |
-| wikimedia/wikipedia | 5,192 | 90 | CC-BY-SA-3.0 / GFDL |
-| Fresh internal docs and synthetic rows | remainder | remainder | internal-synthetic |
+The original Run 9 notebook was recovered and inspected. It pins Fresh Web Lite commit `485cd62f50b114a0de6ee4aa10966e5b2e0f25b5`. The four screened source-corpus files used by that commit have matching Git blob IDs at that exact commit.
 
-The repository authorization registry marks all four source groups as eligible and records verified training and derivative-model permissions. It also records Fresh's acceptance of Dolly and Wikipedia attribution/share-alike obligations on 2026-10-27, including a requirement to credit Databricks and Wikipedia contributors and keep derived dataset releases under CC-BY-SA-3.0.
+A deterministic attribution index now covers every retained candidate row:
 
-## Public source evidence checked
+- 18,420 retained rows indexed.
+- 0 missing source mappings.
+- Train/validation assignments preserved.
+- Normalized duplicate IDs retain their original row ID and duplicate occurrence.
+- Every Wikipedia row maps to one English or Swahili source record, page ID, title, article URL, and history URL.
+- Every Dolly row maps to an original Dolly source record.
+- OASST rows map to their original message-pair identifiers.
+- Internal documentation rows map to exact repository paths; synthetic rows map to the internal authorization registry.
 
-- OpenAssistant's current Hugging Face dataset card labels `OpenAssistant/oasst1` Apache-2.0: https://huggingface.co/datasets/OpenAssistant/oasst1
-- The canonical Databricks dataset card says the dataset is CC BY-SA 3.0, permits academic and commercial use subject to that licence, and asks users to cite Databricks: https://huggingface.co/datasets/databricks/databricks-dolly-15k
-- Wikimedia's current Terms of Use say contributor text is licensed under CC BY-SA 4.0 and GFDL, with exceptions for imported text that may be CC BY-SA-only. They require attribution by a link to the page or an equivalent stable copy, and share-alike terms for adapted text: https://foundation.wikimedia.org/wiki/Terms_of_Use
-- Wikipedia's reuse guidance says the applicable licence may vary by page and imported material; page footers, histories, and discussion pages may need review: https://en.wikipedia.org/wiki/Wikipedia:Reusing_Wikipedia_content
+See [the complete row-level attribution audit](FRESH_AI_RUN9_ATTRIBUTION_INDEX_2026-12-08.md) and the [attribution-indexed candidate v2](https://drive.google.com/file/d/189lA8itf-VNnQbRVSXQvcpCx1kTTwX94/view).
 
-## Concrete provenance gap
+## Residual limitations
 
-The Run 9 Wikipedia rows generally contain a title and a broad source label. Some rows have a `copySourceId`, but many do not. The current row metadata does not consistently carry the source language, canonical article URL, revision ID, or a stable attribution record. Titles alone are not enough to safely identify the correct article across language editions or determine whether imported content has extra restrictions.
-
-Dolly rows carry the dataset name and category, but do not carry row-level attribution URLs. The canonical dataset card supplies dataset-level attribution, but any embedded Wikipedia passages still need to be treated consistently with the source's stated provenance and licence.
-
-This report does not conclude that the datasets cannot be used. It concludes that the current candidate package does not yet demonstrate a complete attribution chain for every reused text passage.
-
-## Required before full-corpus training
-
-1. Pin the exact Hugging Face dataset revisions/configurations used for Dolly and Wikipedia, including language subsets and source snapshots.
-2. Build a deterministic attribution index from source row IDs to original dataset records and, for Wikipedia, page URLs and revision/history references where available.
-3. Check whether each Wikipedia record is CC BY-SA-only, dual-licensed, or includes imported material with additional terms; quarantine records whose source cannot be resolved.
-4. Carry the attribution index and required licence notices into the dataset documentation and model card. Preserve the registry's Databricks/Wikipedia credit and share-alike restrictions.
-5. Re-run the dataset hashes and trainer validate-only gate after any provenance-only quarantine or metadata enrichment.
+1. The Wikimedia source schema provides article IDs, URLs, titles, and text, but not article revision IDs or per-page imported-content licence flags. The index includes page and history URLs; it does not claim revision-level or page-specific imported-content clearance.
+2. The canonical Dolly dataset card identifies Wikipedia as a source for some context passages, but the Dolly source rows do not include individual Wikipedia page URLs. 976 retained Dolly rows contain such context. Their attribution is preserved at dataset level, including Databricks and Wikipedia editors/contributors credit and the CC BY-SA 3.0 share-alike notice; this is not page-level attribution.
+3. Run 9 pinned the Fresh Web Lite repository commit and screened corpus blobs, not upstream Hugging Face commit SHAs. Current upstream revisions are corroborating references, not historical ingestion pins.
+4. This report is not a legal opinion. Any model-card claims or dataset redistribution must preserve the source notices and share-alike requirements and receive appropriate human review.
 
 ## Current gate state
 
-- Structural trainer preflight: PASS (18,096 train / 324 validation; zero overlength rows at sequence length 1,024).
-- Authorization-registry validation: PASS (zero row errors).
-- Focused tests: 23 passed, 0 failed.
-- Full-corpus attribution completeness: NOT ESTABLISHED.
-- Training: NOT STARTED.
-- Checkpoint: NOT CREATED.
-- Production/runtime changes: NONE.
+| Gate | Result |
+|---|---|
+| Source-row mapping | PASS — 18,420 / 18,420 |
+| Wikipedia article/history links | PASS — 5,282 / 5,282 |
+| Dolly source-row mapping | PASS — 3,364 / 3,364 |
+| Dolly embedded Wikipedia page URLs | NOT PROVIDED — 976 rows |
+| Wikipedia revision IDs / imported-content flags | NOT PRESENT IN SOURCE SCHEMA |
+| Trainer validate-only | PASS — 18,096 train / 324 validation; zero overlength rows |
+| Focused tests | PASS — 23 passed, 0 failed |
+| Training | NOT STARTED |
+| Checkpoint | NOT CREATED |
+| Production/runtime changes | NONE |
 
-No legal conclusion is made here; the source licences' legal effect on model weights and redistribution requires appropriate human review. Keep PR #323 open, draft, and unmerged.
+The attribution update does not change the candidate examples, token streams, or training configuration. The existing no-training preflight remains the applicable technical result.
+
+Keep PR #323 OPEN, DRAFT, and UNMERGED. No training, checkpoint promotion, runtime switch, or production change is authorized by this report.
