@@ -60,6 +60,8 @@ Result: exit code 0; status `validated-no-training`.
 
 Focused regression tests: **23 passed, 0 failed** across `test_fresh_pack`, `test_fresh_pack_examples`, `test_fresh_tokenizer_v2_examples`, and `test_fresh_unified_example_trainer`. These were isolated workbench tests, not GitHub Actions CI.
 
+The proposed training batch shape was then separately validated: micro-batch 1, accumulation 12, 3 epochs, learning rate `5e-5`, warmup 20, evaluation every 100 steps, save every 50, and evaluation over all 324 validation examples. Result: 1,508 batches/epoch, 4,524 steps, zero dropped training rows, `validated-no-training`. No GPU benchmark or training run was performed.
+
 ## Source attribution
 
 The original Run 9 notebook pins commit `485cd62f50b114a0de6ee4aa10966e5b2e0f25b5`. The four screened source-corpus Git blob IDs at that exact commit were verified to match the files used for reconciliation.
@@ -77,6 +79,10 @@ See [the row-level attribution audit](FRESH_AI_RUN9_ATTRIBUTION_INDEX_2026-12-08
 
 The source mapping has known limitations: Wikipedia article revision IDs and per-page imported-content licence flags are absent from the source schema. 976 retained Dolly rows contain embedded Wikipedia context, but the Dolly source does not provide individual article URLs; those are credited at dataset level, not page level. The Run 9 notebook pins the repository and screened corpus blobs, not upstream Hugging Face commit SHAs. This is a traceability record, not legal clearance or a legal opinion.
 
+## Proposed training configuration
+
+The exact proposed command, verified Run 3 checkpoint/tokenizer hashes, batch-size rationale, and approval boundary are recorded in [the Run 9 training configuration proposal](FRESH_AI_RUN9_TRAINING_CONFIG_PROPOSAL_2026-12-08.md). It is **not** executed or approved yet.
+
 ## Preserved artifact
 
 - [Attribution-indexed candidate v2 (Google Drive)](https://drive.google.com/file/d/189lA8itf-VNnQbRVSXQvcpCx1kTTwX94/view)
@@ -87,4 +93,4 @@ The package contains repaired train/validation JSONL.GZ, encoded example streams
 
 ## Training gate
 
-No model forward pass, optimizer step, training run, checkpoint save/load/promotion, or production change occurred. The candidate is technically preflighted and source-row indexed, but the residual source/licence limitations remain explicit. **Training is not authorized by this report; the exact training configuration must be presented for explicit approval before any run starts.**
+No model forward pass, optimizer step, training run, checkpoint save/load/promotion, or production change occurred. The candidate is technically preflighted and source-row indexed, but the residual source/licence limitations remain explicit. **Training is not authorized by this report; the exact training configuration must be explicitly approved before any run starts.**
