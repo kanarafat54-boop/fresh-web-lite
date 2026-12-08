@@ -27,13 +27,13 @@ class AttentionMaskTests(unittest.TestCase):
         torch.testing.assert_close(masked_logits, legacy_logits, rtol=1e-5, atol=1e-6)
 
     def test_padding_token_values_cannot_change_valid_prefix_logits(self):
-        mask = torch.tensor([[1, 1, 1, 1, 0, 0]], dtype=torch.bool)
-        ids_a = torch.tensor([[1, 9, 10, 11, 0, 0]], dtype=torch.long)
-        ids_b = torch.tensor([[1, 9, 10, 11, 77, 88]], dtype=torch.long)
+        mask = torch.tensor([[1, 0, 1, 1]], dtype=torch.bool)
+        ids_a = torch.tensor([[1, 0, 10, 11]], dtype=torch.long)
+        ids_b = torch.tensor([[1, 77, 10, 11]], dtype=torch.long)
         with torch.no_grad():
             logits_a, _ = self.model(ids_a, attention_mask=mask)
             logits_b, _ = self.model(ids_b, attention_mask=mask)
-        torch.testing.assert_close(logits_a[:, :4], logits_b[:, :4], rtol=1e-5, atol=1e-6)
+        torch.testing.assert_close(logits_a[:, 2:4], logits_b[:, 2:4], rtol=1e-5, atol=1e-6)
 
     def test_batch_rows_are_independent(self):
         batch = torch.tensor([[1, 9, 10, 2], [1, 20, 21, 2]], dtype=torch.long)
@@ -58,6 +58,21 @@ class AttentionMaskTests(unittest.TestCase):
         self.assertEqual(result.missing_keys, [])
         self.assertEqual(result.unexpected_keys, [])
         self.assertEqual(list(clone.state_dict()), list(state))
+        expected = ["token_embedding.weight", "norm.weight", "lm_head.weight"]
+        for layer in range(2):
+            prefix = f"blocks.{layer}."
+            expected.extend([
+                prefix + "norm1.weight",
+                prefix + "attn.qkv.weight",
+                prefix + "attn.out.weight",
+                prefix + "norm2.weight",
+                prefix + "ff.gate.weight",
+                prefix + "ff.up.weight",
+                prefix + "ff.down.weight",
+            ])
+        # Parameter names/shapes remain the checkpoint-v1 contract; RoPE and causal
+        # buffers are non-persistent and therefore do not enter state_dict.
+        self.assertEqual(set(state), set(expected))
 
     def test_invalid_attention_masks_fail_closed(self):
         ids = torch.tensor([[1, 9, 10]], dtype=torch.long)
