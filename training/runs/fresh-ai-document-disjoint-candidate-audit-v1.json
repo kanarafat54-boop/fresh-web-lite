@@ -21,7 +21,7 @@
     "deterministic_selection": "Sort each document's candidate chunks by SHA-256 of `docs/<path>\\n<heading>\\n<chunk text>` and keep the first 16.",
     "selected_chunk_hashes_sha256": "1b9b2dd298d6d1ea7811a8f6e403e3575c91efcdc8701ef2836fbf1b74e87c36",
     "unit_note": "Selected chunks are candidate records, not yet human-adjudicated independent facts; multiple chunks from one source document may be correlated.",
-    "chunking": "Replicated the training generator's cleaning and packing rules for candidate docs: split at H1-H3 headings; remove fenced code blocks and config-like lines; strip Markdown; pack paragraph text into chunks up to 1,100 characters; drop chunks shorter than 120 characters.",
+    "chunking": "Replicated the training generator's cleaning and packing rules for candidate docs: split at H1-H3 headings; remove fenced code blocks and config-like lines; strip Markdown; discard cleaned sections shorter than 120 characters; then pack paragraph text into chunks up to 1,100 characters. A final packed fragment can be shorter than 120 characters; this is historical generator behavior, not a per-fragment minimum.",
     "selection_cap_note": "The per-document cap is a deterministic SHA-256 ordering rule, not a quality ranking or a guarantee of semantic coverage; review selection bias and chunk coverage before finalizing."
   },
   "overlap_audit": {
