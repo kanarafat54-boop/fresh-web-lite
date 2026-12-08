@@ -53,13 +53,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
       - name: Run deterministic evidence consistency tests
@@ -71,7 +71,7 @@ jobs:
       - name: Rebuild candidate chunk manifest as a CI artifact
         run: python3 training/generate_fresh_ai_candidate_chunk_manifest.py --output /tmp/fresh-ai-candidate-chunk-manifest-v2.json
       - name: Upload reconstructed candidate chunk manifest
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: fresh-ai-candidate-chunk-manifest-v2
           path: /tmp/fresh-ai-candidate-chunk-manifest-v2.json
