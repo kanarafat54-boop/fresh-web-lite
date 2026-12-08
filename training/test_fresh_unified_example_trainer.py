@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import fresh_pack as fp
 from train_fresh_unified_full import validate_example_stream_binding, sha256_file, main
