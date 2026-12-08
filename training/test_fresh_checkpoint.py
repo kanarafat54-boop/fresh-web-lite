@@ -42,6 +42,27 @@ class SafeCheckpointTests(unittest.TestCase):
         self.assertEqual(loader.call_count, 1)
         self.assertTrue(loader.call_args.kwargs["weights_only"])
 
+    def test_optimizer_resume_payload_is_supported_by_weights_only(self):
+        model = torch.nn.Linear(2, 1)
+        optimizer = torch.optim.AdamW(model.parameters(), lr=1e-3)
+        loss = model(torch.ones((1, 2))).sum()
+        loss.backward()
+        optimizer.step()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "resume.pt"
+            torch.save({
+                "model": model.state_dict(),
+                "optimizer": optimizer.state_dict(),
+                "scaler": {},
+                "step": 1,
+                "tokens_seen": 2,
+                "trainingDataFormat": "legacy-flat-stream-v1",
+            }, path)
+            payload = safe_torch_load(path)
+            self.assertEqual(payload["step"], 1)
+            self.assertIsInstance(payload["optimizer"], dict)
+            extract_model_state_dict(payload)
+
     def test_custom_python_object_is_rejected_by_restricted_loader(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "unsafe.pt"
