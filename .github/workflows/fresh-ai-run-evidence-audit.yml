@@ -32,6 +32,7 @@ on:
       - "training/strict_json.py"
       - "training/test_fresh_run_evidence_audit.py"
       - "training/test_strict_json.py"
+      - "training/test_fresh_ai_candidate_pool.py"
       - "scripts/verify-fresh-ai-colab-experiments.mjs"
       - "scripts/generate-fresh-knowledge-from-docs.mjs"
       - "src/core/fresh-ai/FreshAIColabExperimentRegistry.ts"
