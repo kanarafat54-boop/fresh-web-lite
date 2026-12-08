@@ -104,6 +104,8 @@ def collate_examples(
     attention_mask = np.zeros((len(rows), seq_len), dtype=np.bool_)
 
     for row_index, tokens in enumerate(rows):
+        if PAD in tokens:
+            raise ValueError("example contains PAD before batch collation")
         if len(tokens) < 5 or tokens[0] != BOS or tokens[-1] != EOS:
             raise ValueError("example must have BOS, prompt, SEP, target, and EOS")
         if tokens.count(SEP) != 1:
@@ -234,6 +236,8 @@ class ExampleTokenDataset:
         self.manifest = json.loads((self.root / "manifest.json").read_text(encoding="utf-8"))
         if self.manifest.get("schema") != "fresh-example-token-stream-v1":
             raise ValueError("unsupported example-stream schema")
+        if self.manifest.get("tokenDtype") != "little-endian-uint16" or self.manifest.get("offsetDtype") != "little-endian-uint64":
+            raise ValueError("unsupported example-stream binary dtypes")
         self.tokens_path = self.root / self.manifest["tokensFile"]
         self.offsets_path = self.root / self.manifest["offsetsFile"]
 
@@ -277,7 +281,28 @@ class ExampleTokenDataset:
         return self.tokens[start:end].astype(np.int64).tolist()
 
     def count_overlength(self, seq_len: int) -> int:
-        return sum(1 for index in range(len(self)) if len(self[index]) - 1 > seq_len)
+        return self.audit(seq_len)["overlengthRows"]
+
+    def audit(self, seq_len: int) -> dict:
+        """Validate every row before training and report overlength examples."""
+        if seq_len <= 0:
+            raise ValueError("seq_len must be positive")
+        overlength = 0
+        for index in range(len(self)):
+            tokens = self[index]
+            if PAD in tokens:
+                raise ValueError(f"example {index} contains PAD before batch collation")
+            if len(tokens) < 5 or tokens[0] != BOS or tokens[-1] != EOS:
+                raise ValueError(f"example {index} must have BOS, prompt, SEP, target, and EOS")
+            if tokens.count(SEP) != 1:
+                raise ValueError(f"example {index} must contain exactly one SEP token")
+            sep_index = tokens.index(SEP)
+            if sep_index < 2 or sep_index >= len(tokens) - 2:
+                raise ValueError(f"example {index} must contain a non-empty prompt and target")
+            if len(tokens) - 1 > seq_len:
+                overlength += 1
+        return {"rows": len(self), "overlengthRows": overlength, "seqLen": seq_len}
+
 
 
 def iter_example_batches(
