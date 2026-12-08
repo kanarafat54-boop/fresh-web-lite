@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import fresh_pack as fp
-from fresh_tokenizer_v2 import encode_examples, SPECIALS
+from fresh_tokenizer_v2 import encode_examples, SPECIALS, sha256_file
 
 
 class FakeEncoding:
@@ -63,7 +63,7 @@ class TokenizerExampleExportTests(unittest.TestCase):
             self.assertEqual(dataset[0][0], fp.BOS)
             self.assertEqual(dataset[0][-1], fp.EOS)
             self.assertEqual(dataset[0].count(fp.SEP), 1)
-            self.assertEqual(manifest["metadata"]["tokenizerSha256"], manifest["metadata"]["tokenizerSha256"])
+            self.assertEqual(manifest["metadata"]["tokenizerSha256"], sha256_file(tokenizer_path))
 
     def test_encode_examples_writes_rows_and_provenance(self):
         with tempfile.TemporaryDirectory() as tmp:
