@@ -123,9 +123,10 @@ def build_manifest(audit: dict[str, Any], repo_root: Path = ROOT) -> dict[str, A
         expected_hash = document.get("sha256")
         if not isinstance(path, str) or not path.startswith("docs/") or not isinstance(expected_hash, str):
             raise ValueError("candidate audit contains an invalid document path or SHA-256")
-        source = (repo_root / path).resolve()
+        unresolved_source = repo_root / path
+        source = unresolved_source.resolve()
         docs_root = (repo_root / "docs").resolve()
-        if source.parent != docs_root or source.is_symlink() or not source.is_file():
+        if unresolved_source.is_symlink() or source.parent != docs_root or not source.is_file():
             raise ValueError(f"candidate source is not a regular flat docs file: {path}")
         raw = source.read_bytes()
         actual_hash = sha256(raw)
