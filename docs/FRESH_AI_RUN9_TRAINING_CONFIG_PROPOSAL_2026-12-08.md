@@ -1,6 +1,6 @@
 # Fresh AI Run 9 — proposed training configuration — 2026-12-08
 
-<badge>NOT EXECUTED — explicit approval required</badge>
+**Status: NOT EXECUTED — explicit approval required.**
 
 ## Candidate and code
 
@@ -10,7 +10,7 @@
 - Trainer: `training/train_fresh_unified_full.py`, SHA-256 `d96e7db5ca3006e011d61c0ae125cd5ebbfee1fd833f67837f46ff456491acbe`
 - Model spec: `training/model_spec_v2.json`, SHA-256 `7359e1d8bb2c897f1d5892811f7028975fdfc7f7fc78e80fa625b89a3fe0ee59`
 
-The exact trainer and model-spec bytes were checked against the current PR head's Git blob IDs.
+The exact trainer and model-spec bytes were checked against the PR head's Git blob IDs. Later commits on the branch in this sequence are documentation-only.
 
 ## Verified initialization files
 
