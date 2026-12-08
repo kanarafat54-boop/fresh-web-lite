@@ -90,30 +90,35 @@ The flat-stream format has already lost information required to correctly mask p
 
 ## Implementation progress — 2026-12-08
 
-**Current status:** Stage 0B format and packer implementation committed; Stage 0C attention-mask support committed; trainer integration and safe-loader hardening remain pending. No training, evaluation, checkpoint promotion, deployment, or production mutation has been performed.
+**Current status:** Stage 0A, 0B, and 0C implementation is committed on this draft PR. The example-aware trainer path is opt-in and has a no-training preflight mode. No Fresh AI training run, checkpoint evaluation, checkpoint promotion, production inference change, or production mutation has been performed.
 
 ### Implemented on the PR branch
 
-- \`training/fresh_pack.py\`: added \`fresh-example-token-stream-v1\`, stored as \`tokens.u16\` plus \`offsets.u64\`, with a manifest, SHA-256 hashes, row counts, and strict offset/hash validation.
+- \`training/fresh_pack.py\`: added \`fresh-example-token-stream-v1\`, stored as \`tokens.u16\` plus \`offsets.u64\`, with schema, source/tokenizer provenance, SHA-256 hashes, row/token counts, rejection/truncation fields, and explicit no-truncation policy.
 - \`training/fresh_tokenizer_v2.py\`: added the opt-in \`encode-examples\` command. The historical \`encode\` command and flat-stream format remain unchanged.
-- \`training/fresh_pack.py\`: added example-aware collation with prompt/SEP loss masking, explicit padding masks, and fail-closed overlength rejection.
+- \`training/fresh_pack.py\`: added memory-mapped indexed access, deterministic example batching, prompt/SEP loss masking, explicit padding masks, full-dataset preflight validation, and fail-closed overlength rejection. The trainer records dropped remainder rows per epoch.
 - \`training/fresh_model.py\`: added optional padding-aware causal attention. The no-mask path remains the original fused causal-attention call. No parameters or persistent buffers were added.
-- Added tests for stream round-tripping, corruption detection, tokenizer export, loss masking, malformed/overlength rows, attention-mask behavior, and state-dict key compatibility.
-- Added the new test modules to the existing training-contract workflow.
+- \`training/fresh_checkpoint.py\`: added restricted \`torch.load(..., weights_only=True)\` and tensor-only state-dict extraction. It fails closed if the installed PyTorch does not support restricted loading.
+- \`training/eval_fresh_model.py\` and \`training/train_fresh_unified_full.py\`: switched checkpoint loading to the restricted helper.
+- \`training/train_fresh_unified_full.py\`: added opt-in \`--train-examples-dir\` / \`--val-examples-dir\` inputs. It checks source manifests, tokenizer SHA-256, tokenizer ID, vocabulary size, row structure, and sequence length before the training path. Legacy flat-stream arguments remain supported and unchanged.
+- Added \`--validate-only\`, which runs data preflight and exits without creating the output directory, model, or checkpoint.
+- Added tests for stream integrity, tokenizer export, deterministic batches, loss masking, padding isolation, state-dict compatibility, safe checkpoint loading (including optimizer resume payloads), and trainer preflight.
+- Added all focused test modules to the existing training-contract workflow.
 
 ### Validation performed
 
-- Python syntax compilation: passed for the changed packer, tokenizer, and model/test modules.
-- Torch-free legacy packer + new example-stream + tokenizer-export tests: **15/15 passed** in an isolated Python environment against the exact committed source.
-- PyTorch attention tests are present but were not executed in that environment because PyTorch is not installed there. The repository's training requirements install CPU PyTorch, and the workflow command includes the attention tests, but no GitHub Actions workflow run has yet been confirmed for this branch head.
-- Existing legacy flat-stream tests passed unchanged.
+- Python syntax compilation: passed for the changed packer, tokenizer, model, checkpoint helper, evaluator, trainer, and tests.
+- Focused CPU suite: **33/33 tests passed** against the exact PR source using CPU PyTorch.
+- Trainer \`--help\` parser check: passed; both example-stream flags are present.
+- End-to-end \`--validate-only\` test: passed; it verified synthetic train/validation streams and tokenizer bindings, returned \`validated-no-training\`, and did not create the output directory.
+- Existing legacy flat-stream packer tests passed unchanged.
+- No actual Fresh AI data corpus was encoded, no training loop was run, and no checkpoint was created or evaluated.
+- GitHub Actions workflow run: not yet observed for this branch head. The test command is in the workflow, but the available checks so far are deployment-app checks, not the training-contract workflow.
 
-### Remaining gates
+### Remaining gates before any training
 
-1. Execute the attention-mask and strict state-dict tests in a PyTorch-enabled environment.
-2. Execute the complete relevant CI test command and resolve any failures.
-3. Add the independent safe checkpoint-loading helper and tests (\`weights_only=True\`) as Stage 0A.
-4. Only after all tests pass, wire the new example-stream loader/collator into a separately selectable trainer path. Keep legacy trainer behavior as the default until an explicit migration decision.
-5. Record overlength rejections in the manifest before any trainer integration; currently the collator rejects an overlength example with a clear exception rather than generating a partial batch.
+1. Obtain a GitHub Actions result for the training-contract workflow or run the exact full CI command in a clean repository environment.
+2. Run \`--validate-only\` against actual, already-authorized train/validation example-stream artifacts after encoding them with the verified tokenizer; do not train as part of this check.
+3. Review the dataset licence/authorization and train/validation separation independently before authorizing any training.
+4. Only after those checks and explicit owner approval should a controlled training run be considered. No training is authorized by this implementation work.
 
-The trainer has **not** been connected to the new format. Existing Run 3–9 artifacts and training inputs remain unchanged.
