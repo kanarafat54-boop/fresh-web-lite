@@ -36,6 +36,24 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
+
+
+def validate_example_stream_binding(train_dataset, val_dataset, tokenizer_path: Path, vocab_size: int) -> str:
+    """Fail closed if train/validation streams are not bound to the selected tokenizer."""
+    expected_tokenizer_sha = sha256_file(tokenizer_path)
+    for split_name, dataset in (("train", train_dataset), ("validation", val_dataset)):
+        metadata = dataset.manifest.get("metadata")
+        if not isinstance(metadata, dict):
+            raise ValueError(f"{split_name} example stream has no provenance metadata")
+        if metadata.get("tokenizerId") != "fresh-unified-tokenizer-v2":
+            raise ValueError(f"{split_name} example stream tokenizer ID mismatch")
+        if metadata.get("tokenizerSha256") != expected_tokenizer_sha:
+            raise ValueError(f"{split_name} example stream tokenizer SHA-256 mismatch")
+        if int(metadata.get("vocabSize", -1)) != int(vocab_size):
+            raise ValueError(f"{split_name} example stream vocabulary size mismatch")
+    return expected_tokenizer_sha
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--train-bin", default=None, help="Legacy flat uint16 stream; mutually exclusive with example directories")
@@ -81,6 +99,7 @@ def main() -> int:
     batch_blocks = args.micro_batch * args.accum
     tokens_per_step = batch_blocks * args.seq_len
     train_examples = val_examples = None
+    train_audit = val_audit = None
     if legacy_mode:
         train = np.fromfile(args.train_bin, dtype=np.uint16)
         val = np.fromfile(args.val_bin, dtype=np.uint16)
@@ -93,8 +112,11 @@ def main() -> int:
     else:
         train_examples = fp.ExampleTokenDataset(args.train_examples_dir)
         val_examples = fp.ExampleTokenDataset(args.val_examples_dir)
-        train_overlength = train_examples.count_overlength(args.seq_len)
-        val_overlength = val_examples.count_overlength(args.seq_len)
+        tokenizer_sha256 = validate_example_stream_binding(train_examples, val_examples, Path(args.tokenizer), spec["vocabSize"])
+        train_audit = train_examples.audit(args.seq_len)
+        val_audit = val_examples.audit(args.seq_len)
+        train_overlength = train_audit["overlengthRows"]
+        val_overlength = val_audit["overlengthRows"]
         if train_overlength or val_overlength:
             raise SystemExit(
                 f"example stream contains overlength rows: train={train_overlength}, validation={val_overlength}; "
@@ -275,6 +297,8 @@ def main() -> int:
         "trainExampleManifestSha256": sha256_file(Path(args.train_examples_dir) / "manifest.json") if args.train_examples_dir else None,
         "valExampleManifestSha256": sha256_file(Path(args.val_examples_dir) / "manifest.json") if args.val_examples_dir else None,
         "droppedTrainRowsPerEpoch": (len(train_examples) % batch_blocks) if example_mode else 0,
+        "trainExampleAudit": train_audit,
+        "validationExampleAudit": val_audit,
         "mixManifestSha256": sha256_file(Path(args.mix_manifest)) if args.mix_manifest else None,
         "initFromSha256": sha256_file(Path(args.init_from)) if args.init_from else None,
         "checkpointSha256": sha256_file(final), "parameters": n_params, "steps": step, "seqLen": args.seq_len,
