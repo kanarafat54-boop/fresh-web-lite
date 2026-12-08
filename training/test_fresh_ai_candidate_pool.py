@@ -45,6 +45,14 @@ class CandidatePoolValidatorTests(unittest.TestCase):
         errors = self.errors(lambda a: a["documents"][0].__setitem__("path", "docs/../outside.md"))
         self.assertTrue(any("canonical flat docs/*.md path" in error for error in errors))
 
+    def test_rejects_training_generator_allowlisted_document(self):
+        errors = self.errors(lambda a: a["documents"][0].__setitem__("path", "docs/FRESH_AI_CAPABILITY_PRODUCT_CONTRACT.md"))
+        self.assertTrue(any("training-generator allowlisted" in error for error in errors))
+
+    def test_rejects_training_generator_denylisted_document(self):
+        errors = self.errors(lambda a: a["documents"][0].__setitem__("path", "docs/FRESH_MAIL_BACKEND_SETUP.md"))
+        self.assertTrue(any("training-generator denylisted" in error for error in errors))
+
     def test_rejects_changed_source_document_hash(self):
         errors = self.errors(lambda a: a["documents"][0].__setitem__("sha256", "0" * 64))
         self.assertTrue(any("does not match checkout bytes" in error for error in errors))
