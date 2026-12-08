@@ -78,6 +78,7 @@ def main() -> int:
     ap.add_argument("--mix-manifest", default=None)
     ap.add_argument("--init-from", default=None, help="Start from a finished checkpoint (fine-tuning); a resumable last.pt in --out-dir still wins")
     ap.add_argument("--compile", action="store_true", help="torch.compile the training forward pass (try in the smoke test first)")
+    ap.add_argument("--validate-only", action="store_true", help="Validate input manifests and bindings, then exit without training or creating checkpoints")
     args = ap.parse_args()
 
     legacy_mode = bool(args.train_bin and args.val_bin and not args.train_examples_dir and not args.val_examples_dir)
@@ -85,17 +86,15 @@ def main() -> int:
     if not (legacy_mode or example_mode):
         ap.error("provide either both --train-bin/--val-bin or both --train-examples-dir/--val-examples-dir")
 
-    import torch
-    from fresh_model import build_fresh_model
-
     spec = json.loads(Path(args.spec).read_text(encoding="utf-8"))
     if spec["modelId"] != MODEL_ID:
         raise SystemExit("spec is not bound to fresh-unified-1")
+    if args.seq_len <= 0 or args.micro_batch <= 0 or args.accum <= 0 or args.epochs <= 0:
+        ap.error("--seq-len, --micro-batch, --accum, and --epochs must all be positive")
     if args.seq_len > spec["contextLength"]:
         raise SystemExit(f"--seq-len {args.seq_len} exceeds model context {spec['contextLength']}")
 
     out = Path(args.out_dir)
-    out.mkdir(parents=True, exist_ok=True)
     batch_blocks = args.micro_batch * args.accum
     tokens_per_step = batch_blocks * args.seq_len
     train_examples = val_examples = None
@@ -112,7 +111,7 @@ def main() -> int:
     else:
         train_examples = fp.ExampleTokenDataset(args.train_examples_dir)
         val_examples = fp.ExampleTokenDataset(args.val_examples_dir)
-        tokenizer_sha256 = validate_example_stream_binding(train_examples, val_examples, Path(args.tokenizer), spec["vocabSize"])
+        validate_example_stream_binding(train_examples, val_examples, Path(args.tokenizer), spec["vocabSize"])
         train_audit = train_examples.audit(args.seq_len)
         val_audit = val_examples.audit(args.seq_len)
         train_overlength = train_audit["overlengthRows"]
@@ -133,6 +132,25 @@ def main() -> int:
             f"batches/epoch={train_batches_per_epoch:,} dropped_train_rows/epoch={dropped_rows} "
             f"steps={max_steps:,} padded_positions/step={tokens_per_step:,}"
         )
+
+    if args.validate_only:
+        report = {
+            "status": "validated-no-training",
+            "trainingDataFormat": data_format,
+            "trainRows": len(train_examples) if example_mode else None,
+            "validationRows": len(val_examples) if example_mode else None,
+            "droppedTrainRowsPerEpoch": (len(train_examples) % batch_blocks) if example_mode else None,
+            "trainAudit": train_audit,
+            "validationAudit": val_audit,
+            "checkpointCreated": False,
+            "trainingStarted": False,
+        }
+        print(json.dumps(report, indent=2))
+        return 0
+
+    out.mkdir(parents=True, exist_ok=True)
+    import torch
+    from fresh_model import build_fresh_model
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     torch.manual_seed(args.seed)
