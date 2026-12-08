@@ -28,6 +28,7 @@ EXPECTED_CANDIDATES = 308
 EXPECTED_SELECTED_CHUNKS = 221
 EXPECTED_CAP = 16
 EXPECTED_QUESTION_VARIANTS = 2
+EXPECTED_CORPUS_COUNTS = {"rows": 17096, "unique_targets": 14947, "unique_inputs": 11804, "allowlisted_document_count": 24}
 PROTECTED_FLAGS = (
     "benchmark_ready",
     "candidate_selection_allowed",
@@ -73,10 +74,10 @@ def validate_candidate_pool(audit: Any, repo_root: Path = REPO_ROOT) -> list[str
         corpus = {}
     if not _sha256(corpus.get("sha256")):
         errors.append("training_corpus.sha256 must be a 64-character lowercase SHA-256")
-    for field in ("rows", "unique_targets", "unique_inputs", "allowlisted_document_count"):
+    for field, expected in EXPECTED_CORPUS_COUNTS.items():
         value = corpus.get(field)
-        if not _exact_int(value) or value < 0:
-            errors.append(f"training_corpus.{field} must be a non-negative integer")
+        if not _exact_int(value) or value != expected:
+            errors.append(f"training_corpus.{field} must be exactly {expected}")
 
     selection = audit.get("candidate_selection")
     if not isinstance(selection, dict):
@@ -107,6 +108,7 @@ def validate_candidate_pool(audit: Any, repo_root: Path = REPO_ROOT) -> list[str
         errors.append("candidate documents array must contain exactly 20 entries")
 
     seen_paths: set[str] = set()
+    seen_paths_casefold: set[str] = set()
     seen_hashes: set[str] = set()
     total_candidates = 0
     total_selected = 0
@@ -121,6 +123,10 @@ def validate_candidate_pool(audit: Any, repo_root: Path = REPO_ROOT) -> list[str
             if path in seen_paths:
                 errors.append(f"duplicate candidate document path: {path}")
             seen_paths.add(path)
+            folded_path = path.casefold()
+            if folded_path in seen_paths_casefold:
+                errors.append(f"case-insensitive duplicate candidate document path: {path}")
+            seen_paths_casefold.add(folded_path)
             source_path = repo_root / path
             try:
                 if source_path.is_symlink() or source_path.resolve().parent != (repo_root / "docs").resolve():
