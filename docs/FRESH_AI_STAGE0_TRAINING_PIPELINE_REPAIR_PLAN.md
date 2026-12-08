@@ -88,4 +88,32 @@ Required tests before considering any training run:
 
 The flat-stream format has already lost information required to correctly mask prompts and isolate source examples. The first repair must preserve that information at encoding time. Only then can the trainer apply a valid loss mask and the model enforce attention isolation. Safe checkpoint loading is independent and can be addressed as a small, separately tested hardening change.
 
-**Current status:** plan only. No source code has been modified and no training or evaluation has been run.
+## Implementation progress — 2026-12-08
+
+**Current status:** Stage 0B format and packer implementation committed; Stage 0C attention-mask support committed; trainer integration and safe-loader hardening remain pending. No training, evaluation, checkpoint promotion, deployment, or production mutation has been performed.
+
+### Implemented on the PR branch
+
+- \`training/fresh_pack.py\`: added \`fresh-example-token-stream-v1\`, stored as \`tokens.u16\` plus \`offsets.u64\`, with a manifest, SHA-256 hashes, row counts, and strict offset/hash validation.
+- \`training/fresh_tokenizer_v2.py\`: added the opt-in \`encode-examples\` command. The historical \`encode\` command and flat-stream format remain unchanged.
+- \`training/fresh_pack.py\`: added example-aware collation with prompt/SEP loss masking, explicit padding masks, and fail-closed overlength rejection.
+- \`training/fresh_model.py\`: added optional padding-aware causal attention. The no-mask path remains the original fused causal-attention call. No parameters or persistent buffers were added.
+- Added tests for stream round-tripping, corruption detection, tokenizer export, loss masking, malformed/overlength rows, attention-mask behavior, and state-dict key compatibility.
+- Added the new test modules to the existing training-contract workflow.
+
+### Validation performed
+
+- Python syntax compilation: passed for the changed packer, tokenizer, and model/test modules.
+- Torch-free legacy packer + new example-stream + tokenizer-export tests: **15/15 passed** in an isolated Python environment against the exact committed source.
+- PyTorch attention tests are present but were not executed in that environment because PyTorch is not installed there. The repository's training requirements install CPU PyTorch, and the workflow command includes the attention tests, but no GitHub Actions workflow run has yet been confirmed for this branch head.
+- Existing legacy flat-stream tests passed unchanged.
+
+### Remaining gates
+
+1. Execute the attention-mask and strict state-dict tests in a PyTorch-enabled environment.
+2. Execute the complete relevant CI test command and resolve any failures.
+3. Add the independent safe checkpoint-loading helper and tests (\`weights_only=True\`) as Stage 0A.
+4. Only after all tests pass, wire the new example-stream loader/collator into a separately selectable trainer path. Keep legacy trainer behavior as the default until an explicit migration decision.
+5. Record overlength rejections in the manifest before any trainer integration; currently the collator rejects an overlength example with a clear exception rather than generating a partial batch.
+
+The trainer has **not** been connected to the new format. Existing Run 3–9 artifacts and training inputs remain unchanged.
