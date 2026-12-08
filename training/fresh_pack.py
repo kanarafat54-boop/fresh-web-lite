@@ -219,3 +219,86 @@ def iter_example_stream(output_dir, *, verify_hashes: bool = True) -> Iterator[l
         raise ValueError("token count does not match manifest")
     for start, end in zip(offsets[:-1], offsets[1:]):
         yield tokens[int(start):int(end)].astype(np.int64).tolist()
+
+
+
+class ExampleTokenDataset:
+    """Memory-mapped, hash-verified access to a versioned example token stream."""
+
+    def __init__(self, output_dir, *, verify_hashes: bool = True):
+        import hashlib
+        import json
+        from pathlib import Path
+
+        self.root = Path(output_dir)
+        self.manifest = json.loads((self.root / "manifest.json").read_text(encoding="utf-8"))
+        if self.manifest.get("schema") != "fresh-example-token-stream-v1":
+            raise ValueError("unsupported example-stream schema")
+        self.tokens_path = self.root / self.manifest["tokensFile"]
+        self.offsets_path = self.root / self.manifest["offsetsFile"]
+
+        def digest(path: Path) -> str:
+            h = hashlib.sha256()
+            with path.open("rb") as fh:
+                for chunk in iter(lambda: fh.read(1 << 20), b""):
+                    h.update(chunk)
+            return h.hexdigest()
+
+        rows = int(self.manifest["rows"])
+        token_count = int(self.manifest["tokenCount"])
+        if rows <= 0 or token_count <= 0:
+            raise ValueError("example stream must contain rows and tokens")
+        if self.tokens_path.stat().st_size != token_count * 2:
+            raise ValueError("token file size does not match manifest")
+        if self.offsets_path.stat().st_size != (rows + 1) * 8:
+            raise ValueError("offset file size does not match manifest")
+        if verify_hashes:
+            if digest(self.tokens_path) != self.manifest.get("tokensSha256"):
+                raise ValueError("token stream SHA-256 mismatch")
+            if digest(self.offsets_path) != self.manifest.get("offsetsSha256"):
+                raise ValueError("offset index SHA-256 mismatch")
+
+        self.tokens = np.memmap(self.tokens_path, dtype="<u2", mode="r")
+        self.offsets = np.memmap(self.offsets_path, dtype="<u8", mode="r")
+        if self.offsets[0] != 0 or self.offsets[-1] != token_count:
+            raise ValueError("offset boundaries do not match token stream")
+        if np.any(self.offsets[1:] <= self.offsets[:-1]):
+            raise ValueError("offsets must be strictly increasing")
+
+    def __len__(self) -> int:
+        return int(self.manifest["rows"])
+
+    def __getitem__(self, index: int) -> list[int]:
+        if index < 0:
+            index += len(self)
+        if index < 0 or index >= len(self):
+            raise IndexError("example index out of range")
+        start, end = int(self.offsets[index]), int(self.offsets[index + 1])
+        return self.tokens[start:end].astype(np.int64).tolist()
+
+    def count_overlength(self, seq_len: int) -> int:
+        return sum(1 for index in range(len(self)) if len(self[index]) - 1 > seq_len)
+
+
+def iter_example_batches(
+    dataset: ExampleTokenDataset,
+    seq_len: int,
+    batch_size: int,
+    start_step: int,
+    seed: int,
+) -> Iterator[tuple[np.ndarray, np.ndarray, np.ndarray]]:
+    """Yield deterministic, isolated example batches; drop only the reported epoch remainder."""
+    if batch_size <= 0:
+        raise ValueError("batch_size must be positive")
+    count = len(dataset)
+    batches_per_epoch = count // batch_size
+    if batches_per_epoch == 0:
+        raise ValueError("example dataset too small for one full batch")
+    step = start_step
+    while True:
+        epoch, within = divmod(step, batches_per_epoch)
+        order = block_order(count, epoch, seed)
+        indices = order[within * batch_size:(within + 1) * batch_size]
+        batch = [dataset[int(index)] for index in indices]
+        yield collate_examples(batch, seq_len)
+        step += 1
