@@ -54,7 +54,7 @@ class CausalSelfAttention(nn.Module):
         self.register_buffer("rope_sin", freqs.sin().repeat_interleave(2, dim=-1)[None, None], persistent=False)
         self.register_buffer("mask", torch.tril(torch.ones(max_seq, max_seq, dtype=torch.bool)), persistent=False)
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
+    def forward(self, x: torch.Tensor, attention_mask: torch.Tensor | None = None) -> torch.Tensor:
         b, t, c = x.shape
         q, k, v = self.qkv(x).chunk(3, dim=-1)
         q = q.view(b, t, self.heads, self.head_dim).transpose(1, 2)
@@ -63,8 +63,16 @@ class CausalSelfAttention(nn.Module):
         cos = self.rope_cos[:, :, :t].to(dtype=q.dtype, device=q.device)
         sin = self.rope_sin[:, :, :t].to(dtype=q.dtype, device=q.device)
         q, k = apply_rope(q, cos, sin), apply_rope(k, cos, sin)
-        # Fused causal attention: same math as softmax(QK^T/sqrt(d) + causal mask) V, far less memory.
-        y = torch.nn.functional.scaled_dot_product_attention(q, k, v, is_causal=True)
+        # Preserve the exact legacy fast path when no padding mask is supplied.
+        if attention_mask is None:
+            y = torch.nn.functional.scaled_dot_product_attention(q, k, v, is_causal=True)
+        else:
+            if attention_mask.shape != (b, t):
+                raise ValueError(f"attention_mask must have shape {(b, t)}")
+            valid_keys = attention_mask.to(device=x.device, dtype=torch.bool)[:, None, None, :]
+            causal = torch.ones((t, t), dtype=torch.bool, device=x.device).tril()[None, None, :, :]
+            # SDPA boolean masks use True for allowed query-key pairs.
+            y = torch.nn.functional.scaled_dot_product_attention(q, k, v, attn_mask=causal & valid_keys)
         return self.out(y.transpose(1, 2).contiguous().view(b, t, c))
 
 
@@ -76,8 +84,8 @@ class TransformerBlock(nn.Module):
         self.norm2 = RMSNorm(dim)
         self.ff = SwiGLU(dim, ff)
 
-    def forward(self, x: torch.Tensor) -> torch.Tensor:
-        x = x + self.attn(self.norm1(x))
+    def forward(self, x: torch.Tensor, attention_mask: torch.Tensor | None = None) -> torch.Tensor:
+        x = x + self.attn(self.norm1(x), attention_mask=attention_mask)
         return x + self.ff(self.norm2(x))
 
 
@@ -106,13 +114,20 @@ class FreshUnifiedLM(nn.Module):
         if isinstance(module, (nn.Linear, nn.Embedding)):
             nn.init.normal_(module.weight, mean=0.0, std=0.02)
 
-    def forward(self, input_ids: torch.Tensor, labels: torch.Tensor | None = None):
-        _, t = input_ids.shape
+    def forward(self, input_ids: torch.Tensor, labels: torch.Tensor | None = None,
+                attention_mask: torch.Tensor | None = None):
+        b, t = input_ids.shape
         if t > self.context_length:
             raise ValueError(f"sequence length {t} exceeds context {self.context_length}")
+        if attention_mask is not None:
+            if attention_mask.shape != input_ids.shape:
+                raise ValueError(f"attention_mask must have shape {tuple(input_ids.shape)}")
+            attention_mask = attention_mask.to(device=input_ids.device, dtype=torch.bool)
+            if not attention_mask.any(dim=1).all():
+                raise ValueError("each batch row must contain at least one valid token")
         x = self.token_embedding(input_ids)
         for block in self.blocks:
-            x = block(x)
+            x = block(x, attention_mask=attention_mask)
         logits = self.lm_head(self.norm(x))
         loss = None if labels is None else nn.functional.cross_entropy(logits.reshape(-1, self.vocab_size), labels.reshape(-1), ignore_index=-100)
         return logits, loss
