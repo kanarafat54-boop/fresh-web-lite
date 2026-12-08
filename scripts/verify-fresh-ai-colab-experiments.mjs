@@ -60,10 +60,10 @@ for (const doc of candidate.documents) {
   assert.match(doc.path, /^docs\/[A-Z0-9_]+\.md$/);
   const relative = doc.path.replace(/^docs\//, "");
   const folded = relative.toLocaleLowerCase("en-US");
-  assert.ok(!candidatePaths.has(folded), `duplicate candidate path: \${doc.path}`);
+  assert.ok(!candidatePaths.has(folded), `duplicate candidate path: ${doc.path}`);
   candidatePaths.add(folded);
-  assert.ok(!ALLOWLIST.includes(relative), `candidate document is training-generator allowlisted: \${relative}`);
-  assert.ok(!DENYLIST.includes(relative), `candidate document is training-generator denylisted: \${relative}`);
+  assert.ok(!ALLOWLIST.includes(relative), `candidate document is training-generator allowlisted: ${relative}`);
+  assert.ok(!DENYLIST.includes(relative), `candidate document is training-generator denylisted: ${relative}`);
   assert.match(doc.sha256, /^[a-f0-9]{64}$/);
   assert.ok(Number.isSafeInteger(doc.candidate_chunks) && doc.candidate_chunks >= 0);
   assert.ok(Number.isSafeInteger(doc.selected_chunks) && doc.selected_chunks >= 0);
@@ -71,7 +71,7 @@ for (const doc of candidate.documents) {
   assert.equal(doc.selected_chunks, Math.min(doc.candidate_chunks, candidate.candidate_selection.max_chunks_per_document));
   const bytes = readFileSync(path.join("docs", relative));
   const actualHash = createHash("sha256").update(bytes).digest("hex");
-  assert.equal(actualHash, doc.sha256, `candidate source document changed: \${doc.path}`);
+  assert.equal(actualHash, doc.sha256, `candidate source document changed: ${doc.path}`);
   candidateChunkTotal += doc.candidate_chunks;
   selectedChunkTotal += doc.selected_chunks;
 }
