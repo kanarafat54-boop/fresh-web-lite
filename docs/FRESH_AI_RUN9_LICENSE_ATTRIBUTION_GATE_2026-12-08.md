@@ -38,11 +38,12 @@ See [the complete row-level attribution audit](FRESH_AI_RUN9_ATTRIBUTION_INDEX_2
 | Dolly embedded Wikipedia page URLs | NOT PROVIDED — 976 rows |
 | Wikipedia revision IDs / imported-content flags | NOT PRESENT IN SOURCE SCHEMA |
 | Trainer validate-only | PASS — 18,096 train / 324 validation; zero overlength rows |
+| Proposed training configuration validate-only | PASS — 4,524 steps; zero dropped rows; no training |
 | Focused tests | PASS — 23 passed, 0 failed |
 | Training | NOT STARTED |
 | Checkpoint | NOT CREATED |
 | Production/runtime changes | NONE |
 
-The attribution update does not change the candidate examples, token streams, or training configuration. The existing no-training preflight remains the applicable technical result.
+The exact proposed training configuration and verified Run 3 checkpoint/tokenizer hashes are recorded in [the training config proposal](FRESH_AI_RUN9_TRAINING_CONFIG_PROPOSAL_2026-12-08.md). This configuration has only been run with `--validate-only`; it has not been trained or GPU-benchmarked.
 
 Keep PR #323 OPEN, DRAFT, and UNMERGED. No training, checkpoint promotion, runtime switch, or production change is authorized by this report.
