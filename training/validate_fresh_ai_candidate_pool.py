@@ -53,7 +53,7 @@ def _load_generator_exclusions(repo_root: Path) -> tuple[set[str], set[str]]:
     source = generator_path.read_text(encoding="utf-8")
     exclusions: list[set[str]] = []
     for name in ("ALLOWLIST", "DENYLIST"):
-        match = re.search(rf"const\\s+{name}\\s*=\\s*(\\[[\\s\\S]*?\\]);", source)
+        match = re.search(rf"const\s+{name}\s*=\s*(\[[\s\S]*?\]);", source)
         if match is None:
             raise ValueError(f"unable to locate {name} in training knowledge generator")
         values = ast.literal_eval(match.group(1))
