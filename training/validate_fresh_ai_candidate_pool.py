@@ -7,6 +7,7 @@ required gate until a committed chunk manifest exists.
 """
 from __future__ import annotations
 
+import ast
 import hashlib
 import math
 import re
@@ -45,6 +46,21 @@ def _exact_int(value: Any) -> bool:
 
 def _sha256(value: Any) -> bool:
     return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value) is not None
+
+
+def _load_generator_exclusions(repo_root: Path) -> tuple[set[str], set[str]]:
+    generator_path = repo_root / "scripts" / "generate-fresh-knowledge-from-docs.mjs"
+    source = generator_path.read_text(encoding="utf-8")
+    exclusions: list[set[str]] = []
+    for name in ("ALLOWLIST", "DENYLIST"):
+        match = re.search(rf"const\\s+{name}\\s*=\\s*(\\[[\\s\\S]*?\\]);", source)
+        if match is None:
+            raise ValueError(f"unable to locate {name} in training knowledge generator")
+        values = ast.literal_eval(match.group(1))
+        if not isinstance(values, list) or any(not isinstance(value, str) for value in values):
+            raise ValueError(f"{name} must be a JavaScript array of string literals")
+        exclusions.append(set(values))
+    return exclusions[0], exclusions[1]
 
 
 def load_candidate_pool(path: Path = CANDIDATE_POOL_PATH) -> dict[str, Any]:
@@ -107,6 +123,12 @@ def validate_candidate_pool(audit: Any, repo_root: Path = REPO_ROOT) -> list[str
     if documents_is_list and len(documents) != EXPECTED_DOCUMENTS:
         errors.append("candidate documents array must contain exactly 20 entries")
 
+    try:
+        allowlist, denylist = _load_generator_exclusions(repo_root)
+    except (OSError, UnicodeError, SyntaxError, ValueError) as exc:
+        errors.append(f"training generator exclusions could not be verified: {exc}")
+        allowlist, denylist = set(), set()
+
     seen_paths: set[str] = set()
     seen_paths_casefold: set[str] = set()
     seen_hashes: set[str] = set()
@@ -120,6 +142,11 @@ def validate_candidate_pool(audit: Any, repo_root: Path = REPO_ROOT) -> list[str
         if not isinstance(path, str) or re.fullmatch(r"docs/[A-Za-z0-9_.-]+\.md", path) is None or "/../" in path or "/./" in path:
             errors.append(f"documents[{index}].path must be a canonical flat docs/*.md path")
         else:
+            relative_path = path.removeprefix("docs/")
+            if relative_path in allowlist:
+                errors.append(f"candidate document is training-generator allowlisted: {relative_path}")
+            if relative_path in denylist:
+                errors.append(f"candidate document is training-generator denylisted: {relative_path}")
             if path in seen_paths:
                 errors.append(f"duplicate candidate document path: {path}")
             seen_paths.add(path)
