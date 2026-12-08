@@ -16,6 +16,8 @@ on:
       - "training/test_fresh_ai_candidate_pool.py"
       - "training/generate_fresh_ai_candidate_chunk_manifest.py"
       - "training/test_fresh_ai_candidate_chunk_manifest.py"
+      - "training/generate_fresh_ai_candidate_chunk_manifest.py"
+      - "training/test_fresh_ai_candidate_chunk_manifest.py"
       - "scripts/verify-fresh-ai-colab-experiments.mjs"
       - "scripts/generate-fresh-knowledge-from-docs.mjs"
       - "src/core/fresh-ai/FreshAIColabExperimentRegistry.ts"
