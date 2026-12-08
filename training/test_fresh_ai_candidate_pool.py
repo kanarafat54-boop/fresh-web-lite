@@ -37,9 +37,13 @@ class CandidatePoolValidatorTests(unittest.TestCase):
 
     def test_rejects_case_insensitive_duplicate_paths(self):
         def mutate(a):
-            a["documents"][1]["path"] = a["documents"][0]["path"].swapcase()
+            a["documents"][1]["path"] = a["documents"][0]["path"].lower()
         errors = self.errors(mutate)
         self.assertTrue(any("case-insensitive duplicate" in error for error in errors))
+
+    def test_rejects_noncanonical_document_paths(self):
+        errors = self.errors(lambda a: a["documents"][0].__setitem__("path", "docs/../outside.md"))
+        self.assertTrue(any("canonical flat docs/*.md path" in error for error in errors))
 
     def test_rejects_changed_source_document_hash(self):
         errors = self.errors(lambda a: a["documents"][0].__setitem__("sha256", "0" * 64))
