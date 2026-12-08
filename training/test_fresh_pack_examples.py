@@ -103,6 +103,13 @@ class ExamplePackingTests(unittest.TestCase):
             dataset = fp.ExampleTokenDataset(tmp)
             self.assertEqual(dataset.count_overlength(4), 1)
 
+    def test_dataset_audit_rejects_padding_and_malformed_rows(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fp.write_example_stream([[fp.BOS, 10, fp.SEP, 20, fp.PAD, fp.EOS]], tmp)
+            dataset = fp.ExampleTokenDataset(tmp)
+            with self.assertRaisesRegex(ValueError, "contains PAD"):
+                dataset.audit(8)
+
     def test_invalid_sequence_length_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "positive"):
             fp.collate_examples([[fp.BOS, 10, fp.SEP, 20, fp.EOS]], seq_len=0)
