@@ -18,6 +18,7 @@ from pathlib import Path
 import numpy as np
 
 import fresh_pack as fp
+from fresh_checkpoint import safe_torch_load, extract_model_state_dict
 
 MODEL_ID = "fresh-unified-1"
 DEFAULT_PROMPTS = [
@@ -96,15 +97,17 @@ def main() -> int:
                             lr=args.lr, betas=(0.9, 0.95), fused=(device == "cuda"))
 
     if args.init_from:
-        init = torch.load(args.init_from, map_location=device)
-        model.load_state_dict(init.get("state_dict") or init["model"])
+        init = safe_torch_load(args.init_from, map_location=device)
+        model.load_state_dict(extract_model_state_dict(init), strict=True)
         print(f"initialized weights from {args.init_from}")
     last = out / "last.pt"
     step = 0
     resumed_loss = float("nan")
     if last.exists():
-        ck = torch.load(last, map_location=device)
-        model.load_state_dict(ck["model"])
+        ck = safe_torch_load(last, map_location=device)
+        model.load_state_dict(extract_model_state_dict(ck), strict=True)
+        if not isinstance(ck.get("optimizer"), dict) or not isinstance(ck.get("step"), int):
+            raise ValueError("resumable checkpoint is missing optimizer state or integer step")
         opt.load_state_dict(ck["optimizer"])
         if ck.get("scaler"):
             scaler.load_state_dict(ck["scaler"])
