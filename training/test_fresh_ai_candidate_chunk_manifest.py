@@ -1,0 +1,28 @@
+"""Tests for the reproducible Fresh AI candidate chunk manifest."""
+from __future__ import annotations
+
+import unittest
+
+from training.generate_fresh_ai_candidate_chunk_manifest import (
+    HISTORICAL_DIGEST,
+    ROOT,
+    build_manifest,
+)
+
+
+class CandidateChunkManifestTests(unittest.TestCase):
+    def test_rebuilds_all_221_identities_from_pinned_source_documents(self):
+        import json
+        audit = json.loads((ROOT / "training/runs/fresh-ai-document-disjoint-candidate-audit-v1.json").read_text(encoding="utf-8"))
+        manifest = build_manifest(audit, ROOT)
+        self.assertEqual(len(manifest["rows"]), 221)
+        self.assertEqual(sum(item["candidate_chunks"] for item in manifest["documents"]), 308)
+        self.assertEqual(manifest["historical_aggregate"]["sha256"], HISTORICAL_DIGEST)
+        self.assertFalse(manifest["historical_aggregate"]["recomputed"])
+        self.assertEqual(manifest["manifest_aggregate"]["row_count"], 221)
+        self.assertEqual(len(manifest["manifest_aggregate"]["sha256"]), 64)
+        self.assertTrue(all(len(row["identity_sha256"]) == 64 for row in manifest["rows"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
