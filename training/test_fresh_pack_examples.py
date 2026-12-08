@@ -75,6 +75,34 @@ class ExamplePackingTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
                 list(fp.iter_example_stream(tmp))
 
+    def test_memory_mapped_dataset_and_deterministic_batches(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            examples = [
+                [fp.BOS, 10 + i, fp.SEP, 30 + i, fp.EOS]
+                for i in range(5)
+            ]
+            fp.write_example_stream(examples, tmp)
+            dataset = fp.ExampleTokenDataset(tmp)
+            self.assertEqual(len(dataset), 5)
+            self.assertEqual(dataset.count_overlength(4), 0)
+            self.assertEqual(dataset[2], examples[2])
+            self.assertEqual(len(dataset) % 2, 1)  # explicit epoch remainder
+
+            first_iter = fp.iter_example_batches(dataset, 4, 2, 0, 123)
+            second_iter = fp.iter_example_batches(dataset, 4, 2, 0, 123)
+            first_batch = next(first_iter)
+            replay_batch = next(second_iter)
+            for actual, expected in zip(first_batch, replay_batch):
+                np.testing.assert_array_equal(actual, expected)
+            self.assertEqual(first_batch[0].shape, (2, 4))
+
+    def test_memory_mapped_dataset_rejects_overlength_count(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            examples = [[fp.BOS, 10, 11, fp.SEP, 20, 21, fp.EOS]]
+            fp.write_example_stream(examples, tmp)
+            dataset = fp.ExampleTokenDataset(tmp)
+            self.assertEqual(dataset.count_overlength(4), 1)
+
     def test_invalid_sequence_length_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "positive"):
             fp.collate_examples([[fp.BOS, 10, fp.SEP, 20, fp.EOS]], seq_len=0)
