@@ -104,12 +104,12 @@ def collate_examples(
     attention_mask = np.zeros((len(rows), seq_len), dtype=np.bool_)
 
     for row_index, tokens in enumerate(rows):
-        if len(tokens) < 4 or tokens[0] != BOS or tokens[-1] != EOS:
+        if len(tokens) < 5 or tokens[0] != BOS or tokens[-1] != EOS:
             raise ValueError("example must have BOS, prompt, SEP, target, and EOS")
         if tokens.count(SEP) != 1:
             raise ValueError("example must contain exactly one SEP token")
         sep_index = tokens.index(SEP)
-        if sep_index < 1 or sep_index >= len(tokens) - 2:
+        if sep_index < 2 or sep_index >= len(tokens) - 2:
             raise ValueError("example must contain a non-empty prompt and target")
         prediction_count = len(tokens) - 1
         if prediction_count > seq_len:
@@ -121,8 +121,9 @@ def collate_examples(
         labels = tokens[1:]
         x[row_index, :prediction_count] = valid_inputs
         y[row_index, :prediction_count] = labels
-        # Labels at positions 0..sep_index predict prompt tokens and SEP; mask them.
-        y[row_index, : sep_index + 1] = -100
+        # Labels at positions 0..sep_index-1 predict prompt tokens and SEP; mask them.
+        # Position sep_index predicts the first target token and must remain supervised.
+        y[row_index, :sep_index] = -100
         attention_mask[row_index, :prediction_count] = True
 
     return x, y, attention_mask
