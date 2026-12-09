@@ -493,7 +493,7 @@ begin
   where owner_id=p_payee_id and currency=p_currency and status='earned' for update;
  perform 1 from public.fresh_payout_requests
   where payee_id=p_payee_id and currency=p_currency
-    and status in ('requested','eligible','held','submitted','paid','settled') for update;
+    and status in ('requested','eligible','submitted','paid','settled') for update;
  select * into existing from public.fresh_payout_requests
   where payee_id=p_payee_id and idempotency_key=p_idempotency_key;
  if found then
@@ -507,7 +507,7 @@ begin
   where owner_id=p_payee_id and currency=p_currency and status='earned';
  select coalesce(sum(amount_minor),0) into reserved_total from public.fresh_payout_requests
   where payee_id=p_payee_id and currency=p_currency
-    and status in ('requested','eligible','held','submitted','paid','settled');
+    and status in ('requested','eligible','submitted','paid','settled');
  earned_total:=creator_total+seller_total+bandwidth_total;
  available_total:=greatest(earned_total-reserved_total,0);
  select * into verification from public.fresh_commerce_payout_verifications where owner_id=p_payee_id for update;
