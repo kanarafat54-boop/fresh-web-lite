@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+const api=await readFile(new URL("../api/ara6/execute.ts",import.meta.url),"utf8");
+const registry=await readFile(new URL("../src/core/ara6/toolRegistry.ts",import.meta.url),"utf8");
+assert.match(api,/authenticate\(req\)/);
+assert.match(api,/operation==="prepare"/);
+assert.match(api,/toolRegistry\.executeWithApproval/);
+assert.match(api,/consume_fresh_action_approval_nonce/);
+assert.match(api,/confirmationRequired:true/);
+assert.match(api,/executionMode!=="live"/);
+assert.match(registry,/server-verified, exact-action, one-time approval/);
+console.log("Fresh ARA6 server approval route contract tests: PASS");
