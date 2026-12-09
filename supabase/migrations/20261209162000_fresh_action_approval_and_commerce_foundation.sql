@@ -37,6 +37,18 @@ create table if not exists public.fresh_commerce_plans (
  idempotency_key text not null,metadata jsonb not null default '{}'::jsonb,created_at timestamptz not null default now(),updated_at timestamptz not null default now(),
  unique(owner_id,plan_key),unique(owner_id,idempotency_key)
 );
+create table if not exists public.fresh_commerce_subscriptions (
+ id uuid primary key default gen_random_uuid(),owner_id uuid not null references auth.users(id) on delete cascade,
+ plan_id uuid not null references public.fresh_commerce_plans(id),status text not null default 'pending_payment' check(status in ('pending_payment','active','past_due','cancelled','expired')),
+ payment_status text not null default 'unpaid' check(payment_status in ('unpaid','paid','settled','failed','refunded')),
+ idempotency_key text not null,current_period_start timestamptz,current_period_end timestamptz,provider_reference text,
+ created_at timestamptz not null default now(),updated_at timestamptz not null default now(),unique(owner_id,idempotency_key)
+);
+create table if not exists public.fresh_commerce_payout_verifications (
+ owner_id uuid primary key references auth.users(id) on delete cascade,
+ identity_verified boolean not null default false,sanctions_cleared boolean not null default false,
+ disputes_open boolean not null default true,verification_source text,verified_at timestamptz,updated_at timestamptz not null default now()
+);
 create table if not exists public.fresh_commerce_events (
  event_id text primary key,owner_id uuid not null references auth.users(id) on delete cascade,
  stream text not null check(stream in ('subscription','commission','premium_tool','advertising','creator','marketplace','business_service','ai_usage','bandwidth_connectivity','bandwidth_cloud_api_storage')),
@@ -77,8 +89,32 @@ create table if not exists public.fresh_bandwidth_usage_events (
  service_class text not null check(service_class in ('managed-cdn','approved-api-egress','managed-edge-cache')),
  occurred_at timestamptz not null default now(),status text not null default 'measured' check(status in ('measured','quoted','paid','settled','rejected'))
 );
-do $$ declare t text; begin
- foreach t in array array['fresh_commerce_plans','fresh_commerce_events','fresh_commerce_reconciliation','fresh_commerce_refunds','fresh_commerce_payouts','fresh_bandwidth_node_consents','fresh_bandwidth_usage_events'] loop
+create or replace function public.fresh_record_bandwidth_usage(
+ p_event_id text,p_owner_id uuid,p_node_id text,p_provider_id text,p_region_code text,p_bytes bigint,p_service_class text,p_occurred_at timestamptz
+) returns jsonb language plpgsql security definer set search_path=public,pg_temp as $
+declare v_node public.fresh_bandwidth_node_consents%rowtype; v_used bigint; v_existing public.fresh_bandwidth_usage_events%rowtype; v_start timestamptz; v_end timestamptz;
+begin
+ if p_bytes<=0 then raise exception 'bytes must be positive'; end if;
+ if p_service_class not in ('managed-cdn','approved-api-egress','managed-edge-cache') then raise exception 'service class is not allowlisted'; end if;
+ select * into v_node from public.fresh_bandwidth_node_consents where node_id=p_node_id for update;
+ if not found or v_node.owner_id<>p_owner_id or v_node.provider_id<>p_provider_id or v_node.region_code<>p_region_code or v_node.status<>'active' or v_node.revoked_at is not null then raise exception 'active matching node consent is required'; end if;
+ select * into v_existing from public.fresh_bandwidth_usage_events where event_id=p_event_id;
+ if found then
+  if v_existing.owner_id<>p_owner_id or v_existing.node_id<>p_node_id or v_existing.bytes<>p_bytes or v_existing.service_class<>p_service_class then raise exception 'usage event idempotency conflict'; end if;
+  return to_jsonb(v_existing);
+ end if;
+ v_start:=date_trunc('month',p_occurred_at); v_end:=v_start+interval '1 month';
+ select coalesce(sum(bytes),0) into v_used from public.fresh_bandwidth_usage_events where node_id=p_node_id and occurred_at>=v_start and occurred_at<v_end and status in ('measured','quoted','paid','settled');
+ if v_used+p_bytes>v_node.monthly_cap_bytes then raise exception 'monthly consented bandwidth cap exceeded'; end if;
+ insert into public.fresh_bandwidth_usage_events(event_id,owner_id,node_id,provider_id,region_code,bytes,service_class,occurred_at,status)
+ values(p_event_id,p_owner_id,p_node_id,p_provider_id,p_region_code,p_bytes,p_service_class,p_occurred_at,'measured') returning * into v_existing;
+ return to_jsonb(v_existing);
+end; $;
+revoke all on function public.fresh_record_bandwidth_usage(text,uuid,text,text,text,bigint,text,timestamptz) from public,anon,authenticated;
+grant execute on function public.fresh_record_bandwidth_usage(text,uuid,text,text,text,bigint,text,timestamptz) to service_role;
+
+do $ declare t text; begin
+ foreach t in array array['fresh_commerce_plans','fresh_commerce_subscriptions','fresh_commerce_payout_verifications','fresh_commerce_events','fresh_commerce_reconciliation','fresh_commerce_refunds','fresh_commerce_payouts','fresh_bandwidth_node_consents','fresh_bandwidth_usage_events'] loop
   execute format('alter table public.%I enable row level security',t);
   execute format('revoke all on public.%I from anon,authenticated',t);
   execute format('grant all on public.%I to service_role',t);
