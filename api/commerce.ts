@@ -88,6 +88,11 @@ export async function POST(req:Request):Promise<Response>{
   if(body.operation==="prepare_action"){
    if(!body.action||!MUTATIONS.includes(body.action)||!body.actionInput||typeof body.actionInput!=="object"||Array.isArray(body.actionInput)||!id(body.requestId)||!id(body.taskId))return json({error:"A supported action, exact actionInput, requestId and taskId are required."},400);
    if(Buffer.byteLength(JSON.stringify(body.actionInput),"utf8")>16*1024)return json({error:"Action payload exceeds 16 KB."},413);
+   return json({ok:true,requiresExplicitConfirmation:true,exactAction:{toolId:"commerce",action:body.action,input:body.actionInput,requestId:body.requestId,taskId:body.taskId},approvalWindowSeconds:300,note:"Display this exact action and its consequences to the signed-in user. Do not call approve_action until the user explicitly confirms it."});
+  }
+  if(body.operation==="approve_action"){
+   if(!body.action||!MUTATIONS.includes(body.action)||!body.actionInput||typeof body.actionInput!=="object"||Array.isArray(body.actionInput)||!id(body.requestId)||!id(body.taskId))return json({error:"A supported action, exact actionInput, requestId and taskId are required."},400);
+   if(Buffer.byteLength(JSON.stringify(body.actionInput),"utf8")>16*1024)return json({error:"Action payload exceeds 16 KB."},413);
    const nonce=randomBytes(32).toString("hex"),approval=issueFreshActionApproval({secret,userId:user.id,toolId:"commerce",action:body.action,input:body.actionInput,requestId:body.requestId,taskId:body.taskId,nonce});
    const stored=await db.from("fresh_action_approval_nonces").insert({nonce_hash:hashFreshApprovalNonce(nonce),user_id:user.id,expires_at:new Date(approval.expiresAt).toISOString()});
    if(stored.error)return json({error:"Durable approval store is not available. Apply the reviewed feature-branch migration before enabling commerce writes."},503);
