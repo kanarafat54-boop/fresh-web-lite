@@ -72,6 +72,8 @@ jobs:
         run: npm run test:fresh-commerce-engine
       - name: Fresh business subscription, usage, refund and earnings lifecycle
         run: npm run test:fresh-business-commerce-engine
+      - name: Fresh Business dashboard, approval and reporting UI
+        run: npm run test:fresh-business-dashboard
       - name: Fresh connectivity partner adapter tests
         run: npm run test:fresh-partner-adapters
       - name: Fresh signed commerce event tests
