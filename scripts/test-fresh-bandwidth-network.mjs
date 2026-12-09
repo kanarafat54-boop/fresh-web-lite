@@ -8,6 +8,6 @@ assert.throws(()=>validateFreshBandwidthRelayUsage({node,bytes:100001,serviceCla
 assert.throws(()=>validateFreshBandwidthRelayUsage({node,bytes:10,serviceClass:"anonymous-residential-proxy"}),/allowlisted/);
 assert.throws(()=>validateFreshBandwidthRelayUsage({node:{...node,status:"disabled"},bytes:10,serviceClass:"managed-cdn"}),/not actively consented/);
 const share=calculateFreshBandwidthContributorShare({grossMinor:10001,contributorBps:5000,platformBps:2000,partnerBps:1000,currency:"UGX"});
-assert.equal(share.balanced,true);assert.equal(share.contributorMinor,5000);assert.equal(share.remainderMinor,2001);
+assert.equal(share.balanced,true);assert.equal(share.status,"allocated");assert.equal(share.contributorMinor,5000);assert.equal(share.remainderMinor,2001);
 assert.throws(()=>calculateFreshBandwidthContributorShare({grossMinor:100,contributorBps:5000,platformBps:4000,partnerBps:2000,currency:"UGX"}),/cannot exceed/);
 console.log("Fresh bandwidth network tests: PASS");
