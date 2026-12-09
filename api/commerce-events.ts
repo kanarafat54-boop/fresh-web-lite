@@ -47,12 +47,15 @@ export async function POST(req:Request):Promise<Response>{
    return json({ok:true,recorded:!r.error,kind:event.type,status:"paid",invoiceId:event.invoiceId});
   }
   if(event.type==="payment.settled"){
-   if(!event.provider||!event.providerPaymentId||!event.settledAt||!Number.isFinite(Date.parse(event.settledAt)))return json({error:"Provider, payment reference and valid settledAt are required."},400);
-   const r=await db.from("fresh_commerce_payments").update({status:"settled",verified:true,settled_at:event.settledAt}).eq("provider",event.provider).eq("provider_payment_id",event.providerPaymentId).eq("status","paid").select("id,invoice_id").maybeSingle();
-   if(r.error)throw r.error;if(r.data)return json({ok:true,status:"settled",invoiceId:r.data.invoice_id});
-   const existing=await db.from("fresh_commerce_payments").select("status,verified,invoice_id").eq("provider",event.provider).eq("provider_payment_id",event.providerPaymentId).maybeSingle();
-   if(existing.error)throw existing.error;if(existing.data?.status==="settled"&&existing.data?.verified===true)return json({ok:true,status:"settled",invoiceId:existing.data.invoice_id,replayed:true});
-   return json({error:"No matching paid payment was found; nothing was marked settled."},404);
+   if(!event.provider||!event.providerPaymentId||!event.settledAt||!Number.isFinite(Date.parse(event.settledAt))||!Number.isSafeInteger(event.amountMinor)||event.amountMinor<0||typeof event.currency!=="string"||!/^[A-Z]{3}$/.test(event.currency))return json({error:"Provider, payment reference, settlement time, exact amount and currency are required."},400);
+   const payment=await db.from("fresh_commerce_payments").select("id,invoice_id,amount_minor,currency,status,verified").eq("provider",event.provider).eq("provider_payment_id",event.providerPaymentId).maybeSingle();
+   if(payment.error)throw payment.error;
+   if(!payment.data||Number(payment.data.amount_minor)!==event.amountMinor||payment.data.currency!==event.currency)return json({error:"Provider settlement does not match the original payment amount and currency."},409);
+   if(payment.data.status==="settled"&&payment.data.verified===true)return json({ok:true,status:"settled",invoiceId:payment.data.invoice_id,replayed:true});
+   if(payment.data.status!=="paid")return json({error:"Only a previously verified paid payment can be settled."},409);
+   const r=await db.from("fresh_commerce_payments").update({status:"settled",verified:true,settled_at:event.settledAt}).eq("id",payment.data.id).eq("status","paid").eq("amount_minor",event.amountMinor).eq("currency",event.currency).select("id,invoice_id").maybeSingle();
+   if(r.error)throw r.error;if(!r.data)return json({error:"Payment state changed before settlement was recorded."},409);
+   return json({ok:true,status:"settled",invoiceId:r.data.invoice_id});
   }
   if(event.type==="subscription.payment.settled"){
    if(!validEventId(event.subscriptionId)||!event.provider||!event.providerPaymentId)return json({error:"Subscription ID, provider and settled payment reference are required."},400);
@@ -116,10 +119,13 @@ export async function POST(req:Request):Promise<Response>{
    if(r.error&&r.error.code!=="23505")throw r.error;return json({ok:true,recorded:!r.error,kind:event.type,status:"measured"});
   }
   if(event.type==="revenue.paid"){
-   if(!["commission","creator"].includes(event.sourceKind)||!validEventId(event.sourceEventId)||!validEventId(event.providerPayoutId)||typeof event.paidAt!=="string"||!Number.isFinite(Date.parse(event.paidAt)))return json({error:"Source kind, earning event, provider payout reference and paidAt are required."},400);
-   const table=event.sourceKind==="commission"?"fresh_commission_entries":"fresh_creator_earnings";
-   const r=await db.from(table).update({status:"paid",provider_payout_id:event.providerPayoutId,paid_at:new Date(event.paidAt).toISOString()}).eq("idempotency_key",event.sourceEventId).eq("status","earned").select("id").maybeSingle();
-   if(r.error)throw r.error;if(!r.data)return json({error:"No matching earned revenue event was found; nothing was marked paid."},404);
+   if(!["commission","creator","bandwidth_contributor"].includes(event.sourceKind)||!validEventId(event.sourceEventId)||!validEventId(event.providerPayoutId)||typeof event.paidAt!=="string"||!Number.isFinite(Date.parse(event.paidAt))||!Number.isSafeInteger(event.amountMinor)||event.amountMinor<0||typeof event.currency!=="string"||!/^[A-Z]{3}$/.test(event.currency))return json({error:"Source kind, earning event, provider payout reference, exact amount, currency and paidAt are required."},400);
+   const table=event.sourceKind==="commission"?"fresh_commission_entries":event.sourceKind==="creator"?"fresh_creator_earnings":"fresh_bandwidth_contributor_earnings";
+   const amountColumn=event.sourceKind==="commission"?"commission_minor":event.sourceKind==="creator"?"net_minor":"contributor_minor";
+   const current=await db.from(table).select("id,currency,status").eq("idempotency_key",event.sourceEventId).maybeSingle();
+   if(current.error)throw current.error;if(!current.data||current.data.status!=="earned"||current.data.currency!==event.currency)return json({error:"No matching earned event with the expected currency was found."},404);
+   const updated=await db.from(table).update({status:"paid",provider_payout_id:event.providerPayoutId,paid_at:new Date(event.paidAt).toISOString()}).eq("idempotency_key",event.sourceEventId).eq("status","earned").eq(amountColumn,event.amountMinor).eq("currency",event.currency).select("id").maybeSingle();
+   if(updated.error)throw updated.error;if(!updated.data)return json({error:"Provider payout amount does not match the earned event; nothing was marked paid."},409);
    return json({ok:true,kind:event.type,status:"paid"});
   }
   if(event.type==="revenue.settled"){
@@ -141,13 +147,13 @@ export async function POST(req:Request):Promise<Response>{
    if(r.error)throw r.error;if(!r.data)return json({error:"No paid or settled revenue event was available to reverse."},404);return json({ok:true,status:"reversed"});
   }
   if(event.type==="refund.settled"){
-   if(!event.refundRequestId||!event.providerRefundId)return json({error:"refundRequestId and providerRefundId are required."},400);
-   const r=await db.rpc("settle_fresh_refund",{p_refund_request_id:event.refundRequestId,p_provider_refund_id:event.providerRefundId});
+   if(!event.refundRequestId||!event.providerRefundId||!Number.isSafeInteger(event.amountMinor)||event.amountMinor<=0||typeof event.currency!=="string"||!/^[A-Z]{3}$/.test(event.currency))return json({error:"Refund request, provider reference, exact amount and currency are required."},400);
+   const r=await db.rpc("settle_fresh_refund",{p_refund_request_id:event.refundRequestId,p_provider_refund_id:event.providerRefundId,p_amount_minor:event.amountMinor,p_currency:event.currency});
    if(r.error)throw r.error;return json({ok:true,refund:r.data});
   }
   if(event.type==="payout.settled"){
-   if(!event.payoutRequestId||!event.providerPayoutId)return json({error:"payoutRequestId and providerPayoutId are required."},400);
-   const r=await db.rpc("settle_fresh_payout",{p_payout_request_id:event.payoutRequestId,p_provider_payout_id:event.providerPayoutId});
+   if(!event.payoutRequestId||!event.providerPayoutId||!Number.isSafeInteger(event.amountMinor)||event.amountMinor<=0||typeof event.currency!=="string"||!/^[A-Z]{3}$/.test(event.currency))return json({error:"Payout request, provider reference, exact amount and currency are required."},400);
+   const r=await db.rpc("settle_fresh_payout",{p_payout_request_id:event.payoutRequestId,p_provider_payout_id:event.providerPayoutId,p_amount_minor:event.amountMinor,p_currency:event.currency});
    if(r.error)throw r.error;return json({ok:true,payout:r.data});
   }
   if(event.type==="payment.reconciled"){
