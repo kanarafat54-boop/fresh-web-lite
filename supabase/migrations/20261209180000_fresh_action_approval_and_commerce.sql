@@ -105,7 +105,7 @@ begin
  jsonb_build_object('withinPolicyWindow',within_window,'paymentStatus',payment_row.status,'maximumRefundMinor',remaining_minor),p_idempotency_key)
  returning id into refund_id;
  return jsonb_build_object('id',refund_id,'status',new_status,'eligible',eligible,'maximumRefundMinor',remaining_minor);
-end $;
+end; $$;
 revoke all on function public.request_fresh_refund(uuid,text,bigint,text,text,text,integer) from public,anon,authenticated;
 grant execute on function public.request_fresh_refund(uuid,text,bigint,text,text,text,integer) to service_role;
 
