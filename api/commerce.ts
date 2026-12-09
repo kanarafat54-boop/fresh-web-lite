@@ -10,7 +10,7 @@ function env(n:string){const v=process.env[n];if(!v)throw new Error("Missing ser
 async function userFor(req:Request){const h=req.headers.get("authorization")??"",t=h.startsWith("Bearer ")?h.slice(7).trim():"";if(!t)return null;const c=createClient(env("VITE_SUPABASE_URL"),env("VITE_SUPABASE_ANON_KEY"),{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});const r=await c.auth.getUser(t);return r.error?null:r.data.user??null;}
 function admin(){return createClient(env("VITE_SUPABASE_URL"),process.env.SUPABASE_SECRET_KEY_FRESHWEBLITE||env("SUPABASE_SECRET_KEY"),{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});}
 const id=(v:unknown):v is string=>typeof v==="string"&&v.length>=8&&v.length<=128&&/^[A-Za-z0-9._:-]+$/.test(v);
-const MUTATIONS=["create_plan","publish_plan","subscribe","purchase_bandwidth","cancel_subscription","request_refund","request_payout","enroll_bandwidth_node","revoke_bandwidth_node"];
+const MUTATIONS=["create_plan","publish_plan","subscribe","purchase_bandwidth","cancel_subscription","request_refund","request_payout","enroll_bandwidth_node","revoke_bandwidth_node","purchase_api_plan","request_partner_connection"];
 async function perform(db:any,userId:string,action:string,x:Record<string,unknown>){
  switch(action){
   case "enroll_bandwidth_node":{
@@ -47,6 +47,20 @@ async function perform(db:any,userId:string,action:string,x:Record<string,unknow
    const draft=startFreshSubscription({userId,plan,idempotencyKey:String(x.idempotencyKey)});
    const r=await db.from("fresh_commerce_subscriptions").insert({owner_id:userId,plan_id:plan.id,status:"pending_payment",idempotency_key:x.idempotencyKey});if(r.error&&r.error.code!=="23505")throw r.error;
    return{subscription:draft,note:"Payment has not been collected; status remains pending_payment until a verified provider event."};
+  }
+  case "purchase_api_plan":{
+   if(!id(x.planId)||!id(x.idempotencyKey))throw new Error("planId and idempotencyKey are required.");
+   const found=await db.from("fresh_commerce_plans").select("id,plan_kind,price_minor,currency,included_requests,active").eq("id",x.planId).eq("active",true).maybeSingle();
+   if(found.error)throw found.error;if(!found.data||found.data.plan_kind!=="api_usage")throw new Error("An active API usage plan is required.");
+   const r=await db.from("fresh_commerce_subscriptions").insert({owner_id:userId,plan_id:found.data.id,status:"pending_payment",idempotency_key:x.idempotencyKey});
+   if(r.error&&r.error.code!=="23505")throw r.error;
+   return{apiPlanPurchase:{planId:found.data.id,priceMinorPer1000Requests:Number(found.data.price_minor),includedRequests:Number(found.data.included_requests),currency:found.data.currency,status:"pending_payment",paymentStatus:"unpaid"},note:"API usage plan is reserved only. Metered service access begins after verified payment and quota provisioning."};
+  }
+  case "request_partner_connection":{
+   if(typeof x.provider!=="string"||!x.provider.trim()||x.provider.length>120||!["connectivity","bandwidth","api","storage"].includes(String(x.serviceKind))||typeof x.regionCode!=="string"||!/^[A-Z]{2}$/.test(x.regionCode))throw new Error("Provider, supported service kind and two-letter region code are required.");
+   const r=await db.from("fresh_partner_connections").insert({owner_id:userId,provider:x.provider.trim(),service_kind:x.serviceKind,status:"pending_verification",region_code:x.regionCode,metadata:{requestedAt:new Date().toISOString(),integrationMode:"documented-adapter-required"}}).select("id,provider,service_kind,status,region_code,created_at").single();
+   if(r.error)throw r.error;
+   return{partnerConnection:r.data,note:"Partnership request recorded. It is not active; supplier agreement, credentials, endpoint documentation and compliance review are required before provisioning or relay."};
   }
   case "cancel_subscription":{
    if(!id(x.subscriptionId))throw new Error("Subscription ID is required.");
@@ -110,6 +124,9 @@ export async function POST(req:Request):Promise<Response>{
   }
   if(body.operation==="my_bandwidth_nodes"){
    const r=await db.from("fresh_bandwidth_nodes").select("node_id,provider_id,region_code,monthly_cap_bytes,consent_version,status,consent_granted_at,revoked_at").eq("owner_id",user.id).order("created_at",{ascending:false}).limit(100);if(r.error)throw r.error;return json({ok:true,nodes:r.data??[]});
+  }
+  if(body.operation==="my_partner_connections"){
+   const r=await db.from("fresh_partner_connections").select("id,provider,service_kind,status,region_code,created_at,updated_at").eq("owner_id",user.id).order("created_at",{ascending:false}).limit(100);if(r.error)throw r.error;return json({ok:true,partners:r.data??[]});
   }
   if(body.operation==="my_plans"){
    const r=await db.from("fresh_commerce_plans").select("id,plan_kind,name,currency,price_minor,interval_unit,included_requests,included_bytes,active,created_at").eq("owner_id",user.id).order("created_at",{ascending:false}).limit(100);if(r.error)throw r.error;return json({ok:true,plans:r.data??[]});
