@@ -370,7 +370,7 @@ begin
  if not exists(select 1 from public.fresh_partner_connections pc where pc.owner_id=p_owner_id and pc.provider=p_provider_id and pc.service_kind in ('connectivity','bandwidth') and pc.status='active') then raise exception 'Verified active connectivity partner is required before bandwidth relay usage can be recorded'; end if;
  select * into existing from public.fresh_commerce_usage_events where idempotency_key=p_event_id;
  if found then
-  if existing.owner_id<>p_owner_id or existing.source_provider<>p_provider_id or existing.source_event_id<>p_event_id or existing.quantity<>p_bytes or existing.metadata->>'nodeId'<>p_node_id then raise exception 'Bandwidth usage idempotency conflict'; end if;
+  if existing.owner_id<>p_owner_id or existing.source_provider<>p_provider_id or existing.source_event_id<>p_event_id or existing.quantity<>p_bytes or existing.metadata->>'nodeId' is distinct from p_node_id then raise exception 'Bandwidth usage idempotency conflict'; end if;
   return to_jsonb(existing);
  end if;
  select coalesce(sum(quantity),0) into used_bytes from public.fresh_commerce_usage_events
