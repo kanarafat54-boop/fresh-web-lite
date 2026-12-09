@@ -19,4 +19,5 @@ assert.ok(claims.every((claim) => claim.truth === "UNCERTAIN"), "source alignmen
 assert.equal(summarizeFreshGrounding(claims).sourceAlignedCount, 2);
 assert.equal(summarizeFreshGrounding(claims).unsupportedCount, 1);
 assert.equal(groundFreshAnswer("No citations available.", []).every((claim) => claim.support.status === "unsupported"), true);
+assert.equal(groundFreshAnswer("A fabricated statement with no support.", [{ id: "empty", source: "https://example.org", claim: "", confidence: 1 }])[0].support.status, "unsupported", "empty source claims must never match by empty-string substring");
 console.log("Fresh answer claim grounding tests: PASS");
