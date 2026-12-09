@@ -27,6 +27,15 @@ create table if not exists public.fresh_commerce_plans (
  included_requests bigint not null default 0 check(included_requests>=0), included_bytes bigint not null default 0 check(included_bytes>=0),
  active boolean not null default false, metadata jsonb not null default '{}'::jsonb, created_at timestamptz not null default now(), updated_at timestamptz not null default now()
 );
+-- Compatibility with the earlier Fresh Commerce foundation migration (20261209162000).
+-- Both API surfaces use this shared plan table; keep the legacy and commerce fields synchronized.
+alter table public.fresh_commerce_plans add column if not exists plan_kind text;
+alter table public.fresh_commerce_plans add column if not exists active boolean not null default false;
+update public.fresh_commerce_plans
+ set plan_kind=coalesce(plan_kind,product_kind),
+     active=coalesce(active,status='active')
+ where plan_kind is null or active is distinct from (status='active');
+
 create table if not exists public.fresh_commerce_subscriptions (
  id uuid primary key default gen_random_uuid(), owner_id uuid not null references auth.users(id) on delete restrict,
  plan_id uuid not null references public.fresh_commerce_plans(id), status text not null check(status in ('pending_payment','active','past_due','cancelled','expired')),
