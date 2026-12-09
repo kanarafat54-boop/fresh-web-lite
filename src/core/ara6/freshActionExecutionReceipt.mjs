@@ -12,19 +12,19 @@ export function createFreshActionExecutionReceiptEvent(result) {
   if (typeof encoded !== "string") encoded = "null";
   const outputDigest = createHash("sha256").update(encoded, "utf8").digest("hex");
   const source = output && typeof output === "object" && !Array.isArray(output) ? output : {};
-  const summary = { status: String(result?.status ?? "unknown") };
+  const summary = { executionStatus: String(result?.status ?? "unknown") };
   if (Number.isFinite(result?.durationMs)) summary.durationMs = Math.max(0, Math.min(600000, Math.trunc(result.durationMs)));
   const keys = Object.keys(source).slice(0, 24).map(key => key.slice(0, 80));
   summary.outputKeys = keys;
   for (const key of SAFE_SUMMARY_FIELDS) {
     const value = source[key];
-    if (typeof value === "string" && value.length > 0 && value.length <= 160) summary[key] = value;
+    if (typeof value === "string" && value.length > 0 && value.length <= 160) summary[key === "status" ? "providerStatus" : key] = value;
     else if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) summary[key] = value;
   }
   const providerReference = [
     source.providerReference, source.provider_reference, source.providerPaymentId,
     source.paymentId, source.transactionId, source.invoiceId,
-  ].find(value => typeof value === "string" && value.length > 0 && value.length <= 256) ?? null;
+  ].find(value => typeof value === "string" && /^[A-Za-z0-9._:-]{1,160}$/.test(value)) ?? null;
   return {
     eventId: randomUUID(),
     outcome: String(result?.status ?? "unknown"),
