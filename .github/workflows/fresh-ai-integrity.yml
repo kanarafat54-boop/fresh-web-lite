@@ -66,6 +66,8 @@ jobs:
         run: npm run test:fresh-partner-adapters
       - name: Fresh signed commerce event tests
         run: npm run test:fresh-commerce-event-security
+      - name: Fresh opt-in bandwidth network tests
+        run: npm run test:fresh-bandwidth-network
       - name: Fresh training mix label-integrity and split-group tests
         run: python -m unittest discover -s training -p 'test_build_training_mix.py' -v
       - name: Fresh dataset lineage manifest tests
