@@ -45,7 +45,7 @@ async function perform(db:any,userId:string,action:string,x:Record<string,unknow
   }
   case "publish_plan":{
    if(!id(x.planId))throw new Error("Plan ID is required.");
-   const r=await db.from("fresh_commerce_plans").update({active:true,status:"active",updated_at:new Date().toISOString()}).eq("id",x.planId).eq("owner_id",userId).eq("active",false).select("id,plan_kind,name,currency,price_minor,active").maybeSingle();
+   const r=await db.from("fresh_commerce_plans").update({active:true,updated_at:new Date().toISOString()}).eq("id",x.planId).eq("owner_id",userId).eq("active",false).select("id,plan_kind,name,currency,price_minor,active").maybeSingle();
    if(r.error)throw r.error;if(!r.data)throw new Error("Draft plan not found or not owned by this account.");return{plan:r.data,note:"Plan is now published. No payment provider or fulfilment partner is implied."};
   }
   case "subscribe":case "purchase_bandwidth":{
@@ -197,7 +197,7 @@ export async function POST(req:Request):Promise<Response>{
     invoices:(invoices.data??[]).map((x:any)=>({id:x.id,amountMinor:Number(x.amount_minor),currency:x.currency,status:x.status,verified:x.verified})),
     payments:payments.map((x:any)=>({id:x.id,invoiceId:x.invoice_id,amountMinor:Number(x.amount_minor),currency:x.currency,status:x.status,verified:x.verified,settledAt:x.settled_at})),
     usage:(usage.data??[]).map((x:any)=>({status:x.status==="measured"?"measured_unbilled":x.status})),
-    earnings:rows,
+    earnings:(creators.data??[]).map((x:any)=>({id:x.id,creatorId:user.id,amountMinor:Number(x.net_minor),currency:x.currency,status:x.status,settlementVerified:x.status==="settled"})),
     refunds:refunds.map((x:any)=>({amountMinor:Number(x.amount_minor),currency:x.currency,status:x.status,verified:x.status==="refunded"&&Boolean(x.provider_refund_id)}))
    });
    const payoutPosition=earnings.map((entry:any)=>{const reserved=(payouts.data??[]).filter((x:any)=>x.currency===entry.currency&&["requested","eligible","held","submitted","paid"].includes(x.status)).reduce((sum:number,x:any)=>sum+Number(x.amount_minor),0);return{currency:entry.currency,settledEarningsMinor:entry.settledMinor,reservedOrPaidOutMinor:reserved,availableForPayoutMinor:Math.max(0,entry.settledMinor-entry.reversedMinor-reserved)};});
