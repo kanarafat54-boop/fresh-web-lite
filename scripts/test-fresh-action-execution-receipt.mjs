@@ -75,6 +75,8 @@ const result = await toolRegistry.executeWithApproval(
   toolId, { action: expected.action, input: expected.input }, context, approval, receiptStore,
 );
 assert.equal(result.status, "completed");
+assert.equal(result.evidence?.some(item => item.id === "execution-receipt-authorization-recorded"), true);
+assert.equal(result.evidence?.some(item => item.id === "execution-receipt-completion-recorded"), true);
 assert.equal(handlerCalls, 1);
 assert.deepEqual(order, ["authorized", "handler", "completed"]);
 
@@ -98,6 +100,8 @@ const missingCompletion = await toolRegistry.executeWithApproval(
   { ...receiptStore, recordResult: async () => false },
 );
 assert.equal(missingCompletion.status, "completed");
+assert.ok(missingCompletion.evidence?.some(item => item.id === "execution-receipt-authorization-recorded"));
 assert.ok(missingCompletion.evidence?.some(item => item.id === "execution-receipt-completion-unrecorded"));
+assert.equal(missingCompletion.evidence?.some(item => item.id === "execution-receipt-completion-recorded"), false);
 toolRegistry.unregister(toolId);
 console.log("Fresh action execution receipt and pre-side-effect audit gate tests: PASS");
