@@ -9,7 +9,7 @@ alter table public.fresh_action_approval_nonces enable row level security;
 revoke all on public.fresh_action_approval_nonces from anon, authenticated, public;
 grant all on public.fresh_action_approval_nonces to service_role;
 create or replace function public.consume_fresh_action_approval_nonce(p_nonce_hash text,p_user_id uuid,p_expires_at timestamptz)
-returns boolean language plpgsql security definer set search_path=pg_catalog,public as $$$$
+returns boolean language plpgsql security definer set search_path=pg_catalog,public as $$
 declare n integer;
 begin
  update public.fresh_action_approval_nonces set used_at=now()
@@ -86,7 +86,7 @@ create table if not exists public.fresh_payout_requests (
 );
 create or replace function public.request_fresh_refund(
  p_user_id uuid,p_payment_reference text,p_amount_minor bigint,p_currency text,p_reason text,p_idempotency_key text,p_window_days integer
-) returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $$$
+) returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $$
 declare payment_row public.fresh_commerce_payments%rowtype; pending_minor bigint; remaining_minor bigint; within_window boolean; eligible boolean; new_status text; refund_id uuid;
 begin
  if p_amount_minor <= 0 or p_window_days < 1 then raise exception 'Invalid refund amount or policy window'; end if;
