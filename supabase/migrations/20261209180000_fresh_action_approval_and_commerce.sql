@@ -123,7 +123,7 @@ begin
  update public.fresh_commerce_payments set refunded_minor=new_refunded,status=new_status where id=payment_row.id;
  update public.fresh_refund_requests set status='refunded',provider_refund_id=p_provider_refund_id,updated_at=now() where id=refund_row.id;
  return jsonb_build_object('refundRequestId',refund_row.id,'paymentStatus',new_status,'refundedMinor',new_refunded);
-end; $;
+end; $$;
 revoke all on function public.settle_fresh_refund(uuid,text) from public,anon,authenticated;
 grant execute on function public.settle_fresh_refund(uuid,text) to service_role;
 
@@ -135,7 +135,7 @@ begin
  where id=p_payout_request_id and status='submitted' returning * into payout_row;
  if not found then raise exception 'Payout request is not submitted or does not exist'; end if;
  return jsonb_build_object('payoutRequestId',payout_row.id,'status',payout_row.status,'amountMinor',payout_row.amount_minor,'currency',payout_row.currency);
-end; $;
+end; $$;
 revoke all on function public.settle_fresh_payout(uuid,text) from public,anon,authenticated;
 grant execute on function public.settle_fresh_payout(uuid,text) to service_role;
 
