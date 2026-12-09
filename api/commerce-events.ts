@@ -1,6 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
 import { createVercelNodeHandler } from "../src/server/vercelNodeAdapter.js";
-import { classifyFreshReconciliation } from "../src/core/revenue/freshCommerceEngine.mjs";
 import { quoteFreshSellerCommission,createFreshCreatorEarning,activateFreshSubscription,reconcileFreshPayment } from "../src/core/business/freshCommerceEngine.mjs";
 import { verifyFreshCommerceEventSignature } from "../src/core/revenue/freshCommerceEventSecurity.mjs";
 import { validateFreshBandwidthRelayUsage, calculateFreshBandwidthContributorShare } from "../src/core/revenue/freshBandwidthNetwork.mjs";
@@ -141,9 +140,14 @@ export async function POST(req:Request):Promise<Response>{
    if(r.error)throw r.error;return json({ok:true,payout:r.data});
   }
   if(event.type==="payment.reconciled"){
-   if(!event.provider||!event.localReference||!event.providerReference||!Number.isSafeInteger(event.localAmountMinor)||!Number.isSafeInteger(event.providerAmountMinor)||!event.localCurrency||!event.providerCurrency||!event.localStatus||!event.providerStatus)return json({error:"Provider, references, amounts, currencies and statuses are required."},400);
-   const result=classifyFreshReconciliation({localReference:event.localReference,providerReference:event.providerReference,localAmountMinor:event.localAmountMinor,providerAmountMinor:event.providerAmountMinor,localCurrency:event.localCurrency,providerCurrency:event.providerCurrency,localStatus:event.localStatus,providerStatus:event.providerStatus});
-   const r=await db.from("fresh_payment_reconciliation").insert({provider:event.provider,provider_event_id:event.eventId,local_reference:event.localReference??null,amount_minor:event.providerAmountMinor,currency:event.providerCurrency,provider_status:event.providerStatus,local_status:event.localStatus,result,idempotency_key:event.eventId,details:event.details??{}});
+   if(!event.provider||!event.invoiceId||!event.providerPaymentId)return json({error:"Provider, invoice ID and provider payment ID are required."},400);
+   const [invoice,payment]=await Promise.all([
+    db.from("fresh_commerce_invoices").select("id,amount_minor,currency,status,verified").eq("id",event.invoiceId).maybeSingle(),
+    db.from("fresh_commerce_payments").select("id,invoice_id,amount_minor,currency,status,verified,settled_at").eq("provider",event.provider).eq("provider_payment_id",event.providerPaymentId).maybeSingle()
+   ]);
+   if(invoice.error)throw invoice.error;if(payment.error)throw payment.error;if(!invoice.data||!payment.data)return json({error:"Invoice or payment reference not found."},404);
+   const result=reconcileFreshPayment({invoice:{id:invoice.data.id,amountMinor:Number(invoice.data.amount_minor),currency:invoice.data.currency},payment:{id:payment.data.id,invoiceId:payment.data.invoice_id,amountMinor:Number(payment.data.amount_minor),currency:payment.data.currency,status:payment.data.status,verified:payment.data.verified,settledAt:payment.data.settled_at}});
+   const r=await db.from("fresh_payment_reconciliation").insert({provider:event.provider,provider_event_id:event.eventId,local_reference:event.invoiceId,amount_minor:Number(payment.data.amount_minor),currency:payment.data.currency,provider_status:payment.data.status,local_status:invoice.data.status,result:result.status,idempotency_key:event.eventId,details:result});
    if(r.error&&r.error.code!=="23505")throw r.error;return json({ok:true,reconciliation:result});
   }
   return json({error:"Unsupported commerce event type."},400);
