@@ -78,6 +78,19 @@ const mismatched = await toolRegistry.executeWithApproval(
 );
 assert.equal(mismatched.status, "rejected");
 assert.equal(sideEffectCount, 1, "payload mismatch must not invoke the handler");
+const noReceiptApproval = issueFreshActionApproval({
+  secret, ...toolExpected, requestId: "req-no-receipt", taskId: "task-no-receipt",
+  nonce: "tool-nonce-no-receipt-0000000000001",
+});
+const noReceipt = await toolRegistry.executeWithApproval(
+  toolExpected.toolId,
+  { action: toolExpected.action, input: toolExpected.input },
+  { ...executionContext, requestId: "req-no-receipt", taskId: "task-no-receipt", idempotencyKey: "idempotency-no-receipt" },
+  noReceiptApproval,
+  { secret, consumeNonce: async () => true },
+);
+assert.equal(noReceipt.status, "rejected", "approved side effects require both durable receipt writers");
+assert.equal(sideEffectCount, 1, "missing receipt writers must not invoke the handler");
 const missingStore = await toolRegistry.executeWithApproval(
   toolExpected.toolId, { action: toolExpected.action, input: toolExpected.input },
   executionContext, toolApproval, { secret },
