@@ -21,9 +21,15 @@ async function readAllRows(query:any,maxRows=10000){
  return{data:rows,truncated:true};
 }
 const id=(v:unknown):v is string=>typeof v==="string"&&v.length>=8&&v.length<=128&&/^[A-Za-z0-9._:-]+$/.test(v);
-const MUTATIONS=["create_invoice","create_plan","publish_plan","subscribe","purchase_bandwidth","purchase_api_plan","request_partner_connection","cancel_subscription","request_refund","request_payout","enroll_bandwidth_node","revoke_bandwidth_node"];
+const MUTATIONS=["create_invoice","create_plan","publish_plan","subscribe","purchase_bandwidth","purchase_api_plan","invoice_usage","request_partner_connection","cancel_subscription","request_refund","request_payout","enroll_bandwidth_node","revoke_bandwidth_node"];
 async function perform(db:any,userId:string,action:string,x:Record<string,unknown>){
  switch(action){
+  case "invoice_usage":{
+   if(!id(x.planId)||!["api","bandwidth","storage","connectivity"].includes(String(x.serviceKind))||typeof x.from!=="string"||typeof x.to!=="string"||!Number.isFinite(Date.parse(x.from))||!Number.isFinite(Date.parse(x.to))||Date.parse(x.to)<=Date.parse(x.from)||!id(x.idempotencyKey))throw new Error("An active plan, supported service kind, valid usage period and idempotency key are required.");
+   const rated=await db.rpc("create_fresh_usage_invoice",{p_owner_id:userId,p_plan_id:x.planId,p_service_kind:x.serviceKind,p_from:new Date(x.from).toISOString(),p_to:new Date(x.to).toISOString(),p_idempotency_key:x.idempotencyKey});
+   if(rated.error)throw rated.error;
+   return{usageInvoice:rated.data,note:"Usage is rated against the active plan. Any invoice remains unpaid until a matching provider payment is verified and settled."};
+  }
   case "create_invoice":{
    if(!id(x.buyerId)||x.buyerId===userId||!id(x.idempotencyKey)||!Number.isSafeInteger(x.amountMinor)||Number(x.amountMinor)<=0||typeof x.currency!=="string"||!/^[A-Z]{3}$/.test(x.currency)||typeof x.description!=="string"||!x.description.trim()||x.description.length>500)throw new Error("A different buyer, positive amount, currency, description and idempotency key are required.");
    const r=await db.from("fresh_commerce_invoices").insert({seller_id:userId,buyer_id:x.buyerId,amount_minor:x.amountMinor,currency:x.currency,description:x.description.trim(),status:"issued",verified:false,idempotency_key:x.idempotencyKey}).select("id,seller_id,buyer_id,amount_minor,currency,description,status,verified,created_at").single();if(r.error)throw r.error;return{invoice:r.data,note:"Invoice issued, not paid. Only a signed provider payment event can mark it verified and paid."};
