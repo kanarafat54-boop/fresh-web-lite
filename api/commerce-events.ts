@@ -24,7 +24,7 @@ export async function POST(req:Request):Promise<Response>{
    const r=await db.rpc("record_fresh_bandwidth_usage",{p_owner_id:event.ownerId,p_node_id:event.nodeId,p_provider_id:event.providerId,p_event_id:event.eventId,p_bytes:event.bytes,p_service_class:event.serviceClass,p_consent_version:event.consentVersion,p_occurred_at:event.occurredAt});
    if(r.error)throw r.error;return json({ok:true,usage:r.data});
   }
-  if(event.type==="bandwidth.relay.revenue.paid"){
+  if(event.type==="bandwidth.relay.revenue.earned"){
    if(!validEventId(event.usageEventId)||!Number.isSafeInteger(event.grossMinor)||!Number.isSafeInteger(event.contributorBps)||!Number.isSafeInteger(event.platformBps)||!Number.isSafeInteger(event.partnerBps)||typeof event.currency!=="string")return json({error:"Usage event, gross amount, revenue shares and currency are required."},400);
    const split=calculateFreshBandwidthContributorShare({grossMinor:event.grossMinor,contributorBps:event.contributorBps,platformBps:event.platformBps,partnerBps:event.partnerBps,currency:event.currency});
    const r=await db.rpc("record_fresh_bandwidth_revenue",{p_usage_event_id:event.usageEventId,p_event_id:event.eventId,p_gross_minor:event.grossMinor,p_contributor_bps:event.contributorBps,p_platform_bps:event.platformBps,p_partner_bps:event.partnerBps,p_currency:event.currency});
