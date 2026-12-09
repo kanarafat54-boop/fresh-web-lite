@@ -42,6 +42,7 @@ export async function POST(req:Request):Promise<Response>{
   if(event.type==="payment.paid"){
    if(!event.ownerId||!event.invoiceId||!event.provider||!event.providerPaymentId||!Number.isSafeInteger(event.amountMinor)||event.amountMinor<=0||typeof event.currency!=="string"||!/^[A-Z]{3}$/.test(event.currency)||typeof event.paidAt!=="string"||!Number.isFinite(Date.parse(event.paidAt)))return json({error:"Owner, invoice, provider, payment reference, positive amount, currency and paidAt are required."},400);
    const invoice=await db.from("fresh_commerce_invoices").select("id,buyer_id,amount_minor,currency,status,verified").eq("id",event.invoiceId).eq("buyer_id",event.ownerId).maybeSingle();
+   if(invoice.error)throw invoice.error;
    if(!invoice.data||Number(invoice.data.amount_minor)!==event.amountMinor||invoice.data.currency!==event.currency)return json({error:"Payment must exactly match the invoice owned by this buyer."},403);
    if(invoice.data.status==="paid"&&invoice.data.verified===true){
     const existing=await db.from("fresh_commerce_payments").select("owner_id,invoice_id,amount_minor,currency,status").eq("provider",event.provider).eq("provider_payment_id",event.providerPaymentId).maybeSingle();
