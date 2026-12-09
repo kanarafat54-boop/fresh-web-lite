@@ -15,7 +15,7 @@ const subscription = startFreshSubscription({ id: "sub-000001", userId: "user-00
 assert.equal(subscription.status, "pending_payment");
 assert.equal(subscription.paymentStatus, "unpaid");
 assert.throws(() => activateFreshSubscription(subscription, { status: "paid", verified:false, userId: "user-0001", amountMinor: 12000, currency: "UGX" }, { status: "settled", verified: true }), /matching paid invoice/i);
-assert.throws(() => activateFreshSubscription(subscription, { status: "paid", verified:true, userId: "user-0001", amountMinor: 12000, currency: "UGX" }, { status: "paid", verified: true }), /settled payment/i);
+assert.throws(() => activateFreshSubscription(subscription, { status: "paid", verified:true, userId: "user-0001", amountMinor: 12000, currency: "UGX" }, { status: "paid", verified: true }), /verified paid invoice/i);
 const activated = activateFreshSubscription(
   subscription,
   { id: "invoice-001", status: "paid", verified: true, userId: "user-0001", amountMinor: 12000, currency: "UGX" },
@@ -45,6 +45,7 @@ assert.equal(usage.status, "measured_unbilled");
 const paidInvoice = { id: "invoice-pay-1", status: "paid", verified: true, amountMinor: 5000, currency: "UGX", userId: "user-0001" };
 const settledPayment = { id: "payment-pay-1", invoiceId: "invoice-pay-1", status: "settled", verified: true, amountMinor: 5000, currency: "UGX", settledAt: "2026-12-09T11:00:00Z" };
 assert.equal(reconcileFreshPayment({ invoice: paidInvoice, payment: settledPayment }).status, "reconciled");
+assert.equal(reconcileFreshPayment({ invoice: { ...paidInvoice, verified: false }, payment: settledPayment }).status, "exception");
 const refund = requestFreshRefund({ id: "refund-001", invoice: paidInvoice, reason: "Duplicate payment", requestedBy: "user-0001" });
 assert.equal(refund.status, "pending_provider_confirmation");
 assert.throws(() => confirmFreshRefund(refund, { status: "refunded", verified: false }), /verified provider refund/i);
@@ -60,6 +61,7 @@ const report = buildFreshEarningsReport({
 });
 assert.equal(report.paidInvoiceTotalsByCurrency.UGX, 5000);
 assert.equal(report.settledCashTotalsByCurrency.UGX, 5000);
+assert.equal(report.netSettledCashTotalsByCurrency.UGX, 0);
 assert.equal(report.measuredUnbilledUsageCount, 1);
 assert.equal(report.unsettledCreatorEarningsMinorByCurrency.UGX, earning.amountMinor);
 assert.equal(report.actualIncomeBasis, "verified_paid_invoices");
