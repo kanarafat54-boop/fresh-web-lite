@@ -184,6 +184,10 @@ The offline revenue engine now provides:
 
 These are quote/measurement primitives only. They do not create customer charges, payment settlements, spendable earnings, or Treasury ledger entries. No default commercial price is assumed. Connectivity/data-bundle partnerships and cloud/API/storage bandwidth allowances remain separate commercial products; each needs real supplier agreements, verified usage metering, published pricing and country-level availability before sale.
 
+## Generic ARA6 action execution boundary
+
+The generic ARA6 server endpoint exposes an authenticated prepare/execute flow. Prepare returns the exact action preview and short-lived signed approval; execute requires that token and the authenticated session. ToolRegistry performs final verification and atomically consumes the nonce before invoking a live side-effect handler. This endpoint is unavailable until the feature-branch migration is applied and the server signing secret is configured. Commerce has its own equivalent action-bound gate.
+
 ## 9. Status vocabulary
 
 Use these labels in future project tracking:
