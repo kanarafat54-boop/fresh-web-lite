@@ -6,6 +6,8 @@ import hashlib
 import json
 from pathlib import Path
 
+from fresh_dataset_integrity import assign_splits
+
 REQUIRED = {"id", "input", "target", "metadata"}
 REGISTRY = Path(__file__).with_name("fresh_corpus_authorizations.json")
 TRANSFORMATION_VERSION = "fresh-dataset-lineage-v1"
@@ -135,16 +137,7 @@ def main() -> None:
         raise ValueError("dataset is too small for the curriculum gate")
 
     rows.sort(key=lambda r: r["id"])
-    n = len(rows)
-    train_end = max(1, int(n * 0.8))
-    valid_end = max(train_end + 1, int(n * 0.9)) if n > 1 else n
-    splits = {
-        "train": rows[:train_end],
-        "validation": rows[train_end:valid_end],
-        "test": rows[valid_end:],
-    }
-    if not splits["validation"] or not splits["test"]:
-        raise ValueError("dataset must contain examples for validation and test")
+    splits, contamination_audit = assign_splits(rows)
 
     split_names = ("train", "validation", "test")
     split_counts = {name: len(splits[name]) for name in split_names}
@@ -183,7 +176,7 @@ def main() -> None:
         "exampleCount": len(rows),
         "selectedExamplesSha256": selected_hash,
         "authorizationPolicy": "fresh-corpus-authorization-registry-v1",
-        "splitPolicy": "deterministic-id-sort-80-10-10",
+        "splitPolicy": "deterministic-connected-input-target-groups-80-10-10-v1",\n        "contaminationAudit": contamination_audit,
         "transformationVersion": TRANSFORMATION_VERSION,
         "splitCounts": split_counts,
         "splitSha256": split_hashes,
