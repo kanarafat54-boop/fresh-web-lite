@@ -14,7 +14,8 @@ const subscriptionPlan = createFreshSubscriptionPlan({
 const subscription = startFreshSubscription({ id: "sub-000001", userId: "user-0001", plan: subscriptionPlan });
 assert.equal(subscription.status, "pending_payment");
 assert.equal(subscription.paymentStatus, "unpaid");
-assert.throws(() => activateFreshSubscription(subscription, { status: "paid", userId: "user-0001", amountMinor: 12000, currency: "UGX" }, { status: "paid", verified: true }), /settled payment/i);
+assert.throws(() => activateFreshSubscription(subscription, { status: "paid", verified:false, userId: "user-0001", amountMinor: 12000, currency: "UGX" }, { status: "settled", verified: true }), /matching paid invoice/i);
+assert.throws(() => activateFreshSubscription(subscription, { status: "paid", verified:true, userId: "user-0001", amountMinor: 12000, currency: "UGX" }, { status: "paid", verified: true }), /settled payment/i);
 const activated = activateFreshSubscription(
   subscription,
   { id: "invoice-001", status: "paid", verified: true, userId: "user-0001", amountMinor: 12000, currency: "UGX" },
