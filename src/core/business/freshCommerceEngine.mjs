@@ -78,7 +78,7 @@ export function evaluateFreshPayoutEligibility({ creatorId, earnings, accountVer
   const reasons = [];
   if (accountVerified !== true) reasons.push("creator_account_not_verified");
   if (complianceClear !== true) reasons.push("compliance_review_required");
-  if (amountMinor <= 0) reasons.push("no_settled_earnings");
+  if (amountMinor <= 0) reasons.push("no_verified_earned_balance");
   if (amountMinor < minimumPayoutMinor) reasons.push("below_minimum_payout");
   return { creatorId, currency: code, eligible: reasons.length === 0, amountMinor, earningIds: matching.map(x => x.id), reasons };
 }
