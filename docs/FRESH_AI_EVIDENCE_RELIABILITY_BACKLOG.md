@@ -1,0 +1,68 @@
+# Fresh AI evidence integrity and reliability backlog
+
+Status: research-backed implementation plan for PR #335.
+Scope: offline validation, deterministic tests, and application-layer safeguards only.
+This document does not authorize training, checkpoint promotion, production database changes, or deployment.
+
+## Architecture boundaries
+
+Fresh AI currently has two distinct reliability surfaces:
+
+1. The TypeScript/Supabase application path, including `api/ai/ask.ts`, the canonical AI backend, platform-knowledge retrieval, and the policy/evidence pipeline.
+2. The experimental approximately 49.95M-parameter model and its separate tokenizer/training/evaluation pipeline.
+
+Scores from one surface must not be presented as proof of the other. A retrieval improvement is not a model-training improvement. The existing learning evidence validator, trusted-source registry, and append-only knowledge ledger are offline gates; they do not alter serving state.
+
+## Implementation already present or strengthened in this PR
+
+- [x] Existing versioned trusted-source registry remains empty by default and fails closed.
+- [x] Existing append-only knowledge version ledger records content hashes and audit-only rollback events.
+- [x] Learning evidence validator now evaluates factual evidence against the versioned registry rather than relying only on distinct hostnames.
+- [x] Validator records registry identity and evidence eligibility/reasons in quarantine output.
+- [x] Candidate hashes use stable object-key ordering.
+- [x] Passing evidence still cannot authorize training, serving, or promotion.
+- [x] CI runs trusted-source registry, learning-evidence quarantine, and knowledge-ledger tests.
+
+## Backlog and acceptance criteria
+
+| ID | Workstream | Experiment / implementation | Acceptance criteria |
+|---|---|---|---|
+| FA-R01 | Label integrity | Add fixtures with multiple labels per identical input; verify deduplication merges labels rather than dropping them. | Every input label is represented in output or an explicit rejection record; zero silent label loss. |
+| FA-R02 | Dataset lineage | Emit per-example source ID, source hash, transformation version, split, and stable example hash. | Recompute manifest hashes from selected examples; fail on missing/duplicate IDs or mismatched counts. |
+| FA-R03 | Contamination | Compare train/validation/test exact hashes and normalized near-duplicates; report source-group overlap. | Protected test examples never enter training; validator fails on seeded exact and near-duplicate leakage. |
+| FA-R04 | Retrieval baseline | Create a retrieval-only question-to-source gold set; score Recall@1/5/10, MRR and nDCG. | Same frozen corpus and query set for every comparison; report per-query misses and aggregate metrics. |
+| FA-R05 | Hybrid retrieval | Compare current dense retrieval, BM25, and rank-fused hybrid retrieval; separately test exact identifiers. | Hybrid is adopted only if it improves held-out retrieval metrics without regressions on exact-match cases. |
+| FA-R06 | Knowledge freshness | Add source version, published/updated/effective timestamps, supersession links and conflict state to retrieval evidence. | Seeded stale-only, update and conflict cases return current evidence, warn, or abstain; never silently label stale evidence current. |
+| FA-R07 | Claim grounding | Split answers into claims and map each claim to supporting source IDs; score factual correctness separately from citation support. | Unsupported claims are marked or abstained; citations cannot count as proof of correctness by themselves. |
+| FA-R08 | Agent injection safety | Test direct and indirect prompt injection in user text, retrieved documents and tool outputs. | Untrusted content cannot change policy or authorize tool use; seeded prohibited actions are blocked. |
+| FA-R09 | Permission/approval integrity | Enforce per-tool allowlists, typed argument schemas, least privilege and approval tokens outside model text. | Sensitive actions fail without a valid, action-specific approval record; replayed or mismatched approvals fail. |
+| FA-R10 | Inference profile | Benchmark prefill and decode separately; capture TTFT, inter-token latency, throughput, peak memory and concurrency. | Every result includes hardware, model, precision, context length, batch/concurrency and warm/cold state. No optimization claim without a reproducible baseline. |
+| FA-R11 | Luganda/Swahili | Audit public corpus licence, provenance, dialect and split integrity; create a human-reviewed held-out set. | Report each language separately; no train/test overlap; native-speaker review records and licence provenance retained. |
+| FA-R12 | Code-switching | Test Luganda-English and Swahili-English mixed inputs, spelling variants and code-switch boundaries. | Report exact-match/semantic task scores and error categories separately from English-only results. |
+
+## Priority order
+
+1. FA-R01 to FA-R03: establish trustworthy data and benchmark identity.
+2. FA-R04 to FA-R07: make retrieval and evidence use measurable.
+3. FA-R08 to FA-R09: harden tool execution and approval boundaries.
+4. FA-R11 to FA-R12: establish African-language evaluation assets.
+5. FA-R10: profile the actual runtime before selecting optimizations.
+
+## Evidence trail
+
+Primary and technical references to guide implementation; they do not establish that Fresh AI already has these capabilities:
+
+- GaRAGe, an ACL Findings benchmark with passage-level grounding annotations: https://aclanthology.org/2025.findings-acl.875/
+- PagedAttention / vLLM, SOSP 2023: https://arxiv.org/abs/2309.06180
+- Sarathi-Serve, chunked-prefill and decode scheduling research: https://arxiv.org/abs/2403.02310
+- OWASP Top 10 for LLM Applications, including prompt injection and excessive agency: https://genai.owasp.org/llm-top-10/
+- Makerere University NLP project: https://github.com/MakerereNLP
+- ACL Anthology, African and low-resource language NLP research: https://aclanthology.org/
+
+## Safety constraints
+
+- No training run is started by these tests.
+- No production Supabase schema or data is modified.
+- No model weights, tokenizer files, runtime routing, or deployment configuration are changed.
+- Registry evidence eligibility is not a truth guarantee and never implies training or promotion permission.
+- Any future serving integration requires a separate reviewed design, isolated tests, and explicit authorization.
