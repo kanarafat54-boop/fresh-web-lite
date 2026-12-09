@@ -1,6 +1,7 @@
 import type { AraToolHandler, AraToolPolicy, AraToolExecutionContext, AraToolExecutionInput, AraToolExecutionResult } from "./toolExecution.js";
 import { inspectFreshToolOutput, validateFreshToolBoundaryInput } from "./freshToolBoundary.mjs";
 import { createFreshUntrustedOutputEnvelope } from "./freshTrustPropagation.mjs";
+import { verifyAndConsumeFreshActionApproval } from "./freshActionApproval.mjs";
 
 export interface AraTool {
   id: string;
@@ -23,7 +24,7 @@ const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, 
   signal?.addEventListener("abort", () => { clearTimeout(timer); reject(new Error("Execution cancelled.")); }, { once: true });
 });
 
-type ApprovalVerifier = (args: { token: Record<string, unknown>; expected: { userId: string; toolId: string; action: string; input: unknown; requestId: string; taskId: string } }) => Promise<{ allowed: boolean; reason?: string }>;
+type ApprovalNonceConsumer = (args: { nonceHash: string; userId: string; expiresAt: string }) => Promise<boolean>;
 
 class ToolRegistry {
   private tools: AraTool[] = [];
@@ -37,10 +38,30 @@ class ToolRegistry {
 
   async execute(toolId: string, input: AraToolExecutionInput, context: AraToolExecutionContext): Promise<AraToolExecutionResult> { return this.run(toolId, input, context, false); }
 
-  async executeWithApproval(toolId: string, input: AraToolExecutionInput, context: AraToolExecutionContext, token: Record<string, unknown>, verify: ApprovalVerifier): Promise<AraToolExecutionResult> {
+  async executeWithApproval(
+    toolId: string,
+    input: AraToolExecutionInput,
+    context: AraToolExecutionContext,
+    token: Record<string, unknown>,
+    approval: { secret: string; consumeNonce: ApprovalNonceConsumer },
+  ): Promise<AraToolExecutionResult> {
     if (!context.userId || !context.requestId || !context.taskId) return this.reject(toolId, context, "Authenticated user, request and task IDs are required.");
-    const result = await verify({ token, expected: { userId: context.userId, toolId, action: input.action, input: input.input ?? null, requestId: context.requestId, taskId: context.taskId } });
-    if (!result.allowed) return this.reject(toolId, context, result.reason ?? "Action approval refused.");
+    const tool = this.get(toolId);
+    if (!tool || !tool.enabled || tool.executionMode !== "live" || tool.policy?.sideEffect !== true || tool.policy.requiresApproval !== true || !tool.handler) {
+      return this.reject(toolId, context, "This tool is not an eligible live side-effect tool.");
+    }
+    const inputValidation = validateFreshToolBoundaryInput({ action: input?.action, input: input?.input, policy: tool.inputPolicy });
+    if (!inputValidation.valid) return this.reject(toolId, context, "Tool input policy refused execution: " + inputValidation.reason);
+    if (!approval || typeof approval.secret !== "string" || typeof approval.consumeNonce !== "function") {
+      return this.reject(toolId, context, "A server signing secret and durable one-time nonce consumer are required.");
+    }
+    const verification = await verifyAndConsumeFreshActionApproval({
+      secret: approval.secret,
+      approval: token,
+      expected: { userId: context.userId, toolId, action: input.action, input: input.input ?? null, requestId: context.requestId, taskId: context.taskId },
+      consumeNonce: approval.consumeNonce,
+    });
+    if (!verification.allowed) return this.reject(toolId, context, verification.reason ?? "Action approval refused.");
     return this.run(toolId, input, context, true);
   }
 
@@ -57,10 +78,10 @@ class ToolRegistry {
     if (!tool || !tool.enabled) return finish({ status: "unavailable", toolId, agentId: context.agentId, error: "Tool is not registered or enabled.", retryable: false });
     // Final gate: ordinary execute() can never authorize a side effect. Only executeWithApproval()
     // can reach this path after server verification and atomic durable nonce consumption.
-    if (tool.policy?.sideEffect === true && (tool.executionMode !== "live" || !actionApprovalVerified || tool.policy.requiresApproval !== true || context.approved !== true)) return finish({ status: "rejected", toolId, agentId: context.agentId, error: "Side-effect execution requires a server-verified, exact-action, one-time approval.", retryable: false });
+    if (tool.policy?.sideEffect === true && (tool.executionMode !== "live" || !actionApprovalVerified || tool.policy.requiresApproval !== true)) return finish({ status: "rejected", toolId, agentId: context.agentId, error: "Side-effect execution requires a server-verified, exact-action, one-time approval.", retryable: false });
     const inputValidation = validateFreshToolBoundaryInput({ action: input?.action, input: input?.input, policy: tool.inputPolicy });
     if (!inputValidation.valid) return finish({ status: "rejected", toolId, agentId: context.agentId, error: "Tool input policy refused execution: " + inputValidation.reason, retryable: false });
-    if (tool.policy?.requiresApproval && !context.approved) return finish({ status: "rejected", toolId, agentId: context.agentId, error: "Tool execution requires explicit approval.", retryable: false });
+    if (tool.policy?.requiresApproval && !actionApprovalVerified && !context.approved) return finish({ status: "rejected", toolId, agentId: context.agentId, error: "Tool execution requires explicit approval.", retryable: false });
     if (!tool.handler) return finish({ status: "unavailable", toolId, agentId: context.agentId, error: "Tool is registered but has no execution handler.", retryable: false });
     const key = context.idempotencyKey;
     if (key && this.completedIdempotency.has(key)) return this.completedIdempotency.get(key)!;
