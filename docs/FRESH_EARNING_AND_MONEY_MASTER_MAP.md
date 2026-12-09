@@ -168,7 +168,17 @@ These are catalogued integration targets. Region, currency, direction, provider 
 8. Expand payment rails and markets one country/corridor at a time.
 9. Only then add issuer-backed virtual cards and later physical cards.
 
-## 8. Status vocabulary
+## 8. Revenue engine foundations added in PR #335
+
+The offline revenue engine now provides:
+- Integer-minor-unit bandwidth quotes with included-byte allowances and per-GiB rates.
+- API request overage quotes with included request allowances.
+- Basis-point revenue allocation that proves platform/provider/recipient shares sum to the gross amount.
+- Stable event IDs for idempotent revenue measurement across subscription, commission, premium-tool, advertising, creator, marketplace, business-service, AI-usage and bandwidth streams.
+
+These are quote/measurement primitives only. They do not create customer charges, payment settlements, spendable earnings, or Treasury ledger entries. No default commercial price is assumed. Connectivity/data-bundle partnerships and cloud/API/storage bandwidth allowances remain separate commercial products; each needs real supplier agreements, verified usage metering, published pricing and country-level availability before sale.
+
+## 9. Status vocabulary
 
 Use these labels in future project tracking:
 - **Implemented**: code exists and its tests pass.
