@@ -25,6 +25,13 @@ const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, 
 });
 
 type ApprovalNonceConsumer = (args: { nonceHash: string; userId: string; toolId: string; action: string; payloadDigest: string; requestId: string; taskId: string; expiresAt: string }) => Promise<boolean>;
+type ApprovalReceiptRecord = { nonceHash: string; userId: string; toolId: string; action: string; payloadDigest: string; requestId: string; taskId: string; expiresAt: string };
+type ApprovalReceiptWriter = {
+  secret: string;
+  consumeNonce: ApprovalNonceConsumer;
+  recordAuthorized?: (record: ApprovalReceiptRecord) => Promise<boolean>;
+  recordResult?: (record: ApprovalReceiptRecord & { result: AraToolExecutionResult }) => Promise<boolean>;
+};
 
 class ToolRegistry {
   private tools: AraTool[] = [];
@@ -43,7 +50,7 @@ class ToolRegistry {
     input: AraToolExecutionInput,
     context: AraToolExecutionContext,
     token: Record<string, unknown>,
-    approval: { secret: string; consumeNonce: ApprovalNonceConsumer },
+    approval: ApprovalReceiptWriter,
   ): Promise<AraToolExecutionResult> {
     if (!context.userId || !context.requestId || !context.taskId || !context.idempotencyKey || context.approved !== true) return this.reject(toolId, context, "Authenticated user, request and task IDs plus explicit confirmation are required.");
     const tool = this.get(toolId);
@@ -62,7 +69,35 @@ class ToolRegistry {
       consumeNonce: approval.consumeNonce,
     });
     if (!verification.allowed) return this.reject(toolId, context, verification.reason ?? "Action approval refused.");
-    return this.run(toolId, input, context, true);
+    const receiptRecord: ApprovalReceiptRecord = {
+      nonceHash: verification.nonceHash!,
+      userId: context.userId,
+      toolId,
+      action: input.action,
+      payloadDigest: verification.payloadDigest!,
+      requestId: context.requestId,
+      taskId: context.taskId,
+      expiresAt: verification.expiresAt!,
+    };
+    if (approval.recordAuthorized) {
+      let persisted = false;
+      try { persisted = await approval.recordAuthorized(receiptRecord); } catch { persisted = false; }
+      if (!persisted) return this.reject(toolId, context, "Durable authorization evidence could not be recorded; the side-effect handler was not invoked.");
+    }
+    const result = await this.run(toolId, input, context, true);
+    if (approval.recordResult) {
+      let persisted = false;
+      try { persisted = await approval.recordResult({ ...receiptRecord, result }); } catch { persisted = false; }
+      if (!persisted) return {
+        ...result,
+        evidence: [...(result.evidence ?? []), {
+          id: "execution-receipt-completion-unrecorded",
+          kind: "audit-warning",
+          summary: "The handler outcome could not be appended to the execution receipt ledger. The authorization event remains recorded; reconcile the provider effect before retrying.",
+        }],
+      };
+    }
+    return result;
   }
 
   private reject(toolId: string, context: AraToolExecutionContext, error: string): AraToolExecutionResult {
