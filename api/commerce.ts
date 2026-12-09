@@ -93,7 +93,11 @@ async function perform(db:any,userId:string,action:string,x:Record<string,unknow
    if(r.error)throw r.error;if(!r.data)throw new Error("Subscription not found or cannot be cancelled.");return{subscription:r.data,note:"Cancellation recorded. Any provider billing cancellation must be confirmed separately."};
   }
   case "request_refund":{
-   if(!id(x.paymentReference)||!id(x.idempotencyKey)||!Number.isSafeInteger(x.amountMinor)||Number(x.amountMinor)<=0||typeof x.currency!=="string"||!/^[A-Z]{3}$/.test(x.currency)||typeof x.reason!=="string"||!x.reason.trim())throw new Error("Payment reference, positive amount, currency, reason and idempotency key are required.");
+   if(!id(x.invoiceId)||!id(x.paymentReference)||!id(x.idempotencyKey)||!Number.isSafeInteger(x.amountMinor)||Number(x.amountMinor)<=0||typeof x.currency!=="string"||!/^[A-Z]{3}$/.test(x.currency)||typeof x.reason!=="string"||!x.reason.trim())throw new Error("Invoice, payment reference, positive amount, currency, reason and idempotency key are required.");
+   const invoice=await db.from("fresh_commerce_invoices").select("id,buyer_id,amount_minor,currency,status,verified").eq("id",x.invoiceId).eq("buyer_id",userId).maybeSingle();
+   if(invoice.error)throw invoice.error;if(!invoice.data||invoice.data.status!=="paid"||invoice.data.verified!==true||invoice.data.currency!==x.currency)throw new Error("Refunds require an invoice verified as paid by this account.");
+   const payment=await db.from("fresh_commerce_payments").select("invoice_id,status").eq("provider_payment_id",x.paymentReference).eq("owner_id",userId).maybeSingle();
+   if(payment.error)throw payment.error;if(!payment.data||payment.data.invoice_id!==invoice.data.id||!["paid","settled","partially_refunded"].includes(payment.data.status))throw new Error("Payment does not match the verified invoice or is not refundable.");
    const windowDays=Number(process.env.FRESH_REFUND_WINDOW_DAYS);if(!Number.isSafeInteger(windowDays)||windowDays<1)throw new Error("Refund policy window is not configured.");
    const r=await db.rpc("request_fresh_refund",{p_user_id:userId,p_payment_reference:x.paymentReference,p_amount_minor:x.amountMinor,p_currency:x.currency,p_reason:x.reason,p_idempotency_key:x.idempotencyKey,p_window_days:windowDays});
    if(r.error)throw r.error;return{refund:r.data,note:"Refund eligibility is recorded for review only. No provider refund was submitted."};
@@ -153,6 +157,9 @@ export async function POST(req:Request):Promise<Response>{
   }
   if(body.operation==="my_partner_connections"){
    const r=await db.from("fresh_partner_connections").select("id,provider,service_kind,status,region_code,created_at,updated_at").eq("owner_id",user.id).order("created_at",{ascending:false}).limit(100);if(r.error)throw r.error;return json({ok:true,partners:r.data??[]});
+  }
+  if(body.operation==="my_invoices"){
+   const r=await db.from("fresh_commerce_invoices").select("id,seller_id,buyer_id,amount_minor,currency,description,status,verified,paid_at,created_at").or("seller_id.eq."+user.id+",buyer_id.eq."+user.id).order("created_at",{ascending:false}).limit(100);if(r.error)throw r.error;return json({ok:true,invoices:r.data??[]});
   }
   if(body.operation==="my_plans"){
    const r=await db.from("fresh_commerce_plans").select("id,plan_kind,name,currency,price_minor,interval_unit,included_requests,included_bytes,active,created_at").eq("owner_id",user.id).order("created_at",{ascending:false}).limit(100);if(r.error)throw r.error;return json({ok:true,plans:r.data??[]});
