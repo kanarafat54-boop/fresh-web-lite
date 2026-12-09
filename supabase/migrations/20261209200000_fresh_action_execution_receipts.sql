@@ -11,7 +11,7 @@ create table if not exists public.fresh_action_execution_receipts (
   nonce_hash text not null check (nonce_hash ~ '^[0-9a-f]{64}$'),
   approval_expires_at timestamptz not null,
   event_at timestamptz not null default now(),
-  outcome text not null check (outcome in ('authorized', 'completed', 'rejected', 'unavailable', 'failed', 'timed-out')),
+  outcome text not null check (outcome in ('authorized', 'completed', 'rejected', 'unavailable', 'failed', 'timed-out', 'reconciliation-required')),
   output_digest text check (output_digest is null or output_digest ~ '^[0-9a-f]{64}$'),
   provider_reference text check (provider_reference is null or length(provider_reference) <= 256),
   summary jsonb not null default '{}'::jsonb check (jsonb_typeof(summary) = 'object' and octet_length(summary::text) <= 8192),
