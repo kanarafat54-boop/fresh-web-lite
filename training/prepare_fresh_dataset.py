@@ -43,7 +43,7 @@ def verify_manifest(manifest: dict) -> None:
         records = lineage.get(name, [])
         if len(records) != counts[name]:
             raise ValueError(f"{name} lineage count mismatch")
-        expected_split_hash = digest_text("".join(canonical_json(row) + "\\n" for row in rows))
+        expected_split_hash = digest_text("".join(canonical_json(row) + "\n" for row in rows))
         if expected_split_hash != (manifest.get("splitSha256") or {}).get(name):
             raise ValueError(f"{name} selected-example hash mismatch")
         rows_by_id = {row["id"]: row for row in rows}
@@ -59,10 +59,10 @@ def verify_manifest(manifest: dict) -> None:
                 raise ValueError(f"{name} lineage example hash mismatch")
             if not record.get("sourceId") or not record.get("sourceHash"):
                 raise ValueError(f"{name} lineage source identity/hash missing")
-            lineage_hash_parts.append(canonical_json(record) + "\\n")
+            lineage_hash_parts.append(canonical_json(record) + "\n")
 
     ordered_rows = sorted(all_rows, key=lambda row: row["id"])
-    if digest_text("".join(canonical_json(row) + "\\n" for row in ordered_rows)) != manifest.get("selectedExamplesSha256"):
+    if digest_text("".join(canonical_json(row) + "\n" for row in ordered_rows)) != manifest.get("selectedExamplesSha256"):
         raise ValueError("selected examples manifest hash mismatch")
     if digest_text("".join(lineage_hash_parts)) != manifest.get("lineageSha256"):
         raise ValueError("lineage manifest hash mismatch")
