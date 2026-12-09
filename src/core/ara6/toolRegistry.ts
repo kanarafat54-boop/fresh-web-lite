@@ -45,7 +45,7 @@ class ToolRegistry {
     token: Record<string, unknown>,
     approval: { secret: string; consumeNonce: ApprovalNonceConsumer },
   ): Promise<AraToolExecutionResult> {
-    if (!context.userId || !context.requestId || !context.taskId || context.approved !== true) return this.reject(toolId, context, "Authenticated user, request and task IDs plus explicit confirmation are required.");
+    if (!context.userId || !context.requestId || !context.taskId || !context.idempotencyKey || context.approved !== true) return this.reject(toolId, context, "Authenticated user, request and task IDs plus explicit confirmation are required.");
     const tool = this.get(toolId);
     if (!tool || !tool.enabled || tool.executionMode !== "live" || tool.policy?.sideEffect !== true || tool.policy.requiresApproval !== true || !tool.handler) {
       return this.reject(toolId, context, "This tool is not an eligible live side-effect tool.");
@@ -83,7 +83,7 @@ class ToolRegistry {
     if (!inputValidation.valid) return finish({ status: "rejected", toolId, agentId: context.agentId, error: "Tool input policy refused execution: " + inputValidation.reason, retryable: false });
     if (tool.policy?.requiresApproval && !actionApprovalVerified && !context.approved) return finish({ status: "rejected", toolId, agentId: context.agentId, error: "Tool execution requires explicit approval.", retryable: false });
     if (!tool.handler) return finish({ status: "unavailable", toolId, agentId: context.agentId, error: "Tool is registered but has no execution handler.", retryable: false });
-    const key = context.idempotencyKey;
+    const key = context.idempotencyKey ? [context.userId ?? "anonymous", toolId, input.action, context.idempotencyKey, JSON.stringify(input.input ?? null)].join(":") : undefined;
     if (key && this.completedIdempotency.has(key)) return this.completedIdempotency.get(key)!;
     const timeoutMs = Math.max(1, context.timeoutMs ?? tool.policy?.timeoutMs ?? 30_000);
     const maxRetries = tool.policy?.sideEffect === true ? 0 : Math.max(0, Math.min(3, tool.policy?.maxRetries ?? 0));
