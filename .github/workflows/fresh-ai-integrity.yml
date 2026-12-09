@@ -52,6 +52,8 @@ jobs:
         run: npm run test:fresh-tool-boundary
       - name: Fresh AI untrusted data propagation tests
         run: npm run test:fresh-trust-propagation
+      - name: Fresh AI retrieval, prompt, agent and memory trust integration
+        run: npm run test:fresh-trust-integration
       - name: Fresh AI agent task trust gate tests
         run: npm run test:fresh-agent-trust-gate
       - name: Fresh action-bound approval contract tests
