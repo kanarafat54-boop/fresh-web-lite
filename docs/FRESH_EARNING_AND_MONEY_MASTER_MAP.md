@@ -168,7 +168,13 @@ These are catalogued integration targets. Region, currency, direction, provider 
 8. Expand payment rails and markets one country/corridor at a time.
 9. Only then add issuer-backed virtual cards and later physical cards.
 
-## 8. Revenue engine foundations added in PR #335
+## 8. Business-facing commerce foundations
+
+PR #335 now contains domain rules for subscription plans, pending-payment subscriptions, seller commissions, creator earnings, API usage plans, bandwidth/connectivity/storage packages, refunds, payout eligibility, reconciliation and earnings reporting. It also contains an HTTPS-only partner adapter contract for connectivity/data bundles and infrastructure usage. No partner credentials or provider-specific API contract has been configured.
+
+A feature-branch-only migration prepares persistence for approvals, plans, subscriptions, commissions, creator earnings, usage, reconciliation, refunds and payouts. It has not been applied to any database. No live billing, refund, payout or settlement is enabled.
+
+## 9. Revenue engine foundations added in PR #335
 
 The offline revenue engine now provides:
 - Integer-minor-unit bandwidth quotes with included-byte allowances and per-GiB rates.
