@@ -186,9 +186,19 @@ These are quote/measurement primitives only. They do not create customer charges
 
 ## Generic ARA6 action execution boundary
 
-The generic ARA6 server endpoint exposes an authenticated prepare/execute flow. Prepare returns the exact action preview and short-lived signed approval; execute requires that token and the authenticated session. ToolRegistry performs final verification and atomically consumes the nonce before invoking a live side-effect handler. This endpoint is unavailable until the feature-branch migration is applied and the server signing secret is configured. Commerce has its own equivalent action-bound gate.
+The generic ARA6 server endpoint and commerce API both use a three-step authenticated flow: prepare returns the exact action preview only; approve issues a short-lived signed token after the client explicitly confirms that exact preview; execute verifies the token against authenticated user, tool, action, canonical payload, request ID and task ID, then atomically consumes its durable nonce before a live side-effect handler or commerce mutation. The ToolRegistry final gate independently refuses ordinary execution. The ARA6 agent orchestration path remains fail-closed for untrusted side-effect tasks; no blanket agent autonomy is enabled. This remains feature-branch code: the migration and signing secret are not configured in production, and no provider-backed live side-effect handler has been enabled.
 
-## 9. Status vocabulary
+## 9. Revenue state vocabulary
+
+- **Quoted**: calculated price only; no usage or payment evidence.
+- **Measured**: verified quantity of usage; amount may remain unrated.
+- **Earned**: payable amount accrued after a customer transaction, but not yet paid to the seller/creator.
+- **Paid**: provider confirms payment to the recipient, with provider payout reference and paid timestamp.
+- **Settled**: settlement/reconciliation confirms final funds movement.
+
+Only provider-confirmed paid or settled entries count toward verified business income. Allocation calculations never imply payment. Bandwidth relay usage requires an active verified connectivity/bandwidth partner connection.
+
+## 10. Status vocabulary
 
 Use these labels in future project tracking:
 - **Implemented**: code exists and its tests pass.
