@@ -12,6 +12,7 @@ assert.equal(evaluateFreshPayoutEligibility({balanceMinor:5000,minimumPayoutMino
 assert.equal(classifyFreshReconciliation({localReference:"a",providerReference:"b",localAmountMinor:100,providerAmountMinor:100,localCurrency:"UGX",providerCurrency:"UGX",localStatus:"paid",providerStatus:"paid"}),"matched");
 assert.equal(classifyFreshReconciliation({localReference:"a",providerReference:"b",localAmountMinor:100,providerAmountMinor:99,localCurrency:"UGX",providerCurrency:"UGX",localStatus:"paid",providerStatus:"paid"}),"amount_mismatch");
 assert.equal(evaluateFreshRefund({paidAmountMinor:1000,requestedAmountMinor:500,paymentStatus:"paid",withinPolicyWindow:true}).eligible,true);
+assert.equal(evaluateFreshRefund({paidAmountMinor:1000,requestedAmountMinor:500,paymentStatus:"settled",withinPolicyWindow:true}).eligible,true);
 assert.equal(evaluateFreshRefund({paidAmountMinor:1000,requestedAmountMinor:1500,paymentStatus:"paid",withinPolicyWindow:true}).eligible,false);
 const s=summarizeFreshEarnings([{currency:"UGX",amountMinor:500,status:"quoted"},{currency:"UGX",amountMinor:400,status:"settled"}]);assert.equal(s[0].verifiedBusinessIncomeMinor,400);
 const paid=summarizeFreshEarnings([{currency:"UGX",amountMinor:250,status:"paid"},{currency:"UGX",amountMinor:400,status:"settled"}]);
