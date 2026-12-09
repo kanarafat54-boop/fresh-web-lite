@@ -11,7 +11,7 @@ function env(n:string){const v=process.env[n];if(!v)throw new Error("Missing ser
 async function userFor(req:Request){const h=req.headers.get("authorization")??"",t=h.startsWith("Bearer ")?h.slice(7).trim():"";if(!t)return null;const c=createClient(env("VITE_SUPABASE_URL"),env("VITE_SUPABASE_ANON_KEY"),{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});const r=await c.auth.getUser(t);return r.error?null:r.data.user??null;}
 function admin(){return createClient(env("VITE_SUPABASE_URL"),process.env.SUPABASE_SECRET_KEY_FRESHWEBLITE||env("SUPABASE_SECRET_KEY"),{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});}
 const id=(v:unknown):v is string=>typeof v==="string"&&v.length>=8&&v.length<=128&&/^[A-Za-z0-9._:-]+$/.test(v);
-const MUTATIONS=["create_plan","publish_plan","subscribe","purchase_bandwidth","cancel_subscription","request_refund","request_payout","enroll_bandwidth_node","revoke_bandwidth_node","purchase_api_plan","request_partner_connection"];
+const MUTATIONS=["create_plan","publish_plan","subscribe","purchase_bandwidth","cancel_subscription","request_refund","request_payout","enroll_bandwidth_node","revoke_bandwidth_node"];
 async function perform(db:any,userId:string,action:string,x:Record<string,unknown>){
  switch(action){
   case "enroll_bandwidth_node":{
