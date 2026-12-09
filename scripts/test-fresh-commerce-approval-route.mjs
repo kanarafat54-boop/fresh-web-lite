@@ -23,6 +23,9 @@ assert.match(execute,/p_tool_id:record.toolId,p_action_name:record.action,p_payl
 assert.match(source,/"purchase_api_plan"/);
 assert.match(source,/"invoice_usage"/);
 assert.match(source,/create_fresh_usage_invoice/);
+assert.match(source,/request_fresh_payout/);
+assert.match(migration,/create or replace function public\.request_fresh_payout/);
+assert.match(migration,/perform 1 from public\.fresh_payout_requests/);
 assert.match(migration,/create_fresh_usage_invoice/);
 assert.match(migration,/invoice_id uuid references public\.fresh_commerce_invoices/);
 assert.match(events,/usagePaid=await db\.from\("fresh_commerce_usage_events"\)/);
