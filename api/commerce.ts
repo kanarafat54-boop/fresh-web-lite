@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { createVercelNodeHandler } from "../src/server/vercelNodeAdapter.js";
 import { createFreshSubscriptionPlan,createFreshApiUsagePlan,createFreshBandwidthPackage,startFreshSubscription,evaluateFreshPayoutEligibility,summarizeFreshEarnings } from "../src/core/revenue/freshCommerceEngine.mjs";
 import { hashFreshApprovalNonce,issueFreshActionApproval,verifyAndConsumeFreshActionApproval } from "../src/core/ara6/freshActionApproval.mjs";
@@ -14,7 +14,7 @@ async function perform(db:any,userId:string,action:string,x:Record<string,unknow
  switch(action){
   case "create_plan":{
    if(!["subscription","api_usage","bandwidth"].includes(String(x.planKind)))throw new Error("Unsupported plan kind.");
-   const planId=crypto.randomUUID();let plan:any;
+   const planId=randomUUID();let plan:any;
    if(x.planKind==="subscription")plan=createFreshSubscriptionPlan({id:planId,name:x.name,currency:x.currency,priceMinor:x.priceMinor,intervalUnit:x.intervalUnit,includedRequests:x.includedRequests,includedBytes:x.includedBytes});
    else if(x.planKind==="api_usage")plan=createFreshApiUsagePlan({id:planId,name:x.name,currency:x.currency,priceMinorPer1000Requests:x.priceMinorPer1000Requests,includedRequests:x.includedRequests});
    else plan=createFreshBandwidthPackage({id:planId,name:x.name,currency:x.currency,priceMinor:x.priceMinor,includedBytes:x.includedBytes,validityDays:x.validityDays,serviceKind:x.serviceKind});
@@ -67,14 +67,14 @@ async function perform(db:any,userId:string,action:string,x:Record<string,unknow
  }
 }
 export async function POST(req:Request):Promise<Response>{
- let body:Body;try{body=await req.json() as Body;}catch{return json({error:"Invalid JSON body."},400);}
+ let body:Body;try{const raw=await req.text();if(Buffer.byteLength(raw,"utf8")>24*1024)return json({error:"Request body exceeds 24 KB."},413);body=JSON.parse(raw) as Body;}catch{return json({error:"Invalid JSON body."},400);}
  const user=await userFor(req);if(!user)return json({error:"Authentication required."},401);
  let db;try{db=admin();}catch{return json({error:"Commerce persistence is not configured."},503);}
  const secret=process.env.FRESH_ACTION_APPROVAL_SECRET;if(!secret||Buffer.byteLength(secret,"utf8")<32)return json({error:"Action approval signing secret is not configured."},503);
  try{
   if(body.operation==="prepare_action"){
    if(!body.action||!MUTATIONS.includes(body.action)||!body.actionInput||typeof body.actionInput!=="object"||Array.isArray(body.actionInput)||!id(body.requestId)||!id(body.taskId))return json({error:"A supported action, exact actionInput, requestId and taskId are required."},400);
-   if(JSON.stringify(body.actionInput).length>16*1024)return json({error:"Action payload exceeds 16 KB."},413);
+   if(Buffer.byteLength(JSON.stringify(body.actionInput),"utf8")>16*1024)return json({error:"Action payload exceeds 16 KB."},413);
    const nonce=randomBytes(32).toString("hex"),approval=issueFreshActionApproval({secret,userId:user.id,toolId:"commerce",action:body.action,input:body.actionInput,requestId:body.requestId,taskId:body.taskId,nonce});
    const stored=await db.from("fresh_action_approval_nonces").insert({nonce_hash:hashFreshApprovalNonce(nonce),user_id:user.id,expires_at:new Date(approval.expiresAt).toISOString()});
    if(stored.error)return json({error:"Durable approval store is not available. Apply the reviewed feature-branch migration before enabling commerce writes."},503);
