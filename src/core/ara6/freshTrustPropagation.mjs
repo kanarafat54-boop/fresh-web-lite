@@ -18,7 +18,7 @@ export function createFreshUntrustedContextEnvelope({ value, stage, sources = []
   const safeSources = (Array.isArray(sources) ? sources : []).slice(0, 80).map(source => ({
     source: typeof source?.source === "string" ? source.source.slice(0, 160) : "untrusted-input",
     trust: "untrusted",
-    excerpt: typeof source?.text === "string" ? source.text.slice(0, 240) : "",
+    excerpt: typeof source?.text === "string" ? source.text.slice(0, 240) : typeof source?.excerpt === "string" ? source.excerpt.slice(0, 240) : "",
   }));
   return { trust: "untrusted", stage: typeof stage === "string" ? stage : "unknown", sources: safeSources, value };
 }
