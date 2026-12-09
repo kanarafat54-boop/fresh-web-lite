@@ -65,6 +65,17 @@ const receiptStore = {
     assert.match(record.nonceHash, /^[a-f0-9]{64}$/);
     return true;
   },
+  reserveOperationIntent: async record => {
+    order.push("reserved");
+    assert.match(record.idempotencyKeyHash, /^[a-f0-9]{64}$/);
+    assert.ok(record.operationIntentId);
+    return true;
+  },
+  resolveOperationIntent: async record => {
+    order.push("resolved");
+    assert.equal(record.result.status, "completed");
+    return true;
+  },
   recordResult: async record => {
     order.push("completed");
     assert.equal(record.result.status, "completed");
@@ -78,7 +89,7 @@ assert.equal(result.status, "completed");
 assert.equal(result.evidence?.some(item => item.id === "execution-receipt-authorization-recorded"), true);
 assert.equal(result.evidence?.some(item => item.id === "execution-receipt-completion-recorded"), true);
 assert.equal(handlerCalls, 1);
-assert.deepEqual(order, ["authorized", "handler", "completed"]);
+assert.deepEqual(order, ["authorized", "reserved", "handler", "resolved", "completed"]);
 
 const blockedExpected = { ...expected, requestId: "receipt-request-2", taskId: "receipt-task-2" };
 const blockedApproval = issueFreshActionApproval({
@@ -109,7 +120,7 @@ const timeoutResult = await toolRegistry.executeWithApproval(
   timeoutToolId, { action: timeoutExpected.action, input: timeoutExpected.input },
   { ...context, requestId: timeoutExpected.requestId, taskId: timeoutExpected.taskId, idempotencyKey: "timeout-execution-1", timeoutMs: 5 },
   issueFreshActionApproval({ secret, ...timeoutExpected, nonce: "receipt-timeout-nonce-000000000001" }),
-  { ...receiptStore, recordResult: async record => { assert.equal(record.result.status, "reconciliation-required"); return true; } },
+  { ...receiptStore, resolveOperationIntent: async record => { assert.equal(record.result.status, "reconciliation-required"); return true; }, recordResult: async record => { assert.equal(record.result.status, "reconciliation-required"); return true; } },
 );
 assert.equal(timeoutResult.status, "reconciliation-required");
 assert.equal(timeoutResult.retryable, false);
