@@ -1,5 +1,6 @@
 import type { AraToolHandler, AraToolPolicy, AraToolExecutionContext, AraToolExecutionInput, AraToolExecutionResult } from "./toolExecution.js";
 import { inspectFreshToolOutput, validateFreshToolBoundaryInput } from "./freshToolBoundary.mjs";
+import { createFreshUntrustedOutputEnvelope } from "./freshTrustPropagation.mjs";
 
 export interface AraTool {
   id: string;
@@ -57,7 +58,7 @@ class ToolRegistry {
             new Promise<never>((_, reject) => controller.signal.addEventListener("abort", () => reject(new Error("Tool execution timed out or was cancelled.")), { once: true })),
           ]);
           const outputInspection = inspectFreshToolOutput(output);
-          const result = finish({ status: "completed", toolId, agentId: context.agentId, output, outputTrust: "untrusted", outputInspection: { findings: outputInspection.findings }, retryable: false });
+          const result = finish({ status: "completed", toolId, agentId: context.agentId, output, outputTrust: "untrusted", outputInspection: { findings: outputInspection.findings }, untrustedOutput: createFreshUntrustedOutputEnvelope({ value: output, toolId, findings: outputInspection.findings }), retryable: false });
           if (key) this.completedIdempotency.set(key, result);
           return result;
         } finally { clearTimeout(timeout); context.signal?.removeEventListener("abort", forwardAbort); }
