@@ -103,6 +103,8 @@ export async function POST(req: Request): Promise<Response> {
       });
       const stored = await admin.from("fresh_action_approval_nonces").insert({
         nonce_hash: hashFreshApprovalNonce(nonce), user_id: user.id,
+        tool_id: tool.id, action_name: body.action, payload_digest: approval.payloadDigest,
+        request_id: body.requestId, task_id: body.taskId,
         expires_at: new Date(approval.expiresAt).toISOString(),
       });
       if (stored.error) return json({ error: "Durable one-time approval storage is unavailable. Start a new preview." }, 503);
@@ -140,9 +142,9 @@ export async function POST(req: Request): Promise<Response> {
         secret,
         consumeNonce: async record => {
           const consumed = await admin.rpc("consume_fresh_action_approval_nonce", {
-            p_nonce_hash: record.nonceHash,
-            p_user_id: record.userId,
-            p_expires_at: record.expiresAt,
+            p_nonce_hash: record.nonceHash, p_user_id: record.userId,
+            p_tool_id: record.toolId, p_action_name: record.action, p_payload_digest: record.payloadDigest,
+            p_request_id: record.requestId, p_task_id: record.taskId, p_expires_at: record.expiresAt,
           });
           return !consumed.error && consumed.data === true;
         },
