@@ -1,0 +1,55 @@
+import { createClient } from "@supabase/supabase-js";
+import { createHmac } from "node:crypto";
+import { createVercelNodeHandler } from "../src/server/vercelNodeAdapter.js";
+import { calculateFreshCreatorEarning,calculateFreshSellerCommission,classifyFreshReconciliation } from "../src/core/revenue/freshCommerceEngine.mjs";
+import { verifyFreshCommerceEventSignature } from "../src/core/revenue/freshCommerceEventSecurity.mjs";
+const json=(v:unknown,s=200)=>Response.json(v,{status:s,headers:{"cache-control":"no-store"}});
+function env(n:string){const v=process.env[n];if(!v)throw new Error("Missing server environment variable: "+n);return v;}
+function admin(){return createClient(env("VITE_SUPABASE_URL"),process.env.SUPABASE_SECRET_KEY_FRESHWEBLITE||env("SUPABASE_SECRET_KEY"),{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});}
+function validEventId(v:unknown):v is string{return typeof v==="string"&&v.length>=8&&v.length<=128&&/^[A-Za-z0-9._:-]+$/.test(v);}
+export async function POST(req:Request):Promise<Response>{
+ const raw=await req.text();if(raw.length>32*1024)return json({error:"Event payload exceeds 32 KB."},413);
+ const secret=process.env.FRESH_COMMERCE_EVENT_SECRET;if(!secret)return json({error:"Commerce event ingress is not configured."},503);
+ if(!verifyFreshCommerceEventSignature({rawBody:raw,signature:req.headers.get("x-fresh-event-signature")??"",secret}))return json({error:"Invalid commerce event signature."},401);
+ let event:any;try{event=JSON.parse(raw);}catch{return json({error:"Invalid event JSON."},400);}
+ if(!event||typeof event!=="object"||!validEventId(event.eventId)||typeof event.type!=="string")return json({error:"eventId and event type are required."},400);
+ let db;try{db=admin();}catch{return json({error:"Commerce event storage is not configured."},503);}
+ try{
+  if(event.type==="marketplace_order.paid"){
+   if(!event.sellerId||!event.orderId||!Number.isSafeInteger(event.grossMinor)||!Number.isSafeInteger(event.commissionBps)||!event.currency)return json({error:"Seller, order, gross amount, commission and currency are required."},400);
+   const calc=calculateFreshSellerCommission({grossMinor:event.grossMinor,commissionBps:event.commissionBps,currency:event.currency});
+   const r=await db.from("fresh_commission_entries").insert({seller_id:event.sellerId,buyer_id:event.buyerId??null,source_order_id:event.orderId,gross_minor:calc.grossMinor,commission_bps:calc.commissionBps,commission_minor:calc.commissionMinor,currency:calc.currency,status:"paid",idempotency_key:event.eventId});
+   if(r.error&&r.error.code!=="23505")throw r.error;return json({ok:true,recorded:!r.error,kind:event.type,commissionMinor:calc.commissionMinor,currency:calc.currency,status:"paid"});
+  }
+  if(event.type==="creator_revenue.paid"){
+   if(!event.creatorId||!event.sourceEventId||!Number.isSafeInteger(event.grossMinor)||!Number.isSafeInteger(event.platformFeeBps)||!event.currency)return json({error:"Creator, source event, gross amount, fee and currency are required."},400);
+   const calc=calculateFreshCreatorEarning({grossMinor:event.grossMinor,platformFeeBps:event.platformFeeBps,currency:event.currency});
+   const r=await db.from("fresh_creator_earnings").insert({creator_id:event.creatorId,source_event_id:event.sourceEventId,gross_minor:calc.grossMinor,platform_fee_minor:calc.platformFeeMinor,net_minor:calc.creatorNetMinor,currency:calc.currency,status:"paid",idempotency_key:event.eventId});
+   if(r.error&&r.error.code!=="23505")throw r.error;return json({ok:true,recorded:!r.error,kind:event.type,creatorNetMinor:calc.creatorNetMinor,currency:calc.currency,status:"paid"});
+  }
+  if(event.type==="usage.measured"){
+   if(!event.ownerId||!event.provider||!["api","bandwidth","storage","connectivity"].includes(event.serviceKind)||!Number.isSafeInteger(event.quantity)||event.quantity<0||typeof event.unit!=="string"||!event.occurredAt)return json({error:"Owner, provider, service kind, quantity, unit and occurredAt are required."},400);
+   const r=await db.from("fresh_commerce_usage_events").insert({owner_id:event.ownerId,service_kind:event.serviceKind,source_provider:event.provider,source_event_id:event.eventId,quantity:event.quantity,unit:event.unit,currency:null,amount_minor:null,status:"measured",occurred_at:event.occurredAt,idempotency_key:event.eventId,metadata:event.metadata??{}});
+   if(r.error&&r.error.code!=="23505")throw r.error;return json({ok:true,recorded:!r.error,kind:event.type,status:"measured"});
+  }
+  if(event.type==="revenue.settled"){
+   if(!["commission","creator"].includes(event.sourceKind)||!validEventId(event.sourceEventId))return json({error:"A commission or creator sourceEventId is required."},400);
+   const table=event.sourceKind==="commission"?"fresh_commission_entries":"fresh_creator_earnings",column="idempotency_key";
+   const r=await db.from(table).update({status:"settled"}).eq(column,event.sourceEventId).eq("status","paid").select("id").maybeSingle();
+   if(r.error)throw r.error;if(!r.data)return json({error:"No matching paid revenue event was found; nothing was marked settled."},404);
+   return json({ok:true,kind:event.type,status:"settled"});
+  }
+  if(event.type==="usage.invoice.paid"||event.type==="usage.settled"){
+   if(!validEventId(event.usageEventId))return json({error:"usageEventId is required."},400);
+   const r=await db.from("fresh_commerce_usage_events").update({status:event.type==="usage.invoice.paid"?"paid":"settled",amount_minor:event.amountMinor,currency:event.currency}).eq("idempotency_key",event.usageEventId).in("status",event.type==="usage.invoice.paid"?["measured","rated","invoiced"]:["paid"]).select("id").maybeSingle();
+   if(r.error)throw r.error;if(!r.data)return json({error:"Usage event not found in an eligible prior state."},404);return json({ok:true,status:event.type==="usage.invoice.paid"?"paid":"settled"});
+  }
+  if(event.type==="payment.reconciled"){
+   const result=classifyFreshReconciliation({localReference:event.localReference,providerReference:event.providerReference,localAmountMinor:event.localAmountMinor,providerAmountMinor:event.providerAmountMinor,localCurrency:event.localCurrency,providerCurrency:event.providerCurrency,localStatus:event.localStatus,providerStatus:event.providerStatus});
+   const r=await db.from("fresh_payment_reconciliation").insert({provider:event.provider,provider_event_id:event.eventId,local_reference:event.localReference??null,amount_minor:event.providerAmountMinor,currency:event.providerCurrency,provider_status:event.providerStatus,local_status:event.localStatus,result,idempotency_key:event.eventId,details:event.details??{}});
+   if(r.error&&r.error.code!=="23505")throw r.error;return json({ok:true,reconciliation:result});
+  }
+  return json({error:"Unsupported commerce event type."},400);
+ }catch(e){return json({error:e instanceof Error?e.message:"Commerce event failed."},400);}
+}
+export default createVercelNodeHandler({POST});
