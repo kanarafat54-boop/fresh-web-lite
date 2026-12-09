@@ -17,6 +17,7 @@ create table if not exists public.fresh_commerce_invoices (
  updated_at timestamptz not null default now()
 );
 alter table public.fresh_commerce_payments add column if not exists invoice_id uuid references public.fresh_commerce_invoices(id);
+alter table public.fresh_commerce_payments add column if not exists verified boolean not null default false;
 alter table public.fresh_commerce_subscriptions add column if not exists invoice_id uuid references public.fresh_commerce_invoices(id);
 alter table public.fresh_commerce_subscriptions add column if not exists last_paid_invoice_id uuid references public.fresh_commerce_invoices(id);
 create index if not exists fresh_commerce_invoices_seller_status_idx on public.fresh_commerce_invoices(seller_id,status);
