@@ -31,23 +31,38 @@ toolRegistry.register({
 const toolExpected = { userId: "user-1", toolId: "test-action-bound-side-effect", action: "transfer", input: { amountMinor: 500, currency: "UGX" }, requestId: "req-tool-1", taskId: "task-tool-1" };
 const toolApproval = issueFreshActionApproval({ secret, ...toolExpected, nonce: "tool-nonce-000000000000000000001" });
 const toolUsed = new Set();
-const executionArgs = {
-  toolId: toolExpected.toolId,
-  input: { action: toolExpected.action, input: toolExpected.input },
-  context: { agentId: "test", userId: toolExpected.userId, requestId: toolExpected.requestId, taskId: toolExpected.taskId, approved: true },
-  token: toolApproval,
-  verify: async ({ token, expected }) => verifyAndConsumeFreshActionApproval({ secret, approval: token, expected, consumeNonce: async ({ nonceHash }) => { if (toolUsed.has(nonceHash)) return false; toolUsed.add(nonceHash); return true; } }),
+const consumeToolNonce = async ({ nonceHash }) => { if (toolUsed.has(nonceHash)) return false; toolUsed.add(nonceHash); return true; };
+const executionContext = {
+  agentId: "test", userId: toolExpected.userId, requestId: toolExpected.requestId,
+  taskId: toolExpected.taskId, approved: true, idempotencyKey: "idempotency-test-0001",
 };
-const executed = await toolRegistry.executeWithApproval(executionArgs.toolId, executionArgs.input, executionArgs.context, executionArgs.token, executionArgs.verify);
+const approvalStore = { secret, consumeNonce: consumeToolNonce };
+const executed = await toolRegistry.executeWithApproval(
+  toolExpected.toolId,
+  { action: toolExpected.action, input: toolExpected.input },
+  executionContext,
+  toolApproval,
+  approvalStore,
+);
 assert.equal(executed.status, "completed");
 assert.equal(sideEffectCount, 1);
-const replayed = await toolRegistry.executeWithApproval(executionArgs.toolId, executionArgs.input, executionArgs.context, executionArgs.token, executionArgs.approval);
+assert.equal(executed.untrustedOutput?.trust, "untrusted");
+const replayed = await toolRegistry.executeWithApproval(
+  toolExpected.toolId, { action: toolExpected.action, input: toolExpected.input },
+  executionContext, toolApproval, approvalStore,
+);
 assert.equal(replayed.status, "rejected");
 assert.equal(sideEffectCount, 1, "replayed approval must not invoke the handler");
-const mismatched = await toolRegistry.executeWithApproval(executionArgs.toolId, { action: "transfer", input: { amountMinor: 501, currency: "UGX" } }, executionArgs.context, executionArgs.token, async ({ token, expected }) => verifyAndConsumeFreshActionApproval({ secret, approval: token, expected, consumeNonce: async () => true }));
+const mismatched = await toolRegistry.executeWithApproval(
+  toolExpected.toolId, { action: "transfer", input: { amountMinor: 501, currency: "UGX" } },
+  executionContext, toolApproval, { secret, consumeNonce: async () => true },
+);
 assert.equal(mismatched.status, "rejected");
 assert.equal(sideEffectCount, 1, "payload mismatch must not invoke the handler");
-const missingStore = await toolRegistry.executeWithApproval(executionArgs.toolId, executionArgs.input, executionArgs.context, executionArgs.token, async ({ token, expected }) => verifyAndConsumeFreshActionApproval({ secret, approval: token, expected }));
+const missingStore = await toolRegistry.executeWithApproval(
+  toolExpected.toolId, { action: toolExpected.action, input: toolExpected.input },
+  executionContext, toolApproval, { secret },
+);
 assert.equal(missingStore.status, "rejected");
 assert.equal(sideEffectCount, 1);
 console.log("Fresh action-bound approval contract and tool execution tests: PASS");
