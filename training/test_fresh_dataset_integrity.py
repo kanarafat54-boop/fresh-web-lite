@@ -33,6 +33,18 @@ class FreshDatasetIntegrityTests(unittest.TestCase):
         self.assertEqual(report["exactLeakageCount"], 0)
         self.assertEqual(report["nearDuplicateCount"], 0)
 
+    def test_protected_test_examples_are_pinned_to_test(self):
+        rows = [
+            row("train-a", "Unique prompt A", "Unique answer A"),
+            row("train-b", "Unique prompt B", "Unique answer B"),
+            row("train-c", "Unique prompt C", "Unique answer C"),
+            row("protected", "Protected evaluation prompt", "Protected evaluation answer", {"protectedSplit": "test"}),
+        ]
+        splits, report = assign_splits(rows)
+        self.assertIn("protected", {item["id"] for item in splits["test"]})
+        self.assertNotIn("protected", {item["id"] for item in splits["train"]})
+        self.assertEqual(report["protectedTestViolationCount"], 0)
+
     def test_exact_normalized_input_leakage_fails(self):
         train = row("train-1", "Same question text", "Train answer.")
         test = row("test-1", "  SAME QUESTION TEXT  ", "Different test answer.")
