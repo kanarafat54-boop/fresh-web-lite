@@ -82,19 +82,31 @@ class ToolRegistry {
     let authorizationRecorded = false;
     try { authorizationRecorded = await approval.recordAuthorized(receiptRecord); } catch { authorizationRecorded = false; }
     if (!authorizationRecorded) return this.reject(toolId, context, "Durable authorization evidence could not be recorded; the side-effect handler was not invoked.");
-    const result = await this.run(toolId, input, context, true);
+    const executed = await this.run(toolId, input, context, true);
+    const authorizedEvidence = {
+      id: "execution-receipt-authorization-recorded",
+      kind: "audit",
+      summary: "A durable authorization receipt was appended after exact approval verification and one-time nonce consumption.",
+    };
+    const result = { ...executed, evidence: [...(executed.evidence ?? []), authorizedEvidence] };
     let completionRecorded = false;
     try { completionRecorded = await approval.recordResult({ ...receiptRecord, result }); } catch { completionRecorded = false; }
     if (!completionRecorded) return {
-        ...result,
-        evidence: [...(result.evidence ?? []), {
-          id: "execution-receipt-completion-unrecorded",
-          kind: "audit-warning",
-          summary: "The handler outcome could not be appended to the execution receipt ledger. The authorization event remains recorded; reconcile the provider effect before retrying.",
-        }],
-      };
-    }
-    return result;
+      ...result,
+      evidence: [...(result.evidence ?? []), {
+        id: "execution-receipt-completion-unrecorded",
+        kind: "audit-warning",
+        summary: "The handler outcome could not be appended to the execution receipt ledger. The authorization event remains recorded; reconcile the provider effect before retrying.",
+      }],
+    };
+    return {
+      ...result,
+      evidence: [...(result.evidence ?? []), {
+        id: "execution-receipt-completion-recorded",
+        kind: "audit",
+        summary: "The handler outcome was appended to the execution receipt ledger.",
+      }],
+    };
   }
 
   private reject(toolId: string, context: AraToolExecutionContext, error: string): AraToolExecutionResult {
