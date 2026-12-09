@@ -46,7 +46,7 @@ async function perform(db:any,userId:string,action:string,x:Record<string,unknow
   }
   case "subscribe":case "purchase_bandwidth":{
    if(!id(x.planId)||!id(x.idempotencyKey))throw new Error("planId and a strong idempotencyKey are required.");
-   const found=await db.from("fresh_commerce_plans").select("id,plan_kind,price_minor,currency,interval_unit,active").eq("id",x.planId).eq("active",true).maybeSingle();if(found.error)throw found.error;if(!found.data)throw new Error("Plan is unavailable or unpublished.");
+   const found=await db.from("fresh_commerce_plans").select("id,plan_kind,price_minor,currency,interval_unit,active,metadata").eq("id",x.planId).eq("active",true).maybeSingle();if(found.error)throw found.error;if(!found.data)throw new Error("Plan is unavailable or unpublished.");
    if(action==="subscribe"&&!["subscription","api_usage"].includes(found.data.plan_kind))throw new Error("Selected plan is not a subscription or API usage plan.");
    if(action==="purchase_bandwidth"&&found.data.plan_kind!=="bandwidth")throw new Error("Selected plan is not a bandwidth package.");
    let draft:any;
