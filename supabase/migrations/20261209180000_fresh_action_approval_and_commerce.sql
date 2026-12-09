@@ -19,37 +19,44 @@ end; $$;
 revoke all on function public.consume_fresh_action_approval_nonce(text,uuid,timestamptz) from public,anon,authenticated;
 grant execute on function public.consume_fresh_action_approval_nonce(text,uuid,timestamptz) to service_role;
 
--- A preview is persisted before an approval token can be issued.
--- This binds the user's second confirmation to the exact action shown in the first step.
-create table if not exists public.fresh_action_previews (
- request_id uuid primary key,
- task_id uuid not null unique,
- user_id uuid not null references auth.users(id) on delete cascade,
- tool_id text not null,
- action_name text not null,
- payload_digest text not null check(payload_digest ~ '^[0-9a-f]{64}
- id uuid primary key default gen_random_uuid(), owner_id uuid not null references auth.users(id) on delete restrict,
+-- Shared plan catalogue. The preceding foundation migration supplies the legacy compatibility columns.
+create table if not exists public.fresh_commerce_plans (
+ id uuid primary key default gen_random_uuid(),
+ owner_id uuid not null references auth.users(id) on delete restrict,
  plan_kind text not null check(plan_kind in ('subscription','api_usage','bandwidth')),
- name text not null, currency char(3) not null, price_minor bigint not null check(price_minor>=0),
+ name text not null,
+ currency char(3) not null check(currency ~ '^[A-Z]{3}$'),
+ price_minor bigint not null check(price_minor>=0),
  interval_unit text check(interval_unit in ('day','week','month','year')),
- included_requests bigint not null default 0 check(included_requests>=0), included_bytes bigint not null default 0 check(included_bytes>=0),
- active boolean not null default false, metadata jsonb not null default '{}'::jsonb, created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+ included_requests bigint not null default 0 check(included_requests>=0),
+ included_bytes bigint not null default 0 check(included_bytes>=0),
+ active boolean not null default false,
+ metadata jsonb not null default '{}'::jsonb,
+ created_at timestamptz not null default now(),
+ updated_at timestamptz not null default now()
 );
--- Compatibility with the earlier Fresh Commerce foundation migration (20261209162000).
--- Both API surfaces use this shared plan table; keep the legacy and commerce fields synchronized.
 alter table public.fresh_commerce_plans add column if not exists plan_kind text;
 alter table public.fresh_commerce_plans add column if not exists active boolean not null default false;
 update public.fresh_commerce_plans
  set plan_kind=coalesce(plan_kind,product_kind),
-     active=(status='active')
+     active=coalesce(active,status='active')
  where plan_kind is null or active is distinct from (status='active');
 
 create table if not exists public.fresh_commerce_subscriptions (
  id uuid primary key default gen_random_uuid(), owner_id uuid not null references auth.users(id) on delete restrict,
- plan_id uuid not null references public.fresh_commerce_plans(id), status text not null check(status in ('pending_payment','active','past_due','cancelled','expired')),
- period_start timestamptz, period_end timestamptz, provider_subscription_id text, idempotency_key text not null unique,
+ plan_id uuid not null references public.fresh_commerce_plans(id),
+ status text not null check(status in ('pending_payment','active','past_due','cancelled','expired')),
+ payment_status text not null default 'unpaid' check(payment_status in ('unpaid','paid','settled','failed','refunded')),
+ period_start timestamptz, period_end timestamptz, provider_subscription_id text,
+ current_period_start timestamptz, current_period_end timestamptz, provider_reference text,
+ idempotency_key text not null unique,
  created_at timestamptz not null default now(), updated_at timestamptz not null default now()
 );
+alter table public.fresh_commerce_subscriptions add column if not exists payment_status text not null default 'unpaid';
+alter table public.fresh_commerce_subscriptions add column if not exists period_start timestamptz;
+alter table public.fresh_commerce_subscriptions add column if not exists period_end timestamptz;
+alter table public.fresh_commerce_subscriptions add column if not exists provider_subscription_id text;
+
 create table if not exists public.fresh_commission_entries (
  id uuid primary key default gen_random_uuid(), seller_id uuid not null references auth.users(id), buyer_id uuid references auth.users(id),
  source_order_id text not null, gross_minor bigint not null check(gross_minor>=0), commission_bps integer not null check(commission_bps between 0 and 10000),
