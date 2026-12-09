@@ -60,7 +60,8 @@ Scores from one surface must not be presented as proof of the other. A retrieval
 
 - Added plan/subscription lifecycle primitives, seller commission calculations, creator earnings, API usage plan definitions, bandwidth/connectivity/storage package definitions, payout eligibility, refund eligibility, payment reconciliation classification and currency-separated earnings summaries.
 - Added HTTPS-only partner adapter contracts for bundle quote/provision, usage reads, settlement reconciliation and refund requests. No provider is configured and no live carrier/billing API is called.
-- Added feature-branch migration for commerce plans, subscriptions, commissions, creator earnings, metered usage, reconciliation, refunds and payouts. It is not applied to production.
+- Added feature-branch migration for commerce plans, subscriptions, commissions, creator earnings, partner connections, metered usage, reconciliation, refunds and payouts. It is not applied to production.
+- Added authenticated `/api/commerce` with approval-token-gated writes for plan creation/publication, subscription/bandwidth purchase/cancellation, refund requests and payout requests; read-only plan and earnings reporting; and signed server-to-server `/api/commerce-events` for paid marketplace/creator events, usage measurement, settlement and reconciliation. No payment, carrier or cloud provider is configured, and no production DB changes were made.
 - Business event statuses remain distinct: quote, measured, paid and settled. Only settled amounts count as verified business income in the summary helper.
 
 ## Retrieval architecture audit (PR #335 head audit)
