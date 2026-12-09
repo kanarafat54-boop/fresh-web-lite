@@ -2,7 +2,7 @@ import type { AraAgent, AgentExecutionResult, AgentTask } from "./agent.js";
 import { toolRegistry } from "../toolRegistry.js";
 import { authorizeAgentAction } from "./agentRoles.js";
 import { resolveFreshAgentTool } from "./freshAgentToolPolicy.mjs";
-import { evaluateFreshUntrustedInputUse } from "../freshTrustPropagation.mjs";
+import { createFreshUntrustedContextEnvelope, evaluateFreshUntrustedInputUse } from "../freshTrustPropagation.mjs";
 
 class AgentRuntime {
   private agents: AraAgent[] = [];
@@ -65,6 +65,26 @@ class AgentRuntime {
       if (!authorization.allowed) return { accepted: false, error: `Agent role policy refused '${toolId}': ${authorization.reason}` };
     }
 
+    const inherited = task.metadata?.untrustedContext;
+    const inheritedSources = inherited && typeof inherited === "object" && Array.isArray((inherited as { sources?: unknown[] }).sources)
+      ? ((inherited as { sources: Array<{ source?: unknown; excerpt?: unknown }> }).sources).map((source) => ({
+          source: typeof source.source === "string" ? source.source : "inherited-untrusted-source",
+          text: typeof source.excerpt === "string" ? source.excerpt : "",
+        }))
+      : [];
+    let taskInputText = "";
+    try { taskInputText = typeof task.input === "string" ? task.input : JSON.stringify(task.input ?? null) ?? ""; }
+    catch { taskInputText = "[non-serializable task input]"; }
+    const untrustedContext = createFreshUntrustedContextEnvelope({
+      stage: "agent-handoff",
+      value: { action: task.action, input: task.input ?? null, inherited: inherited ?? null },
+      sources: [
+        { source: "agent-task-action", text: task.action },
+        { source: "agent-task-input", text: taskInputText },
+        ...inheritedSources,
+      ],
+    });
+
     agent.status = "working";
     try {
       const result = await toolRegistry.execute(toolId, { action: task.action, input: task.input }, {
@@ -73,6 +93,7 @@ class AgentRuntime {
         requestId: task.requestId,
         approved: task.approved,
         metadata: task.metadata,
+        untrustedContext,
       });
       return { accepted: result.status === "completed", result };
     } finally {
