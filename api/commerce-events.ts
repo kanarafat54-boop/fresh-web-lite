@@ -33,7 +33,7 @@ export async function POST(req:Request):Promise<Response>{
   if(event.type==="payment.paid"){
    if(!event.ownerId||!event.invoiceId||!event.provider||!event.providerPaymentId||!Number.isSafeInteger(event.amountMinor)||event.amountMinor<=0||typeof event.currency!=="string"||!/^[A-Z]{3}$/.test(event.currency)||!event.paidAt)return json({error:"Owner, invoice, provider, payment reference, positive amount, currency and paidAt are required."},400);
    const invoice=await db.from("fresh_commerce_invoices").select("id,buyer_id,amount_minor,currency,status,verified").eq("id",event.invoiceId).eq("buyer_id",event.ownerId).maybeSingle();
-   if(invoice.error)throw invoice.error;if(!invoice.data||invoice.data.status!=="issued"||invoice.data.verified!==false||Number(invoice.data.amount_minor)!==event.amountMinor||invoice.data.currency!==event.currency)return json({error:"Payment must exactly match an issued invoice owned by this buyer."},403);
+   if(invoice.error)throw invoice.error;if(!invoice.data||!((invoice.data.status==="issued"&&invoice.data.verified===false)||(invoice.data.status==="paid"&&invoice.data.verified===true))||Number(invoice.data.amount_minor)!==event.amountMinor||invoice.data.currency!==event.currency)return json({error:"Payment must exactly match an issued invoice owned by this buyer."},403);
    const r=await db.from("fresh_commerce_payments").insert({owner_id:event.ownerId,provider:event.provider,provider_payment_id:event.providerPaymentId,invoice_id:event.invoiceId,amount_minor:event.amountMinor,currency:event.currency,status:"paid",verified:true,paid_at:event.paidAt,idempotency_key:event.eventId,metadata:event.metadata??{}});
    if(r.error&&r.error.code!=="23505")throw r.error;
    if(r.error?.code==="23505"){
