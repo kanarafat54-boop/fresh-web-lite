@@ -235,6 +235,7 @@ The following implementation is being developed on the feat/fresh-ai-native-syst
 - Payout eligibility is calculated atomically against earned balances, existing reservations, reviewed identity/compliance status, and the configured minimum. A request is not a payout.
 - Payout requests distinguish submitted, paid, and settled states. Provider settlement is replay-safe; held requests await review but do not reserve available balances. Payout history exposes provider references and settlement timestamps.
 - Earnings reporting separates quoted, measured, invoiced, paid, settled, and refunded amounts, keeps currencies separate, paginates ledger reads, and reports when a configured read cap makes a report incomplete.
+- A mobile-responsive Fresh Business dashboard is registered at `/business`, with separate revenue-stream summaries for seller commissions, creator earnings, and bandwidth contributors; plans and subscriptions; partner connection requests; data-bundle quote and usage reads; approved provisioning, reconciliation and partner refunds; seller invoices; usage invoicing; refund requests; payout eligibility and payout history. All side-effect forms use the commerce preview/approve/execute route or the generic ARA6 action-approval route. Read-only partner outputs are labelled untrusted and quote-only.
 
 ### Live-operation gates
 - The feature-branch migration has not been applied to production. No production database was changed as part of this work.
