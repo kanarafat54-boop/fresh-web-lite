@@ -9,6 +9,8 @@ export interface AraTool {
   description: string;
   version: string;
   enabled: boolean;
+  /** Only a real provider-backed handler may be marked live; simulations cannot mutate state. */
+  executionMode?: "live" | "simulation" | "read-only";
   policy?: AraToolPolicy;
   /** Bounded input contract. Missing policies accept only null/undefined input. */
   inputPolicy?: { allowedInputKeys?: readonly string[]; allowStringInput?: boolean; maxBytes?: number };
@@ -55,7 +57,7 @@ class ToolRegistry {
     if (!tool || !tool.enabled) return finish({ status: "unavailable", toolId, agentId: context.agentId, error: "Tool is not registered or enabled.", retryable: false });
     // Final gate: ordinary execute() can never authorize a side effect. Only executeWithApproval()
     // can reach this path after server verification and atomic durable nonce consumption.
-    if (tool.policy?.sideEffect === true && (!actionApprovalVerified || tool.policy.requiresApproval !== true || context.approved !== true)) return finish({ status: "rejected", toolId, agentId: context.agentId, error: "Side-effect execution requires a server-verified, exact-action, one-time approval.", retryable: false });
+    if (tool.policy?.sideEffect === true && (tool.executionMode !== "live" || !actionApprovalVerified || tool.policy.requiresApproval !== true || context.approved !== true)) return finish({ status: "rejected", toolId, agentId: context.agentId, error: "Side-effect execution requires a server-verified, exact-action, one-time approval.", retryable: false });
     const inputValidation = validateFreshToolBoundaryInput({ action: input?.action, input: input?.input, policy: tool.inputPolicy });
     if (!inputValidation.valid) return finish({ status: "rejected", toolId, agentId: context.agentId, error: "Tool input policy refused execution: " + inputValidation.reason, retryable: false });
     if (tool.policy?.requiresApproval && !context.approved) return finish({ status: "rejected", toolId, agentId: context.agentId, error: "Tool execution requires explicit approval.", retryable: false });
@@ -63,7 +65,7 @@ class ToolRegistry {
     const key = context.idempotencyKey;
     if (key && this.completedIdempotency.has(key)) return this.completedIdempotency.get(key)!;
     const timeoutMs = Math.max(1, context.timeoutMs ?? tool.policy?.timeoutMs ?? 30_000);
-    const maxRetries = Math.max(0, Math.min(3, tool.policy?.maxRetries ?? 0));
+    const maxRetries = tool.policy?.sideEffect === true ? 0 : Math.max(0, Math.min(3, tool.policy?.maxRetries ?? 0));
     let lastError: unknown;
     for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
       try {
