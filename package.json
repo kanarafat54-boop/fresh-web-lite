@@ -199,7 +199,8 @@
     "test:fresh-knowledge-version-ledger": "node scripts/test-fresh-knowledge-version-ledger.mjs",
     "test:fresh-retrieval-benchmark": "node scripts/test-fresh-retrieval-benchmark.mjs",
     "eval:fresh-retrieval-baseline": "node scripts/fresh-retrieval-benchmark.mjs",
-    "test:fresh-knowledge-retrieval-comparison": "node scripts/test-fresh-knowledge-retrieval-comparison.mjs"
+    "test:fresh-knowledge-retrieval-comparison": "node scripts/test-fresh-knowledge-retrieval-comparison.mjs",
+    "test:fresh-injection-safety": "node scripts/test-fresh-injection-safety.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.13.0",
