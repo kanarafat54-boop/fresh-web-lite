@@ -1,0 +1,17 @@
+import assert from "node:assert/strict";
+import {calculateFreshCreatorEarning,calculateFreshSellerCommission,classifyFreshReconciliation,createFreshApiUsagePlan,createFreshBandwidthPackage,createFreshSubscriptionPlan,evaluateFreshPayoutEligibility,evaluateFreshRefund,startFreshSubscription,summarizeFreshEarnings} from "../src/core/revenue/freshCommerceEngine.mjs";
+const p=createFreshSubscriptionPlan({id:"pro",name:"Fresh Pro",currency:"UGX",priceMinor:10000,intervalUnit:"month",includedRequests:10000});
+assert.equal(startFreshSubscription({userId:"u1",plan:p,idempotencyKey:"sub-000001"}).status,"rejected");
+assert.equal(startFreshSubscription({userId:"u1",plan:{...p,status:"active"},idempotencyKey:"sub-000002"}).paymentStatus,"unpaid");
+assert.equal(calculateFreshSellerCommission({grossMinor:10001,commissionBps:1000,currency:"UGX"}).sellerNetMinor,9001);
+assert.equal(calculateFreshCreatorEarning({grossMinor:10001,platformFeeBps:500,currency:"UGX"}).creatorNetMinor,9501);
+assert.equal(createFreshApiUsagePlan({id:"api",name:"API",currency:"USD",priceMinorPer1000Requests:10}).status,"draft");
+assert.equal(createFreshBandwidthPackage({id:"1gb",name:"1 GB",currency:"UGX",priceMinor:500,includedBytes:1024,validityDays:7}).status,"draft");
+assert.equal(evaluateFreshPayoutEligibility({balanceMinor:5000,minimumPayoutMinor:1000,identityVerified:true,sanctionsCleared:true,currency:"UGX"}).eligible,true);
+assert.equal(evaluateFreshPayoutEligibility({balanceMinor:5000,minimumPayoutMinor:1000,identityVerified:false,sanctionsCleared:true,currency:"UGX"}).eligible,false);
+assert.equal(classifyFreshReconciliation({localReference:"a",providerReference:"b",localAmountMinor:100,providerAmountMinor:100,localCurrency:"UGX",providerCurrency:"UGX",localStatus:"paid",providerStatus:"paid"}),"matched");
+assert.equal(classifyFreshReconciliation({localReference:"a",providerReference:"b",localAmountMinor:100,providerAmountMinor:99,localCurrency:"UGX",providerCurrency:"UGX",localStatus:"paid",providerStatus:"paid"}),"amount_mismatch");
+assert.equal(evaluateFreshRefund({paidAmountMinor:1000,requestedAmountMinor:500,paymentStatus:"paid",withinPolicyWindow:true}).eligible,true);
+assert.equal(evaluateFreshRefund({paidAmountMinor:1000,requestedAmountMinor:1500,paymentStatus:"paid",withinPolicyWindow:true}).eligible,false);
+const s=summarizeFreshEarnings([{currency:"UGX",amountMinor:500,status:"quoted"},{currency:"UGX",amountMinor:400,status:"settled"}]);assert.equal(s[0].verifiedBusinessIncomeMinor,400);
+console.log("Fresh commerce domain tests: PASS");
