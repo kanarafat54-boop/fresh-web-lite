@@ -63,7 +63,7 @@ export function FreshActionApprovalPanel({ accessToken, toolId, action, input, e
       setExpiresAt(approved.expiresAt);
       const executed = await post({ operation: "execute", toolId, action, input, requestId, taskId, approval: token });
       setResult(executed.result ?? executed);
-      setApproval(null);
+      setApproval(null); setPreview(null); setRequestId(null); setTaskId(null); setExpiresAt(null);
       onResult?.(executed.result ?? executed);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Action execution failed.");
