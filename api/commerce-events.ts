@@ -155,7 +155,7 @@ export async function POST(req:Request):Promise<Response>{
     db.from("fresh_commerce_payments").select("id,invoice_id,amount_minor,currency,status,verified,settled_at").eq("provider",event.provider).eq("provider_payment_id",event.providerPaymentId).maybeSingle()
    ]);
    if(invoice.error)throw invoice.error;if(payment.error)throw payment.error;if(!invoice.data||!payment.data)return json({error:"Invoice or payment reference not found."},404);
-   const result=reconcileFreshPayment({invoice:{id:invoice.data.id,amountMinor:Number(invoice.data.amount_minor),currency:invoice.data.currency},payment:{id:payment.data.id,invoiceId:payment.data.invoice_id,amountMinor:Number(payment.data.amount_minor),currency:payment.data.currency,status:payment.data.status,verified:payment.data.verified,settledAt:payment.data.settled_at}});
+   const result=reconcileFreshPayment({invoice:{id:invoice.data.id,status:invoice.data.status,verified:invoice.data.verified,amountMinor:Number(invoice.data.amount_minor),currency:invoice.data.currency},payment:{id:payment.data.id,invoiceId:payment.data.invoice_id,amountMinor:Number(payment.data.amount_minor),currency:payment.data.currency,status:payment.data.status,verified:payment.data.verified,settledAt:payment.data.settled_at}});
    const r=await db.from("fresh_payment_reconciliation").insert({provider:event.provider,provider_event_id:event.eventId,local_reference:event.invoiceId,amount_minor:Number(payment.data.amount_minor),currency:payment.data.currency,provider_status:payment.data.status,local_status:invoice.data.status,result:result.status,idempotency_key:event.eventId,details:result});
    if(r.error&&r.error.code!=="23505")throw r.error;return json({ok:true,reconciliation:result});
   }
