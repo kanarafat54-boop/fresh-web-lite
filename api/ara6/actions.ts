@@ -40,7 +40,7 @@ export async function POST(req: Request): Promise<Response> {
   const eligible = eligibleTool(body);
   if ("error" in eligible) return json({ error: eligible.error }, 403);
   const input = body.input ?? null;
-  if (JSON.stringify(input).length > 16 * 1024) return json({ error: "Action payload exceeds 16 KB." }, 413);
+  if (Buffer.byteLength(JSON.stringify(input), "utf8") > 16 * 1024) return json({ error: "Action payload exceeds 16 KB." }, 413);
   let admin;
   try { admin = adminClient(); } catch { return json({ error: "Server approval storage is not configured." }, 503); }
   const secret = process.env.FRESH_ACTION_APPROVAL_SECRET;
