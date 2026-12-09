@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { randomBytes } from "node:crypto";
 import { createVercelNodeHandler } from "../src/server/vercelNodeAdapter.js";
-import { createFreshSubscriptionPlan,createFreshApiUsagePlan,createFreshBandwidthPackage,startFreshSubscription,evaluateFreshRefund,evaluateFreshPayoutEligibility,summarizeFreshEarnings } from "../src/core/revenue/freshCommerceEngine.mjs";
+import { createFreshSubscriptionPlan,createFreshApiUsagePlan,createFreshBandwidthPackage,startFreshSubscription,evaluateFreshPayoutEligibility,summarizeFreshEarnings } from "../src/core/revenue/freshCommerceEngine.mjs";
 import { hashFreshApprovalNonce,issueFreshActionApproval,verifyAndConsumeFreshActionApproval } from "../src/core/ara6/freshActionApproval.mjs";
 type Body={operation?:string;action?:string;actionInput?:Record<string,unknown>;requestId?:string;taskId?:string;approval?:Record<string,unknown>};
 const json=(v:unknown,s=200)=>Response.json(v,{status:s,headers:{"cache-control":"no-store"}});
@@ -44,15 +44,9 @@ async function perform(db:any,userId:string,action:string,x:Record<string,unknow
   }
   case "request_refund":{
    if(!id(x.paymentReference)||!id(x.idempotencyKey)||!Number.isSafeInteger(x.amountMinor)||Number(x.amountMinor)<=0||typeof x.currency!=="string"||!/^[A-Z]{3}$/.test(x.currency)||typeof x.reason!=="string"||!x.reason.trim())throw new Error("Payment reference, positive amount, currency, reason and idempotency key are required.");
-   const payment=await db.from("fresh_commerce_payments").select("amount_minor,currency,status,refunded_minor,paid_at").eq("provider_payment_id",x.paymentReference).eq("owner_id",userId).maybeSingle();
-   if(payment.error)throw payment.error;if(!payment.data)throw new Error("No verified payment for this account matches the reference.");
-   if(payment.data.currency!==x.currency)throw new Error("Refund currency does not match the original payment.");
    const windowDays=Number(process.env.FRESH_REFUND_WINDOW_DAYS);if(!Number.isSafeInteger(windowDays)||windowDays<1)throw new Error("Refund policy window is not configured.");
-   const paidAt=Date.parse(payment.data.paid_at??"");const withinPolicyWindow=Number.isFinite(paidAt)&&Date.now()-paidAt<=windowDays*86400000;
-   const eligibility=evaluateFreshRefund({paidAmountMinor:Number(payment.data.amount_minor),alreadyRefundedMinor:Number(payment.data.refunded_minor),requestedAmountMinor:Number(x.amountMinor),paymentStatus:payment.data.status,withinPolicyWindow,disputeOpen:payment.data.status==="disputed"});
-   const status=eligibility.eligible?"eligible":"requested";
-   const r=await db.from("fresh_refund_requests").insert({requester_id:userId,payment_reference:x.paymentReference,amount_minor:x.amountMinor,currency:x.currency,reason:x.reason.slice(0,1000),status,idempotency_key:x.idempotencyKey,metadata:{eligibility}});
-   if(r.error)throw r.error;return{status,eligibility,note:"Eligibility is only a review result. No refund has been submitted to a provider."};
+   const r=await db.rpc("request_fresh_refund",{p_user_id:userId,p_payment_reference:x.paymentReference,p_amount_minor:x.amountMinor,p_currency:x.currency,p_reason:x.reason,p_idempotency_key:x.idempotencyKey,p_window_days:windowDays});
+   if(r.error)throw r.error;return{refund:r.data,note:"Refund eligibility is recorded for review only. No provider refund was submitted."};
   }
   case "request_payout":{
    if(!id(x.idempotencyKey)||!Number.isSafeInteger(x.amountMinor)||Number(x.amountMinor)<=0||typeof x.currency!=="string")throw new Error("Positive amount, currency and idempotency key are required.");
