@@ -21,13 +21,13 @@ Scores from one surface must not be presented as proof of the other. A retrieval
 - [x] Validator records registry identity and evidence eligibility/reasons in quarantine output.
 - [x] Candidate hashes use stable object-key ordering.
 - [x] Passing evidence still cannot authorize training, serving, or promotion.
-- [x] CI runs trusted-source registry, learning-evidence quarantine, and knowledge-ledger tests.
+- [x] CI runs trusted-source registry, learning-evidence quarantine, knowledge-ledger, and training-mix label-integrity tests.\n- [x] FA-R01: training-mix preparation preserves distinct targets for the same normalized input, groups connected input/target overlaps into one split, skips only byte-equivalent duplicate IDs with an explicit manifest record, and fails closed on conflicting duplicate IDs.
 
 ## Backlog and acceptance criteria
 
 | ID | Workstream | Experiment / implementation | Acceptance criteria |
 |---|---|---|---|
-| FA-R01 | Label integrity | Add fixtures with multiple labels per identical input; verify deduplication merges labels rather than dropping them. | Every input label is represented in output or an explicit rejection record; zero silent label loss. |
+| FA-R01 | Label integrity | **Implemented in PR #335:** preserve distinct target rows for the same normalized input; connect rows sharing normalized inputs or targets into one split group; reject conflicting duplicate IDs and report exact duplicate skips. | Regression tests cover multiple labels, same-split grouping, conflicting IDs, and explicit exact-duplicate reporting. |
 | FA-R02 | Dataset lineage | Emit per-example source ID, source hash, transformation version, split, and stable example hash. | Recompute manifest hashes from selected examples; fail on missing/duplicate IDs or mismatched counts. |
 | FA-R03 | Contamination | Compare train/validation/test exact hashes and normalized near-duplicates; report source-group overlap. | Protected test examples never enter training; validator fails on seeded exact and near-duplicate leakage. |
 | FA-R04 | Retrieval baseline | Create a retrieval-only question-to-source gold set; score Recall@1/5/10, MRR and nDCG. | Same frozen corpus and query set for every comparison; report per-query misses and aggregate metrics. |
