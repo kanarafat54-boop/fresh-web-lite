@@ -1,0 +1,81 @@
+-- Fresh action approvals and commerce persistence.
+-- Prepared on the feature branch only. Not applied to any database.
+create table if not exists public.fresh_action_approval_nonces (
+ nonce_hash text primary key check (nonce_hash ~ '^[0-9a-f]{64}$'),
+ user_id uuid not null references auth.users(id) on delete cascade,
+ expires_at timestamptz not null, used_at timestamptz, created_at timestamptz not null default now()
+);
+alter table public.fresh_action_approval_nonces enable row level security;
+revoke all on public.fresh_action_approval_nonces from anon, authenticated, public;
+grant all on public.fresh_action_approval_nonces to service_role;
+create or replace function public.consume_fresh_action_approval_nonce(p_nonce_hash text,p_user_id uuid,p_expires_at timestamptz)
+returns boolean language plpgsql security definer set search_path=pg_catalog,public as $$
+declare n integer;
+begin
+ update public.fresh_action_approval_nonces set used_at=now()
+ where nonce_hash=p_nonce_hash and user_id=p_user_id and expires_at=p_expires_at and expires_at>now() and used_at is null;
+ get diagnostics n=row_count; return n=1;
+end $$;
+revoke all on function public.consume_fresh_action_approval_nonce(text,uuid,timestamptz) from public,anon,authenticated;
+grant execute on function public.consume_fresh_action_approval_nonce(text,uuid,timestamptz) to service_role;
+
+create table if not exists public.fresh_commerce_plans (
+ id uuid primary key default gen_random_uuid(), owner_id uuid not null references auth.users(id) on delete restrict,
+ plan_kind text not null check(plan_kind in ('subscription','api_usage','bandwidth')),
+ name text not null, currency char(3) not null, price_minor bigint not null check(price_minor>=0),
+ interval_unit text check(interval_unit in ('day','week','month','year')),
+ included_requests bigint not null default 0 check(included_requests>=0), included_bytes bigint not null default 0 check(included_bytes>=0),
+ active boolean not null default false, metadata jsonb not null default '{}'::jsonb, created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+);
+create table if not exists public.fresh_commerce_subscriptions (
+ id uuid primary key default gen_random_uuid(), owner_id uuid not null references auth.users(id) on delete restrict,
+ plan_id uuid not null references public.fresh_commerce_plans(id), status text not null check(status in ('pending_payment','active','past_due','cancelled','expired')),
+ period_start timestamptz, period_end timestamptz, provider_subscription_id text, idempotency_key text not null unique,
+ created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+);
+create table if not exists public.fresh_commission_entries (
+ id uuid primary key default gen_random_uuid(), seller_id uuid not null references auth.users(id), buyer_id uuid references auth.users(id),
+ source_order_id text not null, gross_minor bigint not null check(gross_minor>=0), commission_bps integer not null check(commission_bps between 0 and 10000),
+ commission_minor bigint not null check(commission_minor>=0), currency char(3) not null,
+ status text not null check(status in ('pending_payment','earned','reversed','paid')), idempotency_key text not null unique, created_at timestamptz not null default now()
+);
+create table if not exists public.fresh_creator_earnings (
+ id uuid primary key default gen_random_uuid(), creator_id uuid not null references auth.users(id), source_event_id text not null,
+ gross_minor bigint not null check(gross_minor>=0), platform_fee_minor bigint not null check(platform_fee_minor>=0), net_minor bigint not null check(net_minor>=0),
+ currency char(3) not null, status text not null check(status in ('pending_verification','earned','reversed','paid')), idempotency_key text not null unique, created_at timestamptz not null default now()
+);
+create table if not exists public.fresh_commerce_usage_events (
+ id uuid primary key default gen_random_uuid(), owner_id uuid not null references auth.users(id),
+ service_kind text not null check(service_kind in ('api','bandwidth','storage','connectivity')), source_provider text not null,
+ source_event_id text not null, quantity bigint not null check(quantity>=0), unit text not null, currency char(3), amount_minor bigint check(amount_minor>=0),
+ status text not null check(status in ('measured','rated','invoiced','paid','settled','disputed','reversed')),
+ occurred_at timestamptz not null, idempotency_key text not null unique, metadata jsonb not null default '{}'::jsonb, created_at timestamptz not null default now()
+);
+create table if not exists public.fresh_payment_reconciliation (
+ id uuid primary key default gen_random_uuid(), provider text not null, provider_event_id text not null, local_reference text,
+ amount_minor bigint not null check(amount_minor>=0), currency char(3) not null, provider_status text not null, local_status text not null,
+ result text not null check(result in ('matched','amount_mismatch','currency_mismatch','missing_local','missing_provider','status_mismatch','pending_review')),
+ idempotency_key text not null unique, details jsonb not null default '{}'::jsonb, created_at timestamptz not null default now(), unique(provider,provider_event_id)
+);
+create table if not exists public.fresh_refund_requests (
+ id uuid primary key default gen_random_uuid(), requester_id uuid not null references auth.users(id), payment_reference text not null,
+ amount_minor bigint not null check(amount_minor>0), currency char(3) not null, reason text not null,
+ status text not null check(status in ('requested','eligible','submitted_to_provider','refunded','rejected','failed')),
+ provider_refund_id text, idempotency_key text not null unique, created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+);
+create table if not exists public.fresh_payout_requests (
+ id uuid primary key default gen_random_uuid(), payee_id uuid not null references auth.users(id), amount_minor bigint not null check(amount_minor>0),
+ currency char(3) not null, status text not null check(status in ('requested','eligible','held','submitted','paid','rejected','failed')),
+ eligibility_snapshot jsonb not null default '{}'::jsonb, idempotency_key text not null unique, created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+);
+create index if not exists fresh_subscriptions_owner_status_idx on public.fresh_commerce_subscriptions(owner_id,status);
+create index if not exists fresh_usage_owner_time_idx on public.fresh_commerce_usage_events(owner_id,occurred_at desc);
+create index if not exists fresh_creator_earnings_status_idx on public.fresh_creator_earnings(creator_id,status);
+create index if not exists fresh_commissions_seller_status_idx on public.fresh_commission_entries(seller_id,status);
+do $$ declare t text; begin
+ foreach t in array array['fresh_commerce_plans','fresh_commerce_subscriptions','fresh_commission_entries','fresh_creator_earnings','fresh_commerce_usage_events','fresh_payment_reconciliation','fresh_refund_requests','fresh_payout_requests'] loop
+  execute format('alter table public.%I enable row level security',t);
+  execute format('revoke all on public.%I from anon,authenticated,public',t);
+  execute format('grant all on public.%I to service_role',t);
+ end loop;
+end $$;
