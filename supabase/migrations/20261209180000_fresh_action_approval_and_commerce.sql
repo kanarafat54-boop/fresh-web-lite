@@ -15,7 +15,7 @@ begin
  update public.fresh_action_approval_nonces set used_at=now()
  where nonce_hash=p_nonce_hash and user_id=p_user_id and expires_at=p_expires_at and expires_at>now() and used_at is null;
  get diagnostics n=row_count; return n=1;
-end $$;
+end; $;
 revoke all on function public.consume_fresh_action_approval_nonce(text,uuid,timestamptz) from public,anon,authenticated;
 grant execute on function public.consume_fresh_action_approval_nonce(text,uuid,timestamptz) to service_role;
 
@@ -119,4 +119,4 @@ do $$ declare t text; begin
   execute format('revoke all on public.%I from anon,authenticated,public',t);
   execute format('grant all on public.%I to service_role',t);
  end loop;
-end $$;
+end; $;
