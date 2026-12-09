@@ -9,7 +9,7 @@ function env(n:string){const v=process.env[n];if(!v)throw new Error("Missing ser
 async function userFor(req:Request){const h=req.headers.get("authorization")??"",t=h.startsWith("Bearer ")?h.slice(7).trim():"";if(!t)return null;const c=createClient(env("VITE_SUPABASE_URL"),env("VITE_SUPABASE_ANON_KEY"),{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});const r=await c.auth.getUser(t);return r.error?null:r.data.user??null;}
 function admin(){return createClient(env("VITE_SUPABASE_URL"),process.env.SUPABASE_SECRET_KEY_FRESHWEBLITE||env("SUPABASE_SECRET_KEY"),{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});}
 const id=(v:unknown):v is string=>typeof v==="string"&&v.length>=8&&v.length<=128&&/^[A-Za-z0-9._:-]+$/.test(v);
-const MUTATIONS=["create_plan","subscribe","purchase_bandwidth","request_refund","request_payout"];
+const MUTATIONS=["create_plan","subscribe","purchase_bandwidth","cancel_subscription","request_refund","request_payout"];
 async function perform(db:any,userId:string,action:string,x:Record<string,unknown>){
  switch(action){
   case "create_plan":{
@@ -31,6 +31,11 @@ async function perform(db:any,userId:string,action:string,x:Record<string,unknow
    const draft=startFreshSubscription({userId,plan,idempotencyKey:String(x.idempotencyKey)});
    const r=await db.from("fresh_commerce_subscriptions").insert({owner_id:userId,plan_id:plan.id,status:"pending_payment",idempotency_key:x.idempotencyKey});if(r.error&&r.error.code!=="23505")throw r.error;
    return{subscription:draft,note:"Payment has not been collected; status remains pending_payment until a verified provider event."};
+  }
+  case "cancel_subscription":{
+   if(!id(x.subscriptionId))throw new Error("Subscription ID is required.");
+   const r=await db.from("fresh_commerce_subscriptions").update({status:"cancelled",updated_at:new Date().toISOString()}).eq("id",x.subscriptionId).eq("owner_id",userId).in("status",["pending_payment","active"]).select("id,status").maybeSingle();
+   if(r.error)throw r.error;if(!r.data)throw new Error("Subscription not found or cannot be cancelled.");return{subscription:r.data,note:"Cancellation recorded. Any provider billing cancellation must be confirmed separately."};
   }
   case "request_refund":{
    if(!id(x.paymentReference)||!id(x.idempotencyKey)||!Number.isSafeInteger(x.amountMinor)||Number(x.amountMinor)<=0||typeof x.currency!=="string"||typeof x.reason!=="string"||!x.reason.trim())throw new Error("Payment reference, positive amount, currency, reason and idempotency key are required.");
