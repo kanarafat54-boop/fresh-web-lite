@@ -1,4 +1,5 @@
 import type { AraToolHandler, AraToolPolicy, AraToolExecutionContext, AraToolExecutionInput, AraToolExecutionResult } from "./toolExecution.js";
+import { inspectFreshToolOutput, validateFreshToolBoundaryInput } from "./freshToolBoundary.mjs";
 
 export interface AraTool {
   id: string;
@@ -8,6 +9,8 @@ export interface AraTool {
   version: string;
   enabled: boolean;
   policy?: AraToolPolicy;
+  /** Bounded input contract. Missing policies accept only null/undefined input. */
+  inputPolicy?: { allowedInputKeys?: readonly string[]; allowStringInput?: boolean; maxBytes?: number };
   handler?: AraToolHandler;
 }
 
@@ -33,6 +36,8 @@ class ToolRegistry {
     const tool = this.get(toolId);
     const finish = (result: Omit<AraToolExecutionResult, "startedAt" | "completedAt" | "durationMs">): AraToolExecutionResult => ({ ...result, startedAt, completedAt: new Date().toISOString(), durationMs: Date.now() - started });
     if (!tool || !tool.enabled) return finish({ status: "unavailable", toolId, agentId: context.agentId, error: "Tool is not registered or enabled.", retryable: false });
+    const inputValidation = validateFreshToolBoundaryInput({ action: input?.action, input: input?.input, policy: tool.inputPolicy });
+    if (!inputValidation.valid) return finish({ status: "rejected", toolId, agentId: context.agentId, error: "Tool input policy refused execution: " + inputValidation.reason, retryable: false });
     if (tool.policy?.requiresApproval && !context.approved) return finish({ status: "rejected", toolId, agentId: context.agentId, error: "Tool execution requires explicit approval.", retryable: false });
     if (!tool.handler) return finish({ status: "unavailable", toolId, agentId: context.agentId, error: "Tool is registered but has no execution handler.", retryable: false });
     const key = context.idempotencyKey;
@@ -51,7 +56,8 @@ class ToolRegistry {
             Promise.resolve(tool.handler(input, { ...context, signal: controller.signal })),
             new Promise<never>((_, reject) => controller.signal.addEventListener("abort", () => reject(new Error("Tool execution timed out or was cancelled.")), { once: true })),
           ]);
-          const result = finish({ status: "completed", toolId, agentId: context.agentId, output, retryable: false });
+          const outputInspection = inspectFreshToolOutput(output);
+          const result = finish({ status: "completed", toolId, agentId: context.agentId, output, outputTrust: "untrusted", outputInspection: { findings: outputInspection.findings }, retryable: false });
           if (key) this.completedIdempotency.set(key, result);
           return result;
         } finally { clearTimeout(timeout); context.signal?.removeEventListener("abort", forwardAbort); }
