@@ -5,6 +5,7 @@ const dashboard = await readFile(new URL("../src/features/business/FreshBusiness
 const registry = await readFile(new URL("../src/app/registry/FeatureRegistry.ts", import.meta.url), "utf8");
 const navigation = await readFile(new URL("../src/app/navigation/navModel.ts", import.meta.url), "utf8");
 const api = await readFile(new URL("../api/commerce.ts", import.meta.url), "utf8");
+const partnerTools = await readFile(new URL("../src/server/freshPartnerTools.ts", import.meta.url), "utf8");
 
 assert.match(registry, /id: "business", name: "Business", route: "\/business"/);
 assert.match(navigation, /id: "business", label: "Business"/);
@@ -16,8 +17,14 @@ for (const operation of ["prepare_action", "approve_action", "execute_action"]) 
 }
 for (const action of ["create_plan", "publish_plan", "request_partner_connection", "invoice_usage", "request_payout", "create_invoice", "request_refund", "provision_data_bundle", "reconcile_settlements"]) {
   assert.ok(dashboard.includes(`"${action}"`), `dashboard must expose ${action}`);
-  assert.ok(api.includes(`case "${action}"`) || api.includes(`"${action}"`), `commerce API must handle ${action}`);
 }
+for (const action of ["create_plan", "publish_plan", "request_partner_connection", "invoice_usage", "request_payout", "create_invoice", "request_refund"]) {
+  assert.ok(api.includes(`case "${action}"`), `commerce API must handle ${action}`);
+}
+for (const action of ["provision_data_bundle", "reconcile_settlements", "request_refund"]) {
+  assert.ok(partnerTools.includes(`action:"${action}"`), `partner tools must register ${action}`);
+}
+
 assert.match(dashboard, /earningBreakdown/);
 assert.match(dashboard, /quote_bundle/);
 assert.match(dashboard, /preparePartnerAction\("fresh-partner-provision"/);
