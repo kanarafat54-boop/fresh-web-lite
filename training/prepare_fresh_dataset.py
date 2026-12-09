@@ -8,6 +8,15 @@ from pathlib import Path
 
 REQUIRED = {"id", "input", "target", "metadata"}
 REGISTRY = Path(__file__).with_name("fresh_corpus_authorizations.json")
+TRANSFORMATION_VERSION = "fresh-dataset-lineage-v1"
+
+
+def canonical_json(value: object) -> str:
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def digest_text(value: str) -> str:
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
 def sha256(path: Path) -> str:
@@ -35,6 +44,8 @@ def main() -> None:
     registry = load_registry()
     rows = []
     seen = set()
+    source_records = {}
+    source_dataset_hash = hashlib.sha256(src.read_bytes()).hexdigest()
     for line_no, line in enumerate(src.read_text(encoding="utf-8").splitlines(), 1):
         if not line.strip():
             continue
@@ -42,9 +53,15 @@ def main() -> None:
         missing = REQUIRED - row.keys()
         if missing:
             raise ValueError(f"line {line_no}: missing {sorted(missing)}")
+        if not isinstance(row["id"], str) or not row["id"].strip():
+            raise ValueError(f"line {line_no}: example ID must be a non-empty string")
         if row["id"] in seen:
             raise ValueError(f"duplicate example id: {row['id']}")
+        if not isinstance(row["input"], str) or not row["input"].strip() or not isinstance(row["target"], str) or not row["target"].strip():
+            raise ValueError(f"line {line_no}: input and target must be non-empty strings")
         meta = row["metadata"]
+        if not isinstance(meta, dict):
+            raise ValueError(f"line {line_no}: metadata must be an object")
         for key in ("domain", "sourceType", "license"):
             if not meta.get(key):
                 raise ValueError(f"line {line_no}: missing provenance {key}")
@@ -60,8 +77,15 @@ def main() -> None:
             raise ValueError(f"line {line_no}: training permission is not verified")
         if not source.get("evidenceRef"):
             raise ValueError(f"line {line_no}: source evidence is missing")
+        if meta.get("license") != source.get("license"):
+            raise ValueError(f"line {line_no}: license does not match authorization")
         seen.add(row["id"])
         rows.append(row)
+        source_records[row["id"]] = {
+            "sourceId": authorization_id,
+            "sourceHash": digest_text(line.strip()),
+            "exampleSha256": digest_text(canonical_json(row)),
+        }
     if len(rows) < 10:
         raise ValueError("dataset is too small for the curriculum gate")
 
