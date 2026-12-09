@@ -313,6 +313,18 @@ create table if not exists public.fresh_refund_requests (
  unique(requester_id,idempotency_key)
 );
 
+create table if not exists public.fresh_commerce_payout_verifications (
+ owner_id uuid primary key references auth.users(id) on delete cascade,
+ identity_verified boolean not null default false,
+ sanctions_cleared boolean not null default false,
+ disputes_open boolean not null default true,
+ verification_source text,
+ reviewer_id uuid references auth.users(id) on delete set null,
+ reviewed_at timestamptz,
+ created_at timestamptz not null default now(),
+ updated_at timestamptz not null default now()
+);
+
 create table if not exists public.fresh_payout_requests (
  id uuid primary key default gen_random_uuid(),
  payee_id uuid not null references auth.users(id) on delete restrict,
@@ -462,7 +474,7 @@ begin
   'fresh_action_approval_nonces','fresh_action_previews','fresh_commerce_plans','fresh_commerce_invoices',
   'fresh_commerce_subscriptions','fresh_commerce_payments','fresh_commission_entries','fresh_creator_earnings',
   'fresh_partner_connections','fresh_commerce_usage_events','fresh_bandwidth_nodes','fresh_bandwidth_contributor_earnings',
-  'fresh_payment_reconciliation','fresh_refund_requests','fresh_payout_requests'
+  'fresh_payment_reconciliation','fresh_refund_requests','fresh_payout_requests','fresh_commerce_payout_verifications'
  ] loop
   execute format('alter table public.%I enable row level security',t);
   execute format('revoke all on public.%I from anon,authenticated,public',t);
