@@ -45,7 +45,7 @@ class ToolRegistry {
     token: Record<string, unknown>,
     approval: { secret: string; consumeNonce: ApprovalNonceConsumer },
   ): Promise<AraToolExecutionResult> {
-    if (!context.userId || !context.requestId || !context.taskId) return this.reject(toolId, context, "Authenticated user, request and task IDs are required.");
+    if (!context.userId || !context.requestId || !context.taskId || context.approved !== true) return this.reject(toolId, context, "Authenticated user, request and task IDs plus explicit confirmation are required.");
     const tool = this.get(toolId);
     if (!tool || !tool.enabled || tool.executionMode !== "live" || tool.policy?.sideEffect !== true || tool.policy.requiresApproval !== true || !tool.handler) {
       return this.reject(toolId, context, "This tool is not an eligible live side-effect tool.");
