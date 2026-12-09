@@ -175,10 +175,33 @@ export async function POST(req:Request):Promise<Response>{
    const r=await db.from("fresh_commerce_subscriptions").select("id,plan_id,status,period_start,period_end,created_at,updated_at").eq("owner_id",user.id).order("created_at",{ascending:false}).limit(100);if(r.error)throw r.error;return json({ok:true,subscriptions:r.data??[]});
   }
   if(body.operation==="earnings"){
-   const [commissions,creators,usage,bandwidth,payouts]=await Promise.all([db.from("fresh_commission_entries").select("commission_minor,currency,status").eq("seller_id",user.id).limit(500),db.from("fresh_creator_earnings").select("net_minor,currency,status").eq("creator_id",user.id).limit(500),db.from("fresh_commerce_usage_events").select("amount_minor,currency,status").eq("owner_id",user.id).limit(500),db.from("fresh_bandwidth_contributor_earnings").select("contributor_minor,currency,status").eq("owner_id",user.id).limit(500),db.from("fresh_payout_requests").select("amount_minor,currency,status").eq("payee_id",user.id).limit(500)]);
-   if(commissions.error)throw commissions.error;if(creators.error)throw creators.error;if(usage.error)throw usage.error;if(bandwidth.error)throw bandwidth.error;if(payouts.error)throw payouts.error;
+   const [commissions,creators,usage,bandwidth,payouts,invoices]=await Promise.all([
+    db.from("fresh_commission_entries").select("commission_minor,currency,status").eq("seller_id",user.id).limit(500),
+    db.from("fresh_creator_earnings").select("net_minor,currency,status").eq("creator_id",user.id).limit(500),
+    db.from("fresh_commerce_usage_events").select("amount_minor,currency,status").eq("owner_id",user.id).limit(500),
+    db.from("fresh_bandwidth_contributor_earnings").select("contributor_minor,currency,status").eq("owner_id",user.id).limit(500),
+    db.from("fresh_payout_requests").select("amount_minor,currency,status").eq("payee_id",user.id).limit(500),
+    db.from("fresh_commerce_invoices").select("id,amount_minor,currency,status,verified").eq("seller_id",user.id).limit(500)
+   ]);
+   if(commissions.error)throw commissions.error;if(creators.error)throw creators.error;if(usage.error)throw usage.error;if(bandwidth.error)throw bandwidth.error;if(payouts.error)throw payouts.error;if(invoices.error)throw invoices.error;
+   const invoiceIds=(invoices.data??[]).map((x:any)=>x.id);let payments:any[]=[];let refunds:any[]=[];
+   if(invoiceIds.length){
+    const paid=await db.from("fresh_commerce_payments").select("id,invoice_id,amount_minor,currency,status,verified,settled_at,provider_payment_id").in("invoice_id",invoiceIds).limit(1000);
+    if(paid.error)throw paid.error;payments=paid.data??[];
+    const paymentRefs=payments.map((x:any)=>x.provider_payment_id);
+    if(paymentRefs.length){const refunded=await db.from("fresh_refund_requests").select("amount_minor,currency,status,provider_refund_id").in("payment_reference",paymentRefs).limit(1000);if(refunded.error)throw refunded.error;refunds=refunded.data??[];}
+   }
    const rows=[...(commissions.data??[]).map((x:any)=>({amountMinor:Number(x.commission_minor),currency:x.currency,status:x.status==="paid"?"paid":x.status==="settled"?"settled":x.status==="reversed"?"reversed":x.status==="earned"?"measured":"quoted"})),...(creators.data??[]).map((x:any)=>({amountMinor:Number(x.net_minor),currency:x.currency,status:x.status==="paid"?"paid":x.status==="settled"?"settled":x.status==="reversed"?"reversed":x.status==="earned"?"measured":"quoted"})),...(usage.data??[]).filter((x:any)=>x.amount_minor!==null&&x.currency).map((x:any)=>({amountMinor:Number(x.amount_minor),currency:x.currency,status:x.status==="paid"?"paid":x.status==="settled"?"settled":x.status==="reversed"?"reversed":"measured"})),...(bandwidth.data??[]).map((x:any)=>({amountMinor:Number(x.contributor_minor),currency:x.currency,status:x.status}))];
-   const earnings=summarizeFreshEarnings(rows);const payoutPosition=earnings.map((entry:any)=>{const reserved=(payouts.data??[]).filter((x:any)=>x.currency===entry.currency&&["requested","eligible","held","submitted","paid"].includes(x.status)).reduce((sum:number,x:any)=>sum+Number(x.amount_minor),0);return{currency:entry.currency,settledEarningsMinor:entry.settledMinor,reservedOrPaidOutMinor:reserved,availableForPayoutMinor:Math.max(0,entry.settledMinor-reserved)};});return json({ok:true,earnings,payoutPosition,rule:"Quoted and measured values are not income; paid invoices and settled money are tracked separately. Payout availability subtracts reserved and completed payouts."});
+   const earnings=summarizeFreshEarnings(rows);
+   const report=buildFreshEarningsReport({
+    invoices:(invoices.data??[]).map((x:any)=>({id:x.id,amountMinor:Number(x.amount_minor),currency:x.currency,status:x.status,verified:x.verified})),
+    payments:payments.map((x:any)=>({id:x.id,invoiceId:x.invoice_id,amountMinor:Number(x.amount_minor),currency:x.currency,status:x.status,verified:x.verified,settledAt:x.settled_at})),
+    usage:(usage.data??[]).map((x:any)=>({status:x.status==="measured"?"measured_unbilled":x.status})),
+    earnings:rows,
+    refunds:refunds.map((x:any)=>({amountMinor:Number(x.amount_minor),currency:x.currency,status:x.status,verified:x.status==="refunded"&&Boolean(x.provider_refund_id)}))
+   });
+   const payoutPosition=earnings.map((entry:any)=>{const reserved=(payouts.data??[]).filter((x:any)=>x.currency===entry.currency&&["requested","eligible","held","submitted","paid"].includes(x.status)).reduce((sum:number,x:any)=>sum+Number(x.amount_minor),0);return{currency:entry.currency,settledEarningsMinor:entry.settledMinor,reservedOrPaidOutMinor:reserved,availableForPayoutMinor:Math.max(0,entry.settledMinor-entry.reversedMinor-reserved)};});
+   return json({ok:true,earnings,report,payoutPosition,rule:"Quoted and measured usage are not income. Paid invoices and verified settled cash are shown separately; verified refunds and revenue reversals reduce the corresponding totals."});
   }
   return json({error:"Unsupported commerce operation."},400);
  }catch(e){const message=e instanceof Error?e.message:"Commerce operation failed.";if(/does not exist|schema cache/i.test(message))return json({error:"Commerce schema is prepared in this feature branch but has not been applied. No database changes were made."},503);return json({error:message},400);}
