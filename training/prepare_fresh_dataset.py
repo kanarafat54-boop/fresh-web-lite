@@ -6,7 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from fresh_dataset_integrity import assign_splits
+from fresh_dataset_integrity import assign_splits, audit_splits
 
 REQUIRED = {"id", "input", "target", "metadata"}
 REGISTRY = Path(__file__).with_name("fresh_corpus_authorizations.json")
@@ -30,6 +30,9 @@ def verify_manifest(manifest: dict) -> None:
         raise ValueError("manifest contamination audit is missing or failed")
     split_names = ("train", "validation", "test")
     splits = manifest.get("splits") or {}
+    recomputed_audit = audit_splits(splits)
+    if recomputed_audit != manifest.get("contaminationAudit"):
+        raise ValueError("manifest contamination audit does not match selected splits")
     lineage = manifest.get("lineage") or {}
     counts = {name: len(splits.get(name, [])) for name in split_names}
     if counts != manifest.get("splitCounts") or sum(counts.values()) != manifest.get("exampleCount"):
