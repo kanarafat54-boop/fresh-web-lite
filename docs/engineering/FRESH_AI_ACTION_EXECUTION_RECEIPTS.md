@@ -23,6 +23,10 @@ The feature migration creates a table with RLS enabled and no direct grants, plu
 
 This is application-level append-only evidence, not a cryptographic hash chain or external timestamp authority. A database owner or privileged migration operator can still alter database objects or bypass ordinary application controls. Stronger tamper evidence would require separately controlled export/anchoring and key management.
 
+## Trust-provenance handoff correction
+
+Agent handoff envelopes expose upstream source text as bounded `excerpt` fields. A downstream agent boundary must accept both `text` and `excerpt`; otherwise a second handoff can silently replace inherited source excerpts with empty strings. The feature branch now preserves that representation in the shared envelope helper and agent runtime, with a regression assertion in the trust-propagation test. This preserves provenance markers and excerpts; it does not make the underlying content trustworthy or neutralize instructions embedded in it.
+
 ## Validation still required
 
 - Run the dedicated receipt test, action approval tests, route contract tests, typecheck and build in CI.
