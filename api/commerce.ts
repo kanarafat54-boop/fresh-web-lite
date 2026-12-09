@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { randomBytes, randomUUID } from "node:crypto";
 import { createVercelNodeHandler } from "../src/server/vercelNodeAdapter.js";
 import { summarizeFreshEarnings } from "../src/core/revenue/freshCommerceEngine.mjs";
-import { createFreshSubscriptionPlan,createFreshApiUsagePlan,createFreshBandwidthPackage,startFreshSubscription,evaluateFreshPayoutEligibility } from "../src/core/business/freshCommerceEngine.mjs";
+import { createFreshSubscriptionPlan,createFreshApiUsagePlan,createFreshBandwidthPackage,startFreshSubscription,evaluateFreshPayoutEligibility,buildFreshEarningsReport } from "../src/core/business/freshCommerceEngine.mjs";
 import { hashFreshApprovalNonce,issueFreshActionApproval,verifyAndConsumeFreshActionApproval } from "../src/core/ara6/freshActionApproval.mjs";
 import { createFreshBandwidthNodeConsent } from "../src/core/revenue/freshBandwidthNetwork.mjs";
 type Body={operation?:string;action?:string;actionInput?:Record<string,unknown>;requestId?:string;taskId?:string;approval?:Record<string,unknown>};
@@ -11,9 +11,13 @@ function env(n:string){const v=process.env[n];if(!v)throw new Error("Missing ser
 async function userFor(req:Request){const h=req.headers.get("authorization")??"",t=h.startsWith("Bearer ")?h.slice(7).trim():"";if(!t)return null;const c=createClient(env("VITE_SUPABASE_URL"),env("VITE_SUPABASE_ANON_KEY"),{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});const r=await c.auth.getUser(t);return r.error?null:r.data.user??null;}
 function admin(){return createClient(env("VITE_SUPABASE_URL"),process.env.SUPABASE_SECRET_KEY_FRESHWEBLITE||env("SUPABASE_SECRET_KEY"),{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});}
 const id=(v:unknown):v is string=>typeof v==="string"&&v.length>=8&&v.length<=128&&/^[A-Za-z0-9._:-]+$/.test(v);
-const MUTATIONS=["create_plan","publish_plan","subscribe","purchase_bandwidth","cancel_subscription","request_refund","request_payout","enroll_bandwidth_node","revoke_bandwidth_node"];
+const MUTATIONS=["create_invoice","create_plan","publish_plan","subscribe","purchase_bandwidth","purchase_api_plan","request_partner_connection","cancel_subscription","request_refund","request_payout","enroll_bandwidth_node","revoke_bandwidth_node"];
 async function perform(db:any,userId:string,action:string,x:Record<string,unknown>){
  switch(action){
+  case "create_invoice":{
+   if(!id(x.buyerId)||x.buyerId===userId||!id(x.idempotencyKey)||!Number.isSafeInteger(x.amountMinor)||Number(x.amountMinor)<=0||typeof x.currency!=="string"||!/^[A-Z]{3}$/.test(x.currency)||typeof x.description!=="string"||!x.description.trim()||x.description.length>500)throw new Error("A different buyer, positive amount, currency, description and idempotency key are required.");
+   const r=await db.from("fresh_commerce_invoices").insert({seller_id:userId,buyer_id:x.buyerId,amount_minor:x.amountMinor,currency:x.currency,description:x.description.trim(),status:"issued",verified:false,idempotency_key:x.idempotencyKey}).select("id,seller_id,buyer_id,amount_minor,currency,description,status,verified,created_at").single();if(r.error)throw r.error;return{invoice:r.data,note:"Invoice issued, not paid. Only a signed provider payment event can mark it verified and paid."};
+  }
   case "enroll_bandwidth_node":{
    const consent=createFreshBandwidthNodeConsent({ownerId:userId,nodeId:x.nodeId,providerId:x.providerId,regionCode:x.regionCode,monthlyCapBytes:x.monthlyCapBytes,consentVersion:x.consentVersion,consentGranted:x.consentGranted,ispSharingPermitted:x.ispSharingPermitted,devicePermissionGranted:x.devicePermissionGranted});
    const r=await db.from("fresh_bandwidth_nodes").insert({owner_id:userId,node_id:consent.nodeId,provider_id:consent.providerId,region_code:consent.regionCode,monthly_cap_bytes:consent.monthlyCapBytes,consent_version:consent.consentVersion,consent_granted_at:consent.consentGrantedAt,isp_sharing_permitted_at:consent.ispSharingPermittedAt,device_permission_granted_at:consent.devicePermissionGrantedAt,status:"active"}).select("node_id,provider_id,region_code,monthly_cap_bytes,consent_version,status").single();if(r.error)throw r.error;
