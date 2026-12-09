@@ -53,6 +53,8 @@ export async function POST(req:Request):Promise<Response>{
    const updated=await db.from("fresh_commerce_invoices").update({status:"paid",verified:true,paid_at:event.paidAt,updated_at:new Date().toISOString()}).eq("id",event.invoiceId).eq("status","issued").select("id").maybeSingle();
    if(updated.error)throw updated.error;
    if(!updated.data){const current=await db.from("fresh_commerce_invoices").select("status,verified").eq("id",event.invoiceId).maybeSingle();if(current.error)throw current.error;if(current.data?.status!=="paid"||current.data?.verified!==true)return json({error:"Invoice state changed before payment confirmation."},409);}
+   const usagePaid=await db.from("fresh_commerce_usage_events").update({status:"paid"}).eq("invoice_id",event.invoiceId).eq("status","invoiced");
+   if(usagePaid.error)throw usagePaid.error;
    return json({ok:true,recorded:!r.error,kind:event.type,status:"paid",invoiceId:event.invoiceId});
   }
   if(event.type==="payment.settled"){
@@ -60,10 +62,12 @@ export async function POST(req:Request):Promise<Response>{
    const payment=await db.from("fresh_commerce_payments").select("id,invoice_id,amount_minor,currency,status,verified").eq("provider",event.provider).eq("provider_payment_id",event.providerPaymentId).maybeSingle();
    if(payment.error)throw payment.error;
    if(!payment.data||Number(payment.data.amount_minor)!==event.amountMinor||payment.data.currency!==event.currency)return json({error:"Provider settlement does not match the original payment amount and currency."},409);
-   if(payment.data.status==="settled"&&payment.data.verified===true)return json({ok:true,status:"settled",invoiceId:payment.data.invoice_id,replayed:true});
+   if(payment.data.status==="settled"&&payment.data.verified===true){const usageSettled=await db.from("fresh_commerce_usage_events").update({status:"settled"}).eq("invoice_id",payment.data.invoice_id).eq("status","paid");if(usageSettled.error)throw usageSettled.error;return json({ok:true,status:"settled",invoiceId:payment.data.invoice_id,replayed:true});}
    if(payment.data.status!=="paid")return json({error:"Only a previously verified paid payment can be settled."},409);
    const r=await db.from("fresh_commerce_payments").update({status:"settled",verified:true,settled_at:event.settledAt}).eq("id",payment.data.id).eq("status","paid").eq("amount_minor",event.amountMinor).eq("currency",event.currency).select("id,invoice_id").maybeSingle();
    if(r.error)throw r.error;if(!r.data)return json({error:"Payment state changed before settlement was recorded."},409);
+   const usageSettled=await db.from("fresh_commerce_usage_events").update({status:"settled"}).eq("invoice_id",r.data.invoice_id).eq("status","paid");
+   if(usageSettled.error)throw usageSettled.error;
    return json({ok:true,status:"settled",invoiceId:r.data.invoice_id});
   }
   if(event.type==="subscription.payment.settled"){
@@ -145,9 +149,7 @@ export async function POST(req:Request):Promise<Response>{
    return json({ok:true,kind:event.type,status:"settled"});
   }
   if(event.type==="usage.invoice.paid"||event.type==="usage.settled"){
-   if(!validEventId(event.usageEventId)||!Number.isSafeInteger(event.amountMinor)||event.amountMinor<0||typeof event.currency!=="string"||!/^[A-Z]{3}$/.test(event.currency))return json({error:"usageEventId, non-negative amountMinor and currency are required."},400);
-   const r=await db.from("fresh_commerce_usage_events").update({status:event.type==="usage.invoice.paid"?"paid":"settled",amount_minor:event.amountMinor,currency:event.currency}).eq("idempotency_key",event.usageEventId).in("status",event.type==="usage.invoice.paid"?["measured","rated","invoiced"]:["paid"]).select("id").maybeSingle();
-   if(r.error)throw r.error;if(!r.data)return json({error:"Usage event not found in an eligible prior state."},404);return json({ok:true,status:event.type==="usage.invoice.paid"?"paid":"settled"});
+   return json({error:"Usage payment states are derived only from matching verified invoice and provider payment events."},409);
   }
   if(event.type==="revenue.reversed"){
    if(!["commission","creator","bandwidth_contributor"].includes(event.sourceKind)||!validEventId(event.sourceEventId))return json({error:"Revenue source kind and source event ID are required."},400);
