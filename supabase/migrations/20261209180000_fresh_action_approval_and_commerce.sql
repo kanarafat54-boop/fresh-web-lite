@@ -849,15 +849,18 @@ $rls$;
  task_id uuid not null,
  expires_at timestamptz not null,
  used_at timestamptz,
- created_at timestamptz not null default now(),
- unique(request_id,task_id)
+ created_at timestamptz not null default now()
 );
 alter table public.fresh_action_approval_nonces add column if not exists tool_id text;
 alter table public.fresh_action_approval_nonces add column if not exists action_name text;
 alter table public.fresh_action_approval_nonces add column if not exists payload_digest text;
 alter table public.fresh_action_approval_nonces add column if not exists request_id uuid;
 alter table public.fresh_action_approval_nonces add column if not exists task_id uuid;
-update public.fresh_action_approval_nonces set used_at=coalesce(used_at,now()), tool_id=coalesce(tool_id,'legacy-invalid'), action_name=coalesce(action_name,'legacy-invalid'), payload_digest=coalesce(payload_digest,repeat('0',64)), request_id=coalesce(request_id,gen_random_uuid()), task_id=coalesce(task_id,gen_random_uuid()) where tool_id is null or action_name is null or payload_digest is null or request_id is null or task_id is null;
+update public.fresh_action_approval_nonces
+ set used_at=coalesce(used_at,now()), tool_id=coalesce(tool_id,'legacy-invalid'),
+     action_name=coalesce(action_name,'legacy-invalid'), payload_digest=coalesce(payload_digest,repeat('0',64)),
+     request_id=coalesce(request_id,gen_random_uuid()), task_id=coalesce(task_id,gen_random_uuid())
+ where tool_id is null or action_name is null or payload_digest is null or request_id is null or task_id is null;
 alter table public.fresh_action_approval_nonces alter column tool_id set not null;
 alter table public.fresh_action_approval_nonces alter column action_name set not null;
 alter table public.fresh_action_approval_nonces alter column payload_digest set not null;
@@ -873,7 +876,9 @@ returns boolean language plpgsql security definer set search_path=pg_catalog,pub
 declare n integer;
 begin
  update public.fresh_action_approval_nonces set used_at=now()
- where nonce_hash=p_nonce_hash and user_id=p_user_id and tool_id=p_tool_id and action_name=p_action_name and payload_digest=p_payload_digest and request_id=p_request_id and task_id=p_task_id and expires_at=p_expires_at and expires_at>now() and used_at is null;
+ where nonce_hash=p_nonce_hash and user_id=p_user_id and tool_id=p_tool_id and action_name=p_action_name
+   and payload_digest=p_payload_digest and request_id=p_request_id and task_id=p_task_id
+   and expires_at=p_expires_at and expires_at>now() and used_at is null;
  get diagnostics n=row_count;
  return n=1;
 end;
