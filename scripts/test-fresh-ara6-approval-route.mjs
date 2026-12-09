@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+const source = await readFile(new URL("../api/ara6/actions.ts", import.meta.url), "utf8");
+const prepareStart = source.indexOf('if (body.operation === "prepare")');
+const approveStart = source.indexOf('if (body.operation === "approve")');
+const executeStart = source.indexOf('if (!isObject(body.approval))');
+assert.ok(prepareStart >= 0 && approveStart > prepareStart && executeStart > approveStart);
+const prepare = source.slice(prepareStart, approveStart);
+const approve = source.slice(approveStart, executeStart);
+const execute = source.slice(executeStart);
+assert.match(source, /"prepare" \| "approve" \| "execute"/);
+assert.match(prepare, /requiresExplicitConfirmation: true/);
+assert.doesNotMatch(prepare, /issueFreshActionApproval|fresh_action_approval_nonces/);
+assert.match(approve, /issueFreshActionApproval/);
+assert.match(approve, /fresh_action_approval_nonces/);
+assert.match(execute, /toolRegistry\.executeWithApproval/);
+assert.match(execute, /consume_fresh_action_approval_nonce/);
+console.log("Fresh ARA6 explicit approval route contract tests: PASS");
