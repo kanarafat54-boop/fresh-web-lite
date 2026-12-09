@@ -9,7 +9,7 @@ import { pathToFileURL } from "node:url";
 
 const STOP = new Set("a an and are as at be by for from has have how i in is it of on or that the this to was what when where which who why with your".split(" "));
 export function tokenize(value) {
-  return String(value ?? "").normalize("NFKC").toLowerCase().match(/[\\p{L}\\p{N}]+/gu)?.filter(t => t.length > 1 && !STOP.has(t)) ?? [];
+  return String(value ?? "").normalize("NFKC").toLowerCase().match(/[\p{L}\p{N}]+/gu)?.filter(t => t.length > 1 && !STOP.has(t)) ?? [];
 }
 function bm25(query, document, corpus, { k1 = 1.2, b = 0.75 } = {}) {
   const terms = [...new Set(tokenize(query))], tokens = tokenize(document);
@@ -29,7 +29,7 @@ function bm25(query, document, corpus, { k1 = 1.2, b = 0.75 } = {}) {
   return score;
 }
 function jsonl(file) {
-  return fs.readFileSync(file, "utf8").split(/\\r?\\n/).filter(Boolean).map((line, i) => {
+  return fs.readFileSync(file, "utf8").split(/\r?\n/).filter(Boolean).map((line, i) => {
     try { return JSON.parse(line); } catch { throw new Error(`Invalid JSONL ${file} line ${i + 1}`); }
   });
 }
@@ -41,7 +41,7 @@ function metrics(examples, rankings, label) {
     if (rank === 1) hit1++;
     if (rank > 0 && rank <= 4) hit4++;
     if (rank > 0) reciprocal += 1 / rank;
-    if (!rank || rank > 4) misses.push({ id: row.id, goldId: row.goldId, rank: rank || null });
+    if (!rank || rank > 4) misses.push({ id: row.id, goldIds: row.goldIds, rank: rank || null });
   }
   return {
     method: label,
@@ -98,5 +98,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   report.evaluationSha256 = sha256(evalRaw);
   report.corpusSha256 = sha256(corpusRaw);
   report.ftsExportSha256 = sha256(ftsRaw);
-  process.stdout.write(JSON.stringify(report, null, 2) + "\\n");
+  process.stdout.write(JSON.stringify(report, null, 2) + "\n");
 }
