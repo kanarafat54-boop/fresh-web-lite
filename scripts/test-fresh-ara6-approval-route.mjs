@@ -4,6 +4,10 @@ const api=await readFile(new URL("../api/ara6/execute.ts",import.meta.url),"utf8
 const registry=await readFile(new URL("../src/core/ara6/toolRegistry.ts",import.meta.url),"utf8");
 assert.match(api,/authenticate\(req\)/);
 assert.match(api,/operation==="prepare"/);
+assert.match(api,/operation==="approve"/);
+const preview=api.slice(api.indexOf('if(body.operation==="prepare")'),api.indexOf('if(body.operation==="approve")'));
+assert.doesNotMatch(preview,/issueFreshActionApproval|fresh_action_approval_nonces/);
+assert.match(preview,/confirmationRequired:true/);
 assert.match(api,/toolRegistry\.executeWithApproval/);
 assert.match(api,/consume_fresh_action_approval_nonce/);
 assert.match(api,/confirmationRequired:true/);
