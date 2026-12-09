@@ -21,6 +21,8 @@ const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, 
   signal?.addEventListener("abort", () => { clearTimeout(timer); reject(new Error("Execution cancelled.")); }, { once: true });
 });
 
+type ApprovalVerifier = (args: { token: Record<string, unknown>; expected: { userId: string; toolId: string; action: string; input: unknown; requestId: string; taskId: string } }) => Promise<{ allowed: boolean; reason?: string }>;
+
 class ToolRegistry {
   private tools: AraTool[] = [];
   private completedIdempotency = new Map<string, AraToolExecutionResult>();
@@ -31,16 +33,29 @@ class ToolRegistry {
   getByCategory(category: string): AraTool[] { return this.tools.filter((tool) => tool.category === category); }
   list(): AraTool[] { return this.tools; }
 
-  async execute(toolId: string, input: AraToolExecutionInput, context: AraToolExecutionContext): Promise<AraToolExecutionResult> {
+  async execute(toolId: string, input: AraToolExecutionInput, context: AraToolExecutionContext): Promise<AraToolExecutionResult> { return this.run(toolId, input, context, false); }
+
+  async executeWithApproval(toolId: string, input: AraToolExecutionInput, context: AraToolExecutionContext, token: Record<string, unknown>, verify: ApprovalVerifier): Promise<AraToolExecutionResult> {
+    if (!context.userId || !context.requestId || !context.taskId) return this.reject(toolId, context, "Authenticated user, request and task IDs are required.");
+    const result = await verify({ token, expected: { userId: context.userId, toolId, action: input.action, input: input.input ?? null, requestId: context.requestId, taskId: context.taskId } });
+    if (!result.allowed) return this.reject(toolId, context, result.reason ?? "Action approval refused.");
+    return this.run(toolId, input, context, true);
+  }
+
+  private reject(toolId: string, context: AraToolExecutionContext, error: string): AraToolExecutionResult {
+    const now = new Date().toISOString();
+    return { status: "rejected", toolId, agentId: context.agentId, error, retryable: false, startedAt: now, completedAt: now, durationMs: 0 };
+  }
+
+  private async run(toolId: string, input: AraToolExecutionInput, context: AraToolExecutionContext, actionApprovalVerified: boolean): Promise<AraToolExecutionResult> {
     const started = Date.now();
     const startedAt = new Date(started).toISOString();
     const tool = this.get(toolId);
     const finish = (result: Omit<AraToolExecutionResult, "startedAt" | "completedAt" | "durationMs">): AraToolExecutionResult => ({ ...result, startedAt, completedAt: new Date().toISOString(), durationMs: Date.now() - started });
     if (!tool || !tool.enabled) return finish({ status: "unavailable", toolId, agentId: context.agentId, error: "Tool is not registered or enabled.", retryable: false });
-    // The registry is the final execution boundary, so an AgentRuntime check alone
-    // is insufficient. Until a server-verified, action-bound approval record exists,
-    // reject side-effect tools even when a caller supplies approved: true.
-    if (tool.policy?.sideEffect === true) return finish({ status: "rejected", toolId, agentId: context.agentId, error: "Side-effect execution is disabled until a trusted, action-bound approval record is implemented.", retryable: false });
+    // Final gate: ordinary execute() can never authorize a side effect. Only executeWithApproval()
+    // can reach this path after server verification and atomic durable nonce consumption.
+    if (tool.policy?.sideEffect === true && (!actionApprovalVerified || tool.policy.requiresApproval !== true || context.approved !== true)) return finish({ status: "rejected", toolId, agentId: context.agentId, error: "Side-effect execution requires a server-verified, exact-action, one-time approval.", retryable: false });
     const inputValidation = validateFreshToolBoundaryInput({ action: input?.action, input: input?.input, policy: tool.inputPolicy });
     if (!inputValidation.valid) return finish({ status: "rejected", toolId, agentId: context.agentId, error: "Tool input policy refused execution: " + inputValidation.reason, retryable: false });
     if (tool.policy?.requiresApproval && !context.approved) return finish({ status: "rejected", toolId, agentId: context.agentId, error: "Tool execution requires explicit approval.", retryable: false });
