@@ -4,7 +4,7 @@ const secret = "test-only-secret-with-more-than-32-bytes";
 const expected = { userId: "user-1", toolId: "wallet", action: "create-payment", input: { amountMinor: 2500, currency: "UGX" }, requestId: "req-1", taskId: "task-1" };
 const approval = issueFreshActionApproval({ secret, ...expected, nonce: "nonce-1", now: 1_000_000 });
 const used = new Set();
-const consumeNonce = async ({ nonce }) => { if (used.has(nonce)) return false; used.add(nonce); return true; };
+const consumeNonce = async ({ nonceHash }) => { if (used.has(nonceHash)) return false; used.add(nonceHash); return true; };
 const accepted = await verifyAndConsumeFreshActionApproval({ secret, approval, expected, now: 1_001_000, consumeNonce });
 assert.equal(accepted.allowed, true);
 assert.equal((await verifyAndConsumeFreshActionApproval({ secret, approval, expected, now: 1_001_000, consumeNonce })).allowed, false);
