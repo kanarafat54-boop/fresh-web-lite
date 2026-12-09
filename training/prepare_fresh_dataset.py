@@ -41,6 +41,14 @@ def verify_manifest(manifest: dict) -> None:
     if len(all_rows) != manifest.get("lineageCount"):
         raise ValueError("manifest lineage count does not match selected examples")
 
+    lineage_ids = [
+        record.get("id")
+        for name in split_names
+        for record in lineage.get(name, [])
+    ]
+    if len(lineage_ids) != len(ids) or set(lineage_ids) != set(ids) or len(set(lineage_ids)) != len(lineage_ids):
+        raise ValueError("manifest lineage identities do not match selected examples")
+
     lineage_hash_parts = []
     for name in split_names:
         rows = splits[name]
