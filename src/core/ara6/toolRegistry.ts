@@ -1,3 +1,4 @@
+import { createHash, randomUUID } from "node:crypto";
 import type { AraToolHandler, AraToolPolicy, AraToolExecutionContext, AraToolExecutionInput, AraToolExecutionResult } from "./toolExecution.js";
 import { inspectFreshToolOutput, validateFreshToolBoundaryInput } from "./freshToolBoundary.mjs";
 import { createFreshUntrustedOutputEnvelope } from "./freshTrustPropagation.mjs";
@@ -80,11 +81,8 @@ class ToolRegistry {
       requestId: context.requestId,
       taskId: context.taskId,
       expiresAt: verification.expiresAt!,
-      operationIntentId: crypto.randomUUID(),
-      idempotencyKeyHash: await (async () => {
-        const { createHash } = await import("node:crypto");
-        return createHash("sha256").update(context.idempotencyKey!, "utf8").digest("hex");
-      })(),
+      operationIntentId: randomUUID(),
+      idempotencyKeyHash: createHash("sha256").update(context.idempotencyKey, "utf8").digest("hex"),
     };
     let authorizationRecorded = false;
     try { authorizationRecorded = await approval.recordAuthorized(receiptRecord); } catch { authorizationRecorded = false; }
