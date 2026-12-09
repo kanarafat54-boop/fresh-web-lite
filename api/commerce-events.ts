@@ -42,13 +42,22 @@ export async function POST(req:Request):Promise<Response>{
   if(event.type==="payment.paid"){
    if(!event.ownerId||!event.invoiceId||!event.provider||!event.providerPaymentId||!Number.isSafeInteger(event.amountMinor)||event.amountMinor<=0||typeof event.currency!=="string"||!/^[A-Z]{3}$/.test(event.currency)||typeof event.paidAt!=="string"||!Number.isFinite(Date.parse(event.paidAt)))return json({error:"Owner, invoice, provider, payment reference, positive amount, currency and paidAt are required."},400);
    const invoice=await db.from("fresh_commerce_invoices").select("id,buyer_id,amount_minor,currency,status,verified").eq("id",event.invoiceId).eq("buyer_id",event.ownerId).maybeSingle();
-   if(invoice.error)throw invoice.error;if(!invoice.data||!((invoice.data.status==="issued"&&invoice.data.verified===false)||(invoice.data.status==="paid"&&invoice.data.verified===true))||Number(invoice.data.amount_minor)!==event.amountMinor||invoice.data.currency!==event.currency)return json({error:"Payment must exactly match an issued invoice owned by this buyer."},403);
+   if(!invoice.data||Number(invoice.data.amount_minor)!==event.amountMinor||invoice.data.currency!==event.currency)return json({error:"Payment must exactly match the invoice owned by this buyer."},403);
+   if(invoice.data.status==="paid"&&invoice.data.verified===true){
+    const existing=await db.from("fresh_commerce_payments").select("owner_id,invoice_id,amount_minor,currency,status").eq("provider",event.provider).eq("provider_payment_id",event.providerPaymentId).maybeSingle();
+    if(existing.error)throw existing.error;
+    if(existing.data&&existing.data.owner_id===event.ownerId&&existing.data.invoice_id===event.invoiceId&&Number(existing.data.amount_minor)===event.amountMinor&&existing.data.currency===event.currency&&["paid","settled","partially_refunded","refunded","disputed"].includes(existing.data.status)){
+     return json({ok:true,recorded:false,replayed:true,kind:event.type,status:"paid",invoiceId:event.invoiceId});
+    }
+    return json({error:"Invoice already has a verified payment; a different payment reference cannot be accepted."},409);
+   }
+   if(invoice.data.status!=="issued"||invoice.data.verified!==false)return json({error:"Invoice is not eligible for a new payment."},409);
    const r=await db.from("fresh_commerce_payments").insert({owner_id:event.ownerId,provider:event.provider,provider_payment_id:event.providerPaymentId,invoice_id:event.invoiceId,amount_minor:event.amountMinor,currency:event.currency,status:"paid",verified:true,paid_at:event.paidAt,idempotency_key:event.eventId,metadata:event.metadata??{}});
    if(r.error&&r.error.code!=="23505")throw r.error;
    if(r.error?.code==="23505"){
-    const existing=await db.from("fresh_commerce_payments").select("owner_id,provider,invoice_id,amount_minor,currency,status").eq("provider_payment_id",event.providerPaymentId).maybeSingle();
+    const existing=await db.from("fresh_commerce_payments").select("owner_id,invoice_id,amount_minor,currency,status").eq("provider",event.provider).eq("provider_payment_id",event.providerPaymentId).maybeSingle();
     if(existing.error)throw existing.error;
-    if(!existing.data||existing.data.owner_id!==event.ownerId||existing.data.provider!==event.provider||existing.data.invoice_id!==event.invoiceId||Number(existing.data.amount_minor)!==event.amountMinor||existing.data.currency!==event.currency)return json({error:"Duplicate payment event conflicts with the original payment record."},409);
+    if(!existing.data||existing.data.owner_id!==event.ownerId||existing.data.invoice_id!==event.invoiceId||Number(existing.data.amount_minor)!==event.amountMinor||existing.data.currency!==event.currency)return json({error:"Duplicate payment event conflicts with the original payment record."},409);
    }
    const updated=await db.from("fresh_commerce_invoices").update({status:"paid",verified:true,paid_at:event.paidAt,updated_at:new Date().toISOString()}).eq("id",event.invoiceId).eq("status","issued").select("id").maybeSingle();
    if(updated.error)throw updated.error;
