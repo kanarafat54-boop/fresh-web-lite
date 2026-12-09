@@ -6,7 +6,8 @@ const registry = await readFile(new URL("../src/core/ara6/toolRegistry.ts", impo
 const migration = await readFile(new URL("../supabase/migrations/20261209180000_fresh_action_approval_and_commerce.sql", import.meta.url), "utf8");
 assert.ok(api.includes('body.operation === "prepare"'));
 assert.ok(api.includes('body.operation === "approve"'));
-assert.ok(api.includes('body.operation === "execute"'));
+assert.ok(api.includes('["prepare", "approve", "execute"].includes(String(body.operation))'));
+assert.ok(api.includes("A signed approval token is required."));
 assert.ok(api.includes('admin.from("fresh_action_previews").insert'));
 assert.ok(api.includes("request_id: requestId, task_id: taskId, user_id: user.id"));
 assert.ok(api.includes("payload_digest: payloadDigest, expires_at: expiresAt"));
