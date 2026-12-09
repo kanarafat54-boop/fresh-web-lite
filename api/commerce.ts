@@ -10,6 +10,16 @@ const json=(v:unknown,s=200)=>Response.json(v,{status:s,headers:{"cache-control"
 function env(n:string){const v=process.env[n];if(!v)throw new Error("Missing server environment variable: "+n);return v;}
 async function userFor(req:Request){const h=req.headers.get("authorization")??"",t=h.startsWith("Bearer ")?h.slice(7).trim():"";if(!t)return null;const c=createClient(env("VITE_SUPABASE_URL"),env("VITE_SUPABASE_ANON_KEY"),{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});const r=await c.auth.getUser(t);return r.error?null:r.data.user??null;}
 function admin(){return createClient(env("VITE_SUPABASE_URL"),process.env.SUPABASE_SECRET_KEY_FRESHWEBLITE||env("SUPABASE_SECRET_KEY"),{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});}
+async function readAllRows(query:any,maxRows=10000){
+ const rows:any[]=[],pageSize=500;
+ for(let offset=0;offset<maxRows;offset+=pageSize){
+  const result=await query.range(offset,Math.min(offset+pageSize-1,maxRows-1));
+  if(result.error)throw result.error;
+  const page=result.data??[];rows.push(...page);
+  if(page.length<pageSize)return{data:rows,truncated:false};
+ }
+ return{data:rows,truncated:true};
+}
 const id=(v:unknown):v is string=>typeof v==="string"&&v.length>=8&&v.length<=128&&/^[A-Za-z0-9._:-]+$/.test(v);
 const MUTATIONS=["create_invoice","create_plan","publish_plan","subscribe","purchase_bandwidth","purchase_api_plan","request_partner_connection","cancel_subscription","request_refund","request_payout","enroll_bandwidth_node","revoke_bandwidth_node"];
 async function perform(db:any,userId:string,action:string,x:Record<string,unknown>){
@@ -177,20 +187,26 @@ export async function POST(req:Request):Promise<Response>{
   }
   if(body.operation==="earnings"){
    const [commissions,creators,usage,bandwidth,payouts,invoices]=await Promise.all([
-    db.from("fresh_commission_entries").select("seller_net_minor,currency,status").eq("seller_id",user.id).limit(500),
-    db.from("fresh_creator_earnings").select("net_minor,currency,status").eq("creator_id",user.id).limit(500),
-    db.from("fresh_commerce_usage_events").select("amount_minor,currency,status").eq("owner_id",user.id).limit(500),
-    db.from("fresh_bandwidth_contributor_earnings").select("contributor_minor,currency,status").eq("owner_id",user.id).limit(500),
-    db.from("fresh_payout_requests").select("amount_minor,currency,status").eq("payee_id",user.id).limit(500),
-    db.from("fresh_commerce_invoices").select("id,amount_minor,currency,status,verified").eq("seller_id",user.id).limit(500)
+    readAllRows(db.from("fresh_commission_entries").select("seller_net_minor,currency,status,created_at,id").eq("seller_id",user.id).order("created_at",{ascending:true}).order("id",{ascending:true})),
+    readAllRows(db.from("fresh_creator_earnings").select("net_minor,currency,status,created_at,id").eq("creator_id",user.id).order("created_at",{ascending:true}).order("id",{ascending:true})),
+    readAllRows(db.from("fresh_commerce_usage_events").select("amount_minor,currency,status,occurred_at,id").eq("owner_id",user.id).order("occurred_at",{ascending:true}).order("id",{ascending:true})),
+    readAllRows(db.from("fresh_bandwidth_contributor_earnings").select("contributor_minor,currency,status,created_at,id").eq("owner_id",user.id).order("created_at",{ascending:true}).order("id",{ascending:true})),
+    readAllRows(db.from("fresh_payout_requests").select("amount_minor,currency,status,created_at,id").eq("payee_id",user.id).order("created_at",{ascending:true}).order("id",{ascending:true})),
+    readAllRows(db.from("fresh_commerce_invoices").select("id,amount_minor,currency,status,verified,created_at").eq("seller_id",user.id).order("created_at",{ascending:true}).order("id",{ascending:true}))
    ]);
-   if(commissions.error)throw commissions.error;if(creators.error)throw creators.error;if(usage.error)throw usage.error;if(bandwidth.error)throw bandwidth.error;if(payouts.error)throw payouts.error;if(invoices.error)throw invoices.error;
+   const truncatedSources:string[]=[];
+   if(commissions.truncated)truncatedSources.push("seller_commissions");if(creators.truncated)truncatedSources.push("creator_earnings");
+   if(usage.truncated)truncatedSources.push("usage_events");if(bandwidth.truncated)truncatedSources.push("bandwidth_earnings");
+   if(payouts.truncated)truncatedSources.push("payout_requests");if(invoices.truncated)truncatedSources.push("seller_invoices");
    const invoiceIds=(invoices.data??[]).map((x:any)=>x.id);let payments:any[]=[];let refunds:any[]=[];
-   if(invoiceIds.length){
-    const paid=await db.from("fresh_commerce_payments").select("id,invoice_id,amount_minor,currency,status,verified,settled_at,provider_payment_id").in("invoice_id",invoiceIds).limit(1000);
-    if(paid.error)throw paid.error;payments=paid.data??[];
-    const paymentRefs=payments.map((x:any)=>x.provider_payment_id);
-    if(paymentRefs.length){const refunded=await db.from("fresh_refund_requests").select("amount_minor,currency,status,provider_refund_id").in("payment_reference",paymentRefs).limit(1000);if(refunded.error)throw refunded.error;refunds=refunded.data??[];}
+   for(let offset=0;offset<invoiceIds.length;offset+=100){
+    const paid=await readAllRows(db.from("fresh_commerce_payments").select("id,invoice_id,amount_minor,currency,status,verified,settled_at,provider_payment_id,created_at").in("invoice_id",invoiceIds.slice(offset,offset+100)).order("created_at",{ascending:true}).order("id",{ascending:true}));
+    payments.push(...paid.data);if(paid.truncated)truncatedSources.push("invoice_payments");
+   }
+   const paymentRefs=payments.map((x:any)=>x.provider_payment_id).filter(Boolean);
+   for(let offset=0;offset<paymentRefs.length;offset+=100){
+    const refunded=await readAllRows(db.from("fresh_refund_requests").select("amount_minor,currency,status,provider_refund_id,created_at,id").in("payment_reference",paymentRefs.slice(offset,offset+100)).order("created_at",{ascending:true}).order("id",{ascending:true}));
+    refunds.push(...refunded.data);if(refunded.truncated)truncatedSources.push("refund_requests");
    }
    const rows=[...(commissions.data??[]).map((x:any)=>({amountMinor:Number(x.seller_net_minor),currency:x.currency,status:x.status==="paid"?"paid":x.status==="settled"?"settled":x.status==="reversed"?"reversed":x.status==="earned"?"earned":"quoted"})),...(creators.data??[]).map((x:any)=>({amountMinor:Number(x.net_minor),currency:x.currency,status:x.status==="paid"?"paid":x.status==="settled"?"settled":x.status==="reversed"?"reversed":x.status==="earned"?"measured":"quoted"})),...(usage.data??[]).filter((x:any)=>x.amount_minor!==null&&x.currency).map((x:any)=>({amountMinor:Number(x.amount_minor),currency:x.currency,status:x.status==="paid"?"paid":x.status==="settled"?"settled":x.status==="reversed"?"reversed":"measured"})),...(bandwidth.data??[]).map((x:any)=>({amountMinor:Number(x.contributor_minor),currency:x.currency,status:x.status}))];
    const earnings=summarizeFreshEarnings(rows);
@@ -202,7 +218,7 @@ export async function POST(req:Request):Promise<Response>{
     refunds:refunds.map((x:any)=>({amountMinor:Number(x.amount_minor),currency:x.currency,status:x.status,verified:x.status==="refunded"&&Boolean(x.provider_refund_id)}))
    });
    const payoutPosition=earnings.map((entry:any)=>{const reserved=(payouts.data??[]).filter((x:any)=>x.currency===entry.currency&&["requested","eligible","held","submitted","paid"].includes(x.status)).reduce((sum:number,x:any)=>sum+Number(x.amount_minor),0);return{currency:entry.currency,settledEarningsMinor:entry.settledMinor,earnedForPayoutMinor:entry.earnedMinor,reservedOrPaidOutMinor:reserved,availableForPayoutMinor:Math.max(0,entry.earnedMinor-reserved)};});
-   return json({ok:true,earnings,report,payoutPosition,rule:"Quoted and measured usage are not income. Paid invoices and verified settled cash are shown separately; verified refunds and revenue reversals reduce the corresponding totals."});
+   return json({ok:true,earnings,report,payoutPosition,reportCompleteness:{complete:truncatedSources.length===0,truncatedSources,maximumRowsPerQuery:10000},rule:"Quoted and measured usage are not income. Paid invoices and verified settled cash are shown separately; verified refunds and revenue reversals reduce the corresponding totals."});
   }
   return json({error:"Unsupported commerce operation."},400);
  }catch(e){const message=e instanceof Error?e.message:"Commerce operation failed.";if(/does not exist|schema cache/i.test(message))return json({error:"Commerce schema is prepared in this feature branch but has not been applied. No database changes were made."},503);return json({error:message},400);}
