@@ -76,7 +76,7 @@ const consumeNonce = async ({ nonceHash }) => {
 const approvalToken = issueFreshActionApproval({ secret: approvalSecret, ...expectedApproval, nonce: "registry-test-nonce-000000000001" });
 const verifiedSideEffect = await toolRegistry.executeWithApproval(
   "fresh-tool-boundary-side-effect-test", { action: "perform", input: {} },
-  { agentId: "test", userId: "user-1", requestId: "request-123", taskId: "task-123" },
+  { agentId: "test", userId: "user-1", requestId: "request-123", taskId: "task-123", approved: true },
   approvalToken, { secret: approvalSecret, consumeNonce },
 );
 assert.equal(verifiedSideEffect.status, "completed");
