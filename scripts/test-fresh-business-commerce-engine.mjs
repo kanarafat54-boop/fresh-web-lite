@@ -32,6 +32,18 @@ const earning = createFreshCreatorEarning({ id: "earning-001", creatorId: "creat
 assert.equal(earning.status, "recognized_unsettled");
 assert.equal(earning.verifiedPaidInvoice, true);
 assert.equal(evaluateFreshPayoutEligibility({ creatorId: "creator-001", earnings: [earning], accountVerified: true, complianceClear: true, minimumPayoutMinor: 1, currency: "UGX" }).eligible, false);
+const payoutEligible = evaluateFreshPayoutEligibility({
+  creatorId: "creator-001",
+  earnings: [{ ...earning, status: "earned", earningVerified: true }],
+  accountVerified: true, complianceClear: true, minimumPayoutMinor: 1, currency: "UGX",
+});
+assert.equal(payoutEligible.eligible, true);
+assert.equal(payoutEligible.amountMinor, earning.amountMinor);
+assert.equal(evaluateFreshPayoutEligibility({
+  creatorId: "creator-001",
+  earnings: [{ ...earning, status: "settled", settlementVerified: true }],
+  accountVerified: true, complianceClear: true, minimumPayoutMinor: 1, currency: "UGX",
+}).eligible, false, "already-settled earnings must not be paid out twice");
 
 const apiPlan = createFreshApiUsagePlan({ id: "api-001", name: "API Starter", includedRequests: 1000, priceMinorPer1000Requests: 200, includedBytes: 1024 ** 3, priceMinorPerGiB: 50, currency: "USD" });
 const bandwidthPackage = createFreshBandwidthPackage({ id: "bw-001", name: "Partner 1 GB", product: "partner_connectivity", partnerId: "carrier-001", region: "UG", includedBytes: 1024 ** 3, priceMinor: 500, currency: "UGX", validityDays: 30 });
