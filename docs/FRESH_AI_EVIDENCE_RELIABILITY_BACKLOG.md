@@ -38,6 +38,16 @@ Scores from one surface must not be presented as proof of the other. A retrieval
 
 
 
+- [x] FA-R10 action-bound approval contract: added HMAC-SHA256 approvals bound to authenticated user ID, tool ID, exact canonical action/input payload, request/task IDs, expiry and one-time nonce. Verification requires a durable atomic nonce-consumption adapter; without one, verification denies. This contract is not yet wired to a trusted UI/API or persistent nonce store, so the registry-level side-effect block remains active.
+
+## Revenue infrastructure foundation (PR #335)
+
+- Added deterministic integer-minor-unit quotes for bandwidth egress and API request overages, with included allowances and ceiling rounding.
+- Added balanced basis-point revenue allocation for platform, provider and recipient shares.
+- Added idempotency-keyed revenue measurement records across subscriptions, commissions, premium tools, ads, creator, marketplace, business services, AI usage and both bandwidth streams.
+- Revenue measurements are explicitly marked measured_not_settled, not ledger-posted and not spendable. No provider settlement, payment, Treasury write, or production pricing is implied.
+- These primitives support two bandwidth business paths: partner connectivity/data bundles, and cloud/API/storage usage allowances. Actual pricing, partner contracts, provider metering and customer billing remain to be integrated and approved.
+
 ## Retrieval architecture audit (PR #335 head audit)
 
 The application retrieval path was inspected at the current PR head:
