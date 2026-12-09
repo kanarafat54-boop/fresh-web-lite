@@ -20,6 +20,7 @@
     "test:fresh-trust-integration": "node --experimental-strip-types --import ./scripts/register-js-to-ts.mjs scripts/test-fresh-trust-integration.mjs",
     "test:fresh-agent-trust-gate": "node --experimental-strip-types --import ./scripts/register-js-to-ts.mjs scripts/test-fresh-agent-trust-gate.mjs",
     "test:fresh-action-approval": "node scripts/test-fresh-action-approval.mjs",
+    "test:fresh-commerce-approval-route": "node scripts/test-fresh-commerce-approval-route.mjs",
     "test:fresh-ara6-approval-route": "node scripts/test-fresh-ara6-approval-route.mjs",
     "test:fresh-revenue-engine": "node scripts/test-fresh-revenue-engine.mjs",
     "test:fresh-commerce-engine": "node scripts/test-fresh-commerce-engine.mjs",
