@@ -104,6 +104,18 @@ const blocked = await toolRegistry.executeWithApproval(
 assert.equal(blocked.status, "rejected");
 assert.equal(handlerCalls, 1, "handler must not run if the authorization receipt cannot be persisted");
 
+// A durable reservation conflict must stop execution before the provider handler.
+const duplicateExpected = { ...expected, requestId: "receipt-request-duplicate", taskId: "receipt-task-duplicate" };
+const duplicateResult = await toolRegistry.executeWithApproval(
+  toolId, { action: duplicateExpected.action, input: duplicateExpected.input },
+  { ...context, requestId: duplicateExpected.requestId, taskId: duplicateExpected.taskId, idempotencyKey: "receipt-idempotency-already-reserved" },
+  issueFreshActionApproval({ secret, ...duplicateExpected, nonce: "receipt-duplicate-nonce-0000000000001" }),
+  { ...receiptStore, reserveOperationIntent: async () => false, resolveOperationIntent: async () => { throw new Error("must not resolve an unreserved intent"); } },
+);
+assert.equal(duplicateResult.status, "rejected");
+assert.match(duplicateResult.error ?? "", /operation intent already exists/i);
+assert.equal(handlerCalls, 1, "provider handler must not run when durable reservation conflicts");
+
 // A timeout after a side-effect handler starts is an ambiguous provider outcome,
 // never a safe retry signal. The handler may still finish remotely after the race.
 const timeoutToolId = "test-action-receipt-timeout";
