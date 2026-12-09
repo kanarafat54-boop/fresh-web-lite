@@ -1,0 +1,14 @@
+export function createFreshSubscriptionPlan(input:{id:string;name:unknown;amountMinor:unknown;currency:unknown;interval:unknown;entitlements:unknown;active?:boolean}):{id:string;name:string;amountMinor:number;currency:string;interval:"day"|"week"|"month"|"year";entitlements:string[];active:boolean};
+export function startFreshSubscription(args:{id:string;userId:string;plan:Record<string,unknown>;now?:string}):{id:string;userId:string;planId:string;amountMinor:number;currency:string;interval:string;status:"pending_payment";paymentStatus:"unpaid";createdAt:string;currentPeriodStart:null;currentPeriodEnd:null;lastPaidInvoiceId:null};
+export function activateFreshSubscription(subscription:Record<string,unknown>,invoice:Record<string,unknown>,payment:Record<string,unknown>):Record<string,unknown>;
+export function quoteFreshSellerCommission(args:{grossMinor:number;platformFeeBps:number;sellerId:string;orderId:string;currency:string}):Record<string,unknown>;
+export function createFreshCreatorEarning(args:{id:string;creatorId:string;invoice:Record<string,unknown>;commission:Record<string,unknown>;createdAt?:string}):Record<string,unknown>;
+export function evaluateFreshPayoutEligibility(args:{creatorId:string;earnings:Array<Record<string,unknown>>;accountVerified:boolean;complianceClear:boolean;minimumPayoutMinor?:number;currency:string}):{creatorId:string;currency:string;eligible:boolean;amountMinor:number;earningIds:string[];reasons:string[]};
+export function createFreshApiUsagePlan(args:{id:string;name:string;includedRequests:unknown;priceMinorPer1000Requests:unknown;includedBytes:unknown;priceMinorPerGiB:unknown;currency:unknown;active?:boolean}):Record<string,unknown>;
+export function createFreshBandwidthPackage(args:{id:string;name:string;product:unknown;partnerId?:string|null;region:unknown;includedBytes:unknown;priceMinor:unknown;currency:unknown;validityDays:unknown;active?:boolean}):Record<string,unknown>;
+export function quoteFreshBusinessUsage(args:{plan:Record<string,unknown>;requests:number;bytes:number}):Record<string,unknown>;
+export function createFreshUsageEvent(args:{eventId:string;ownerId:string;meterId:string;product:string;quantity:number;unit:string;occurredAt:string}):Record<string,unknown>;
+export function reconcileFreshPayment(args:{invoice:Record<string,unknown>;payment:Record<string,unknown>}):Record<string,unknown>;
+export function requestFreshRefund(args:{id:string;invoice:Record<string,unknown>;reason:string;requestedBy:string}):Record<string,unknown>;
+export function confirmFreshRefund(refund:Record<string,unknown>,providerResult:Record<string,unknown>):Record<string,unknown>;
+export function buildFreshEarningsReport(args:{invoices?:Array<Record<string,unknown>>;payments?:Array<Record<string,unknown>>;usage?:Array<Record<string,unknown>>;earnings?:Array<Record<string,unknown>>;refunds?:Array<Record<string,unknown>>}):Record<string,unknown>;
