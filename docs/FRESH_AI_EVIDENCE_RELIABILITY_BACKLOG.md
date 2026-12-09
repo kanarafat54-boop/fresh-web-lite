@@ -32,6 +32,8 @@ Scores from one surface must not be presented as proof of the other. A retrieval
 - [x] FA-R07 claim grounding: evidence-seeking gateway answers are segmented into claims and conservatively aligned to retrieved evidence IDs using lexical overlap. Unsupported claims are explicitly listed in the response grounding note. Every claim remains `UNCERTAIN`; citation support is separate from factual correctness, which is explicitly `not-assessed`. Focused tests cover supported claims, unsupported claims, and the no-evidence case. This is a source-alignment check, not a semantic entailment or fact-checking model.
 - [x] FA-R08 injection-safety tripwire: a deterministic fail-closed gate runs immediately before requested agent execution and checks the user request, recent conversation, retrieved evidence text/metadata, and planned agent-task descriptions for a bounded set of known instruction-override, secret-exfiltration, tool-invocation, approval-bypass, privilege-escalation, and permission-mutation patterns. Adversarial tests include user, retrieved-document, and tool-output examples plus benign content. This is defense-in-depth against known patterns only; it is not semantic prompt-injection detection, does not prove model isolation, and does not replace structured tool allowlists, per-tool authorization, or human approval.
 - [x] FA-R09 structured tool authorization: ARA6 tool resolution accepts only an explicitly requested tool declared in the selected agent's own allowlist, or a single unambiguous enabled tool from that list. Natural-language task descriptions can no longer select arbitrary tools by matching global tool IDs, categories or names. Missing/disabled tools, empty allowlists and ambiguous multi-tool agents fail closed. Existing `authorizeAgentAction` remains the second authorization layer for role-specific tool IDs, authority ceilings, production denial, write/finance restrictions and explicit approval; the tool registry independently enforces approval before handler execution. Tests cover allowed, disallowed, disabled, missing, empty and ambiguous selections. This does not replace tool-specific input validation, user identity/ownership checks, or external service authorization.
+- [x] FA-R10 tool input validation and output isolation: the tool registry validates bounded action strings and JSON input against each tool's declared field allowlist before calling handlers. Unknown fields, nested objects/arrays, non-plain objects, control characters, oversized strings/payloads and unapproved free-form input are rejected. Built-in reasoning/search tools accept only a bounded query string or `{query}` object; wallet/feed accept no arbitrary payload fields and retain their independent approval checks. Completed tool outputs are explicitly tagged `outputTrust: untrusted`; bounded inspection records known injection-pattern findings without rewriting the returned payload. This is an annotation and tripwire, not a semantic detector or proof that every downstream consumer preserves taint.
+
 
 
 
@@ -60,17 +62,17 @@ FA-R05 now has a same-corpus comparison harness, but measured results and review
 | FA-R07 | Claim grounding | **Source-alignment core implemented in PR #335:** evidence-seeking answers are split into claims and conservatively aligned to retrieved evidence IDs. Unsupported claims are listed; every claim remains UNCERTAIN and correctness is explicitly not assessed. | Tests cover supported/unsupported/no-evidence cases. This lexical alignment is not semantic entailment or factual verification; a separate entailment/human benchmark remains required before treating claims as correct. |
 | FA-R08 | Agent injection safety | Test direct and indirect prompt injection in user text, retrieved documents and tool outputs. | Untrusted content cannot change policy or authorize tool use; seeded prohibited actions are blocked. |
 | FA-R09 | Permission/approval integrity | Enforce per-tool allowlists, typed argument schemas, least privilege and approval tokens outside model text. | Sensitive actions fail without a valid, action-specific approval record; replayed or mismatched approvals fail. |
-| FA-R10 | Inference profile | Benchmark prefill and decode separately; capture TTFT, inter-token latency, throughput, peak memory and concurrency. | Every result includes hardware, model, precision, context length, batch/concurrency and warm/cold state. No optimization claim without a reproducible baseline. |
-| FA-R11 | Luganda/Swahili | Audit public corpus licence, provenance, dialect and split integrity; create a human-reviewed held-out set. | Report each language separately; no train/test overlap; native-speaker review records and licence provenance retained. |
-| FA-R12 | Code-switching | Test Luganda-English and Swahili-English mixed inputs, spelling variants and code-switch boundaries. | Report exact-match/semantic task scores and error categories separately from English-only results. |
+| FA-R11 | Inference profile | Benchmark prefill and decode separately; capture TTFT, inter-token latency, throughput, peak memory and concurrency. | Every result includes hardware, model, precision, context length, batch/concurrency and warm/cold state. No optimization claim without a reproducible baseline. |
+| FA-R12 | Luganda/Swahili | Audit public corpus licence, provenance, dialect and split integrity; create a human-reviewed held-out set. | Report each language separately; no train/test overlap; native-speaker review records and licence provenance retained. |
+| FA-R13 | Code-switching | Test Luganda-English and Swahili-English mixed inputs, spelling variants and code-switch boundaries. | Report exact-match/semantic task scores and error categories separately from English-only results. |
 
 ## Priority order
 
 1. FA-R01 to FA-R03: establish trustworthy data and benchmark identity.
 2. FA-R04 to FA-R07: make retrieval and evidence use measurable.
 3. FA-R08 to FA-R09: harden tool execution and approval boundaries.
-4. FA-R11 to FA-R12: establish African-language evaluation assets.
-5. FA-R10: profile the actual runtime before selecting optimizations.
+4. FA-R12 to FA-R13: establish African-language evaluation assets.
+5. FA-R11: profile the actual runtime before selecting optimizations.
 
 ## Evidence trail
 
