@@ -48,6 +48,8 @@ jobs:
         run: npm run test:fresh-injection-safety
       - name: Fresh AI explicit agent tool allowlist tests
         run: npm run test:fresh-agent-tool-policy
+      - name: Fresh AI tool input validation and output trust tests
+        run: npm run test:fresh-tool-boundary
       - name: Fresh training mix label-integrity and split-group tests
         run: python -m unittest discover -s training -p 'test_build_training_mix.py' -v
       - name: Fresh dataset lineage manifest tests
