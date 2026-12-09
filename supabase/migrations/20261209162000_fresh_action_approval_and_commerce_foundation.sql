@@ -113,7 +113,7 @@ end; $;
 revoke all on function public.fresh_record_bandwidth_usage(text,uuid,text,text,text,bigint,text,timestamptz) from public,anon,authenticated;
 grant execute on function public.fresh_record_bandwidth_usage(text,uuid,text,text,text,bigint,text,timestamptz) to service_role;
 
-do $ declare t text; begin
+do $commerce_rls$ declare t text; begin
  foreach t in array array['fresh_commerce_plans','fresh_commerce_subscriptions','fresh_commerce_payout_verifications','fresh_commerce_events','fresh_commerce_reconciliation','fresh_commerce_refunds','fresh_commerce_payouts','fresh_bandwidth_node_consents','fresh_bandwidth_usage_events'] loop
   execute format('alter table public.%I enable row level security',t);
   execute format('revoke all on public.%I from anon,authenticated',t);
@@ -121,4 +121,4 @@ do $ declare t text; begin
   execute format('create policy %I on public.%I for select to authenticated using (owner_id=auth.uid())',t||'_owner_select',t);
   execute format('grant select on public.%I to authenticated',t);
  end loop;
-end $$;
+end $commerce_rls$;\n
