@@ -4,7 +4,7 @@ import { createVercelNodeHandler } from "../../src/server/vercelNodeAdapter.js";
 import "../../src/core/ara6/defaultTools.js";
 import { toolRegistry } from "../../src/core/ara6/toolRegistry.js";
 import { validateFreshToolBoundaryInput } from "../../src/core/ara6/freshToolBoundary.mjs";
-import { hashFreshApprovalNonce, issueFreshActionApproval, verifyAndConsumeFreshActionApproval } from "../../src/core/ara6/freshActionApproval.mjs";
+import { hashFreshApprovalNonce, issueFreshActionApproval } from "../../src/core/ara6/freshActionApproval.mjs";
 type Body={operation?:"issue"|"execute";confirmed?:boolean;toolId?:string;action?:string;input?:unknown;requestId?:string;taskId?:string;approval?:Record<string,unknown>};
 const json=(value:unknown,status=200)=>Response.json(value,{status,headers:{"Cache-Control":"no-store"}});
 const env=(name:string)=>{const value=process.env[name];if(!value)throw new Error("Missing server environment variable: "+name);return value;};
@@ -30,7 +30,7 @@ export async function POST(req:Request):Promise<Response>{
   if(body.operation==="execute"){
    if(typeof body.toolId!=="string"||typeof body.action!=="string"||typeof body.requestId!=="string"||typeof body.taskId!=="string"||!body.approval)return json({error:"The exact approved action, identifiers and approval token are required."},400);
    const tool=eligibleTool(body.toolId);if(!tool)return json({error:"This tool is not an enabled live side-effect tool with an approval policy."},409);
-   const result=await toolRegistry.executeWithApproval(body.toolId,{action:body.action,input:body.input??null},{agentId:"owner-approved-api",userId:user.id,requestId:body.requestId,taskId:body.taskId,approved:true,idempotencyKey:body.requestId+":"+body.taskId+":"+body.toolId},body.approval,async({token,expected})=>verifyAndConsumeFreshActionApproval({secret,approval:token,expected,consumeNonce:async record=>{const consumed=await admin.rpc("fresh_consume_action_approval",{p_nonce_hash:record.nonceHash,p_user_id:record.userId,p_tool_id:record.toolId,p_action_name:record.action,p_payload_digest:record.payloadDigest,p_request_id:record.requestId,p_task_id:record.taskId,p_expires_at:record.expiresAt});return !consumed.error&&consumed.data===true;}}));
+   const result=await toolRegistry.executeWithApproval(body.toolId,{action:body.action,input:body.input??null},{agentId:"owner-approved-api",userId:user.id,requestId:body.requestId,taskId:body.taskId,approved:true,idempotencyKey:body.requestId+":"+body.taskId+":"+body.toolId},body.approval,{secret,consumeNonce:async record=>{const consumed=await admin.rpc("fresh_consume_action_approval",{p_nonce_hash:record.nonceHash,p_user_id:record.userId,p_tool_id:record.toolId,p_action_name:record.action,p_payload_digest:record.payloadDigest,p_request_id:record.requestId,p_task_id:record.taskId,p_expires_at:record.expiresAt});return !consumed.error&&consumed.data===true;}});
    return json({ok:result.status==="completed",result},result.status==="completed"?200:403);
   }
   return json({error:"operation must be issue or execute."},400);
