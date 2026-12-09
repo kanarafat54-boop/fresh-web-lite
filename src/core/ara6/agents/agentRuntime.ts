@@ -40,14 +40,17 @@ class AgentRuntime {
     const tool = toolRegistry.get(toolId);
     if (!tool || !tool.enabled) return { accepted: false, error: "Agent tool policy refused '" + agentId + "': selected tool is unavailable." };
 
+    // Agent task text and payloads may originate from users, models, retrieval or tools.
+    // Treat them as untrusted by default. Caller-supplied booleans are not proof
+    // that a trusted UI displayed and reviewed the exact action-bound payload.
     const trustDecision = evaluateFreshUntrustedInputUse({
-      untrustedInput: task.untrustedInput === true,
+      untrustedInput: true,
       sideEffect: tool.policy?.sideEffect === true,
       approved: task.approved === true,
-      untrustedInputReviewed: task.untrustedInputReviewed === true,
+      untrustedInputReviewed: false,
     });
     if (!trustDecision.allowed) {
-      return { accepted: false, error: "Agent trust policy refused '" + toolId + "': untrusted input requires explicit user review and approval before side-effect execution." };
+      return { accepted: false, error: "Agent trust policy refused '" + toolId + "': agent task content is untrusted; side-effect execution remains blocked until a trusted, action-bound review record is implemented." };
     }
 
     // Role gate adds purpose, authority, production, write, finance and approval checks.
