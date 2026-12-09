@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 const ui = await readFile(new URL("../src/components/security/FreshActionApprovalPanel.tsx", import.meta.url), "utf8");
-assert.match(ui, /operation: "issue"/);
+assert.match(ui, /operation: "prepare"/);
 assert.match(ui, /operation: "approve"/);
 assert.match(ui, /operation: "execute"/);
 assert.match(ui, /confirmationRequired/);
 assert.match(ui, /Confirm and execute this action/);
 assert.match(ui, /JSON\.stringify\(preview, null, 2\)/);
 assert.match(ui, /onClick=\{confirmAndExecute\}/);
+assert.match(ui, /const approved = await post/);
+assert.match(ui, /const executed = await post/);
 assert.match(ui, /setApproval\(null\)/);
 console.log("Fresh action approval UI contract tests: PASS");
