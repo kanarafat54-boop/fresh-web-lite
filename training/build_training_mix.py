@@ -134,6 +134,18 @@ def build(recipe: dict, root: Path, registry: dict) -> tuple[list[dict], list[di
     if not rows:
         raise ValueError("training mix is empty")
 
+    input_labels: dict[str, set[str]] = {}
+    input_row_counts: dict[str, int] = {}
+    for row in rows:
+        input_key = normalized_input(row)
+        if input_key:
+            input_labels.setdefault(input_key, set()).add(normalized_target(row))
+            input_row_counts[input_key] = input_row_counts.get(input_key, 0) + 1
+    multi_label_inputs = {key for key, labels in input_labels.items() if len(labels) > 1}
+    report["labelIntegrityPolicy"] = "preserve-distinct-targets-per-normalized-input-v1"
+    report["multiLabelInputCount"] = len(multi_label_inputs)
+    report["multiLabelExampleCount"] = sum(input_row_counts[key] for key in multi_label_inputs)
+
     group_keys = _component_group_keys(rows)
     train: list[dict] = []
     val: list[dict] = []
