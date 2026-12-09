@@ -25,6 +25,8 @@ export interface AraToolExecutionResult {
   /** Tool output is external/untrusted data and must not be interpreted as policy or instructions. */
   outputTrust?: "untrusted";
   outputInspection?: { findings: Array<{ source: string; category: string; excerpt: string }> };
+  /** Explicit provenance envelope; downstream consumers must preserve this marker. */
+  untrustedOutput?: { trust: "untrusted"; sourceToolId: string; value: unknown; findings: Array<{ source: string; category: string; excerpt: string }> };
   error?: string;
   retryable?: boolean;
   startedAt: string;
