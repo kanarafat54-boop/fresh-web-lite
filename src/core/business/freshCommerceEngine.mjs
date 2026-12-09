@@ -119,7 +119,7 @@ export function reconcileFreshPayment({ invoice, payment }) {
 }
 export function requestFreshRefund({ id, invoice, reason, requestedBy }) {
   required(id, "Refund ID"); required(reason, "Refund reason"); required(requestedBy, "Requester ID");
-  if (!invoice || invoice.status !== "paid" || invoice.verified !== true) throw new Error("Refund requires a verified paid invoice.");
+  if (!invoice || !["paid","partially_refunded"].includes(invoice.status) || invoice.verified !== true) throw new Error("Refund requires a verified paid invoice.");
   return { id, invoiceId: invoice.id, amountMinor: invoice.amountMinor, currency: invoice.currency,
     reason, requestedBy, status: "pending_provider_confirmation", providerRefundId: null, settledAt: null };
 }
@@ -133,7 +133,7 @@ export function confirmFreshRefund(refund, providerResult) {
   return { ...refund, status: "refunded", providerRefundId: providerResult.providerRefundId, settledAt: timestamp(providerResult.settledAt), verified: true };
 }
 export function buildFreshEarningsReport({ invoices = [], payments = [], usage = [], earnings = [], refunds = [] }) {
-  const paidInvoices = invoices.filter(x => x.status === "paid" && x.verified === true);
+  const paidInvoices = invoices.filter(x => ["paid","partially_refunded","refunded"].includes(x.status) && x.verified === true);
   const settledPayments = payments.filter(x => x.status === "settled" && x.verified === true);
   const settledRefunds = refunds.filter(x => x.status === "refunded" && x.verified === true);
   const sum = rows => {
