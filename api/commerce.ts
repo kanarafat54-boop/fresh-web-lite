@@ -9,7 +9,7 @@ function env(n:string){const v=process.env[n];if(!v)throw new Error("Missing ser
 async function userFor(req:Request){const h=req.headers.get("authorization")??"",t=h.startsWith("Bearer ")?h.slice(7).trim():"";if(!t)return null;const c=createClient(env("VITE_SUPABASE_URL"),env("VITE_SUPABASE_ANON_KEY"),{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});const r=await c.auth.getUser(t);return r.error?null:r.data.user??null;}
 function admin(){return createClient(env("VITE_SUPABASE_URL"),process.env.SUPABASE_SECRET_KEY_FRESHWEBLITE||env("SUPABASE_SECRET_KEY"),{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});}
 const id=(v:unknown):v is string=>typeof v==="string"&&v.length>=8&&v.length<=128&&/^[A-Za-z0-9._:-]+$/.test(v);
-const MUTATIONS=["create_plan","subscribe","purchase_bandwidth","cancel_subscription","request_refund","request_payout"];
+const MUTATIONS=["create_plan","publish_plan","subscribe","purchase_bandwidth","cancel_subscription","request_refund","request_payout"];
 async function perform(db:any,userId:string,action:string,x:Record<string,unknown>){
  switch(action){
   case "create_plan":{
@@ -21,6 +21,11 @@ async function perform(db:any,userId:string,action:string,x:Record<string,unknow
    const row={owner_id:userId,plan_kind:x.planKind,name:plan.name,currency:plan.currency,price_minor:x.planKind==="api_usage"?plan.priceMinorPer1000Requests:plan.priceMinor,interval_unit:plan.intervalUnit??null,included_requests:plan.includedRequests??0,included_bytes:plan.includedBytes??0,active:false,metadata:{validityDays:plan.validityDays??null,serviceKind:plan.serviceKind??null,pricingModel:x.planKind==="api_usage"?"per_1000_requests":"fixed_allowance"}};
    const r=await db.from("fresh_commerce_plans").insert(row).select("id,plan_kind,name,currency,price_minor,interval_unit,included_requests,included_bytes,active").single();if(r.error)throw r.error;
    return{plan:r.data,status:"draft",note:"Draft only. Publishing and collecting payments require a separate owner-authorized action."};
+  }
+  case "publish_plan":{
+   if(!id(x.planId))throw new Error("Plan ID is required.");
+   const r=await db.from("fresh_commerce_plans").update({active:true,updated_at:new Date().toISOString()}).eq("id",x.planId).eq("owner_id",userId).eq("active",false).select("id,plan_kind,name,currency,price_minor,active").maybeSingle();
+   if(r.error)throw r.error;if(!r.data)throw new Error("Draft plan not found or not owned by this account.");return{plan:r.data,note:"Plan is now published. No payment provider or fulfilment partner is implied."};
   }
   case "subscribe":case "purchase_bandwidth":{
    if(!id(x.planId)||!id(x.idempotencyKey))throw new Error("planId and a strong idempotencyKey are required.");
