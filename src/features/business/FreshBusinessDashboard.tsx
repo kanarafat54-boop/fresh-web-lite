@@ -43,6 +43,7 @@ export default function FreshBusinessDashboard() {
   const [invoices, setInvoices] = useState<Row[]>([]);
   const [partners, setPartners] = useState<Row[]>([]);
   const [earnings, setEarnings] = useState<Row[]>([]);
+  const [earningBreakdown, setEarningBreakdown] = useState<Row>({});
   const [report, setReport] = useState<Row>({});
   const [payoutPosition, setPayoutPosition] = useState<Row[]>([]);
   const [payoutHistory, setPayoutHistory] = useState<Row[]>([]);
@@ -61,6 +62,7 @@ export default function FreshBusinessDashboard() {
   const [validityDays, setValidityDays] = useState("30");
   const [product, setProduct] = useState("cloud_egress");
   const [region, setRegion] = useState("UG");
+  const [partnerId, setPartnerId] = useState("");
 
   const [provider, setProvider] = useState("");
   const [partnerService, setPartnerService] = useState("connectivity");
@@ -76,6 +78,11 @@ export default function FreshBusinessDashboard() {
   const [invoiceAmount, setInvoiceAmount] = useState("");
   const [invoiceCurrency, setInvoiceCurrency] = useState("UGX");
   const [invoiceDescription, setInvoiceDescription] = useState("");
+  const [refundInvoiceId, setRefundInvoiceId] = useState("");
+  const [refundPaymentReference, setRefundPaymentReference] = useState("");
+  const [refundAmount, setRefundAmount] = useState("");
+  const [refundCurrency, setRefundCurrency] = useState("UGX");
+  const [refundReason, setRefundReason] = useState("");
 
   const loadData = useCallback(async (initial = false) => {
     if (initial) setLoading(true); else setRefreshing(true);
@@ -95,6 +102,7 @@ export default function FreshBusinessDashboard() {
       setInvoices(bills.invoices ?? []);
       setPartners(partnerRows.partners ?? []);
       setEarnings(earningsPayload.earnings ?? []);
+      setEarningBreakdown(earningsPayload.earningBreakdown ?? {});
       setReport(earningsPayload.report ?? {});
       setPayoutPosition(earningsPayload.payoutPosition ?? []);
       setPayoutHistory(earningsPayload.payoutHistory ?? []);
@@ -146,7 +154,9 @@ export default function FreshBusinessDashboard() {
       if (planKind === "bandwidth") Object.assign(input, {
         includedBytes: minor(includedBytes), validityDays: minor(validityDays), product,
         region, priceMinorPerGiB: minor(pricePerGiB),
+        ...(product === "partner_connectivity" ? { partnerId } : {}),
       });
+      if (planKind === "bandwidth" && product === "partner_connectivity" && !partnerId) throw new Error("Select a verified active connectivity partner before creating this package.");
       void prepareAction("create_plan", input, "Create draft plan");
     } catch (validationError) { setError(validationError instanceof Error ? validationError.message : "Check the plan values."); }
   }
@@ -169,6 +179,16 @@ export default function FreshBusinessDashboard() {
     event.preventDefault();
     try { void prepareAction("request_payout", { amountMinor: minor(payoutAmount), currency: payoutCurrency, idempotencyKey: newKey() }, "Request payout eligibility"); }
     catch (validationError) { setError(validationError instanceof Error ? validationError.message : "Check payout amount."); }
+  }
+
+  function requestRefund(event: FormEvent) {
+    event.preventDefault();
+    try {
+      void prepareAction("request_refund", {
+        invoiceId: refundInvoiceId.trim(), paymentReference: refundPaymentReference.trim(),
+        amountMinor: minor(refundAmount), currency: refundCurrency, reason: refundReason.trim(), idempotencyKey: newKey(),
+      }, "Request refund review");
+    } catch (validationError) { setError(validationError instanceof Error ? validationError.message : "Check refund values."); }
   }
 
   function createInvoice(event: FormEvent) {
@@ -229,7 +249,7 @@ export default function FreshBusinessDashboard() {
             <label>{planKind === "api_usage" ? "Price per 1,000 requests (minor units)" : "Fixed price (minor units)"}<input required type="number" min="0" step="1" value={planKind === "api_usage" ? pricePer1000 : priceMinor} onChange={e => planKind === "api_usage" ? setPricePer1000(e.target.value) : setPriceMinor(e.target.value)} /></label>
             {planKind !== "bandwidth" && <label>Billing interval<select value={intervalUnit} onChange={e => setIntervalUnit(e.target.value)}><option value="month">Monthly</option><option value="week">Weekly</option><option value="day">Daily</option><option value="year">Yearly</option></select></label>}
             {planKind !== "subscription" && <><label>Included requests<input type="number" min="0" value={includedRequests} onChange={e => setIncludedRequests(e.target.value)} /></label><label>Included bytes<input type="number" min="0" value={includedBytes} onChange={e => setIncludedBytes(e.target.value)} /></label><label>Extra bandwidth per GiB (minor units)<input type="number" min="0" value={pricePerGiB} onChange={e => setPricePerGiB(e.target.value)} /></label></>}
-            {planKind === "bandwidth" && <><label>Product<select value={product} onChange={e => setProduct(e.target.value)}><option value="cloud_egress">Cloud egress</option><option value="storage_egress">Storage egress</option><option value="partner_connectivity">Partner connectivity</option></select></label><label>Region code<input required maxLength={2} value={region} onChange={e => setRegion(e.target.value.toUpperCase())} /></label><label>Validity days<input type="number" min="1" value={validityDays} onChange={e => setValidityDays(e.target.value)} /></label></>}
+            {planKind === "bandwidth" && <><label>Product<select value={product} onChange={e => setProduct(e.target.value)}><option value="cloud_egress">Cloud egress</option><option value="storage_egress">Storage egress</option><option value="partner_connectivity">Partner connectivity</option></select></label>{product === "partner_connectivity" && <label>Verified partner<select required value={partnerId} onChange={e => setPartnerId(e.target.value)}><option value="">Choose an active partner</option>{partners.filter(p => p.status === "active" && ["connectivity","bandwidth"].includes(p.service_kind)).map(p => <option key={p.id} value={p.id}>{p.provider} · {p.region_code}</option>)}</select></label>}<label>Region code<input required maxLength={2} value={region} onChange={e => setRegion(e.target.value.toUpperCase())} /></label><label>Validity days<input type="number" min="1" value={validityDays} onChange={e => setValidityDays(e.target.value)} /></label></>}
             <button className="fb-primary" type="submit" disabled={busy}>Prepare draft plan</button>
           </form>
           <p className="fb-footnote">All prices are entered as minor units. Confirm the currency's scale before publishing a plan. No payment or service is activated by creating a draft.</p>
@@ -249,6 +269,7 @@ export default function FreshBusinessDashboard() {
         <section className="fb-section"><h2>Rate and invoice usage</h2><p>Only measured usage within an active, paid plan can be invoiced.</p>
           <form className="fb-form" onSubmit={invoiceUsage}><label>Active plan<select required value={usagePlanId} onChange={e => setUsagePlanId(e.target.value)}><option value="">Choose a plan</option>{plans.filter(p => p.active).map(p => <option key={p.id} value={p.id}>{p.name} · {p.currency}</option>)}</select></label><label>Service type<select value={usageKind} onChange={e => setUsageKind(e.target.value)}><option value="api">API</option><option value="bandwidth">Bandwidth</option><option value="storage">Storage</option><option value="connectivity">Connectivity</option></select></label><label>From<input type="datetime-local" required value={usageFrom} onChange={e => setUsageFrom(e.target.value)} /></label><label>To<input type="datetime-local" required value={usageTo} onChange={e => setUsageTo(e.target.value)} /></label><button className="fb-primary" type="submit" disabled={busy || !usagePlanId}>Prepare usage invoice</button></form>
         </section>
+        <section className="fb-section"><h2>Refund request</h2><p>Requests are reviewed first. A refund is not complete until the provider confirms a matching refund settlement.</p><form className="fb-form" onSubmit={requestRefund}><label>Buyer invoice ID<input required value={refundInvoiceId} onChange={e => setRefundInvoiceId(e.target.value)} /></label><label>Provider payment reference<input required value={refundPaymentReference} onChange={e => setRefundPaymentReference(e.target.value)} /></label><label>Amount (minor units)<input required type="number" min="1" step="1" value={refundAmount} onChange={e => setRefundAmount(e.target.value)} /></label><label>Currency<input required minLength={3} maxLength={3} value={refundCurrency} onChange={e => setRefundCurrency(e.target.value.toUpperCase())} /></label><label>Reason<input required value={refundReason} onChange={e => setRefundReason(e.target.value)} /></label><button className="fb-primary" type="submit" disabled={busy}>Prepare refund request</button></form></section>
         <section className="fb-section"><h2>Seller invoice</h2><form className="fb-form" onSubmit={createInvoice}><label>Buyer Fresh ID<input required value={buyerId} onChange={e => setBuyerId(e.target.value)} placeholder="Buyer user ID" /></label><label>Amount (minor units)<input required type="number" min="1" step="1" value={invoiceAmount} onChange={e => setInvoiceAmount(e.target.value)} /></label><label>Currency<input required minLength={3} maxLength={3} value={invoiceCurrency} onChange={e => setInvoiceCurrency(e.target.value.toUpperCase())} /></label><label>Description<input required maxLength={500} value={invoiceDescription} onChange={e => setInvoiceDescription(e.target.value)} /></label><button className="fb-primary" type="submit" disabled={busy}>Prepare invoice</button></form></section>
         <section className="fb-section"><h2>Payout eligibility</h2><form className="fb-form" onSubmit={requestPayout}><label>Amount (minor units)<input required type="number" min="1" step="1" value={payoutAmount} onChange={e => setPayoutAmount(e.target.value)} /></label><label>Currency<input required minLength={3} maxLength={3} value={payoutCurrency} onChange={e => setPayoutCurrency(e.target.value.toUpperCase())} /></label><button className="fb-primary" type="submit" disabled={busy}>Check eligibility / request payout</button></form>
           {payoutPosition.map(row => <p className="fb-footnote" key={row.currency}>{row.currency}: earned {amountLabel(row.earnedForPayoutMinor, row.currency)} · reserved/paid out {amountLabel(row.reservedOrPaidOutMinor, row.currency)} · available {amountLabel(row.availableForPayoutMinor, row.currency)}.</p>)}
