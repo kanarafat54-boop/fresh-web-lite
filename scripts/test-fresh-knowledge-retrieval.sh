@@ -45,6 +45,6 @@ echo "PASS"
 
 # Export the exact section corpus and PostgreSQL ranking from this disposable database.
 # BM25 and RRF are scored against the identical 428 gold section labels.
-$psql -c "\\copy (select json_build_object('id', id::text, 'title', title, 'content', content, 'source', source)::text from public.fresh_ai_knowledge where project_id = 'fresh-web-lite-platform' and user_id is null order by id) to '$corpus_tmp'"
-$psql -c "\\copy (select json_build_object('id', ev.id, 'ranked', coalesce((select json_agg(json_build_object('id', ranked.id::text, 'rank', ranked.pos) order by ranked.pos) from (select s.id, row_number() over (order by s.rank desc, s.title) as pos from public.search_fresh_platform_knowledge(ev.q, 10) s) ranked), '[]'::json))::text from ev order by ev.id) to '$fts_tmp'"
+$psql -c "select json_build_object('id', id::text, 'title', title, 'content', content, 'source', source)::text from public.fresh_ai_knowledge where project_id = 'fresh-web-lite-platform' and user_id is null order by id" > "$corpus_tmp"
+$psql -c "select json_build_object('id', ev.id, 'ranked', coalesce((select json_agg(json_build_object('id', ranked.id::text, 'rank', ranked.pos) order by ranked.pos) from (select s.id, row_number() over (order by s.rank desc, s.title, s.id) as pos from public.search_fresh_platform_knowledge(ev.q, 10) s) ranked), '[]'::json))::text from ev order by ev.id" > "$fts_tmp"
 node scripts/fresh-knowledge-retrieval-comparison.mjs data/fresh-eval/fresh-knowledge-recall-v1.jsonl "$corpus_tmp" "$fts_tmp"
