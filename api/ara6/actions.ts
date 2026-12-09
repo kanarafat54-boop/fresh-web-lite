@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { createVercelNodeHandler } from "../../src/server/vercelNodeAdapter.js";
 import { toolRegistry } from "../../src/core/ara6/toolRegistry.js";
 import { authorizeAgentAction } from "../../src/core/ara6/agents/agentRoles.js";
+import { validateFreshToolBoundaryInput } from "../../src/core/ara6/freshToolBoundary.mjs";
 import { hashFreshApprovalNonce, issueFreshActionApproval } from "../../src/core/ara6/freshActionApproval.mjs";
 import "../../src/core/ara6/defaultTools.js";
 
@@ -32,8 +33,13 @@ function eligibleTool(body: Body) {
 }
 export async function POST(req: Request): Promise<Response> {
   let body: Body;
-  try { const raw = await req.json(); if (!isObject(raw)) return json({ error: "A JSON object is required." }, 400); body = raw as Body; }
-  catch { return json({ error: "Invalid JSON body." }, 400); }
+  try {
+    const raw = await req.text();
+    if (Buffer.byteLength(raw, "utf8") > 24 * 1024) return json({ error: "Request body exceeds 24 KB." }, 413);
+    const parsed = JSON.parse(raw);
+    if (!isObject(parsed)) return json({ error: "A JSON object is required." }, 400);
+    body = parsed as Body;
+  } catch { return json({ error: "Invalid JSON body." }, 400); }
   if (body.operation !== "prepare" && body.operation !== "approve" && body.operation !== "execute") return json({ error: "operation must be prepare, approve or execute." }, 400);
   const user = await authenticatedUser(req);
   if (!user) return json({ error: "A valid authenticated session is required." }, 401);
@@ -41,6 +47,8 @@ export async function POST(req: Request): Promise<Response> {
   if ("error" in eligible) return json({ error: eligible.error }, 403);
   const input = body.input ?? null;
   if (Buffer.byteLength(JSON.stringify(input), "utf8") > 16 * 1024) return json({ error: "Action payload exceeds 16 KB." }, 413);
+  const boundary = validateFreshToolBoundaryInput({ action: body.action!, input, policy: eligible.tool.inputPolicy });
+  if (!boundary.valid) return json({ error: "Tool input policy refused action: " + boundary.reason }, 400);
   let admin;
   try { admin = adminClient(); } catch { return json({ error: "Server approval storage is not configured." }, 503); }
   const secret = process.env.FRESH_ACTION_APPROVAL_SECRET;
