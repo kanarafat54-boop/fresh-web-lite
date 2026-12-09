@@ -110,6 +110,8 @@ alter table public.fresh_bandwidth_contributor_earnings add column if not exists
 alter table public.fresh_bandwidth_contributor_earnings add column if not exists partner_bps integer not null default 0 check(partner_bps between 0 and 10000);
 alter table public.fresh_bandwidth_contributor_earnings add column if not exists partner_minor bigint not null default 0 check(partner_minor>=0);
 alter table public.fresh_bandwidth_contributor_earnings add column if not exists remainder_minor bigint not null default 0 check(remainder_minor>=0);
+alter table public.fresh_bandwidth_contributor_earnings add column if not exists provider_payout_id text;
+alter table public.fresh_bandwidth_contributor_earnings add column if not exists paid_at timestamptz;
 create index if not exists fresh_bandwidth_nodes_owner_status_idx on public.fresh_bandwidth_nodes(owner_id,status);
 create index if not exists fresh_bandwidth_earnings_owner_status_idx on public.fresh_bandwidth_contributor_earnings(owner_id,status);
 create table if not exists public.fresh_commerce_payments (
@@ -163,12 +165,13 @@ end; $$;
 revoke all on function public.request_fresh_refund(uuid,text,bigint,text,text,text,integer) from public,anon,authenticated;
 grant execute on function public.request_fresh_refund(uuid,text,bigint,text,text,text,integer) to service_role;
 
-create or replace function public.settle_fresh_refund(p_refund_request_id uuid,p_provider_refund_id text)
-returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $$
+create or replace function public.settle_fresh_refund(p_refund_request_id uuid,p_provider_refund_id text,p_amount_minor bigint,p_currency text)
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
 declare refund_row public.fresh_refund_requests%rowtype; payment_row public.fresh_commerce_payments%rowtype; new_refunded bigint; new_status text;
 begin
  select * into refund_row from public.fresh_refund_requests where id=p_refund_request_id for update;
  if not found or refund_row.status not in ('eligible','submitted_to_provider') then raise exception 'Refund request is not eligible for settlement'; end if;
+ if refund_row.amount_minor<>p_amount_minor or refund_row.currency<>p_currency then raise exception 'Provider refund amount or currency does not match the approved refund'; end if;
  select * into payment_row from public.fresh_commerce_payments where owner_id=refund_row.requester_id and provider_payment_id=refund_row.payment_reference for update;
  if not found then raise exception 'Original payment was not found'; end if;
  new_refunded := payment_row.refunded_minor + refund_row.amount_minor;
@@ -177,21 +180,21 @@ begin
  update public.fresh_commerce_payments set refunded_minor=new_refunded,status=new_status where id=payment_row.id;
  update public.fresh_refund_requests set status='refunded',provider_refund_id=p_provider_refund_id,updated_at=now() where id=refund_row.id;
  return jsonb_build_object('refundRequestId',refund_row.id,'paymentStatus',new_status,'refundedMinor',new_refunded);
-end; $$;
-revoke all on function public.settle_fresh_refund(uuid,text) from public,anon,authenticated;
-grant execute on function public.settle_fresh_refund(uuid,text) to service_role;
+end; $;
+revoke all on function public.settle_fresh_refund(uuid,text,bigint,text) from public,anon,authenticated;
+grant execute on function public.settle_fresh_refund(uuid,text,bigint,text) to service_role;
 
-create or replace function public.settle_fresh_payout(p_payout_request_id uuid,p_provider_payout_id text)
-returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $$
+create or replace function public.settle_fresh_payout(p_payout_request_id uuid,p_provider_payout_id text,p_amount_minor bigint,p_currency text)
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
 declare payout_row public.fresh_payout_requests%rowtype;
 begin
  update public.fresh_payout_requests set status='paid',provider_payout_id=p_provider_payout_id,updated_at=now()
- where id=p_payout_request_id and status='submitted' returning * into payout_row;
- if not found then raise exception 'Payout request is not submitted or does not exist'; end if;
+ where id=p_payout_request_id and status='submitted' and amount_minor=p_amount_minor and currency=p_currency returning * into payout_row;
+ if not found then raise exception 'Payout request is not submitted or provider amount/currency does not match'; end if;
  return jsonb_build_object('payoutRequestId',payout_row.id,'status',payout_row.status,'amountMinor',payout_row.amount_minor,'currency',payout_row.currency);
-end; $$;
-revoke all on function public.settle_fresh_payout(uuid,text) from public,anon,authenticated;
-grant execute on function public.settle_fresh_payout(uuid,text) to service_role;
+end; $;
+revoke all on function public.settle_fresh_payout(uuid,text,bigint,text) from public,anon,authenticated;
+grant execute on function public.settle_fresh_payout(uuid,text,bigint,text) to service_role;
 
 create or replace function public.record_fresh_bandwidth_usage(
  p_owner_id uuid,p_node_id text,p_provider_id text,p_event_id text,p_bytes bigint,p_service_class text,p_consent_version text,p_occurred_at timestamptz
