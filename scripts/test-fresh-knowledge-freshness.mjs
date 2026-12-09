@@ -12,6 +12,7 @@ const result = assessFreshKnowledge([
 ], now);
 const byId = Object.fromEntries(result.map((item) => [item.id, item]));
 assert.equal(byId.current.status, "current");
+assert.equal(assessFreshKnowledge([{ id: "versioned", metadata: { sourceVersion: "v2", sourceUpdatedAt: "2026-12-01T00:00:00.000Z" } }], now)[0].sourceVersion, "v2");
 assert.equal(byId.stale.status, "stale");
 assert.equal(byId.superseded.status, "superseded");
 assert.equal(byId.unknown.status, "unknown", "ingestion timestamps must not imply source freshness");
