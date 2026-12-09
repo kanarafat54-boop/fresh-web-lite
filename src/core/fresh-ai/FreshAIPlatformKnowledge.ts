@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Evidence } from "./FreshAIArchitecture.js";
 import { assessFreshKnowledge, isFreshKnowledgeUsable } from "./FreshKnowledgeFreshness.mjs";
+import { markFreshEvidenceUntrusted } from "../ara6/freshTrustPropagation.mjs";
 
 /**
  * Shared platform-knowledge retrieval for every Fresh AI endpoint.
@@ -18,7 +19,7 @@ const toEvidence = (rows: Row[]): Evidence[] => {
   return rows.flatMap((x, index) => {
     const status = freshness[index];
     if (!isFreshKnowledgeUsable(status)) return [];
-    return [{
+    return [markFreshEvidenceUntrusted({
       id: `kb-${x.id}`,
       source: x.source || "fresh-platform-knowledge",
       claim: `Freshness status: ${status.status.toUpperCase()} (${status.reasons.join(", ")}). ${x.title}: ${x.content}`.slice(0, 900),
@@ -27,7 +28,7 @@ const toEvidence = (rows: Row[]): Evidence[] => {
       freshnessReasons: status.reasons,
       sourceVersion: typeof status.sourceVersion === "string" ? status.sourceVersion : undefined,
       observedAt: status.sourceTime ?? undefined,
-    } as Evidence];
+    } as Evidence, "retrieval")];
   });
 };
 
