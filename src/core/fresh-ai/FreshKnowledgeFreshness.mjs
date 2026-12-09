@@ -27,6 +27,7 @@ export function assessFreshKnowledge(rows, now = new Date()) {
     const supersededBy = metadata.supersededBy ?? provenance.supersededBy ?? null;
     const conflictGroup = metadata.conflictGroup ?? provenance.conflictGroup ?? null;
     const contentHash = metadata.contentSha256 ?? provenance.contentSha256 ?? null;
+    const sourceVersion = metadata.sourceVersion ?? metadata.versionId ?? provenance.sourceVersion ?? provenance.versionId ?? null;
     const maxAgeDays = Number(metadata.maxAgeDays ?? provenance.maxAgeDays ?? 365);
     const maxAgeMs = Number.isFinite(maxAgeDays) && maxAgeDays > 0 ? maxAgeDays * DAY_MS : 365 * DAY_MS;
     let status = "unknown";
@@ -54,7 +55,7 @@ export function assessFreshKnowledge(rows, now = new Date()) {
     } else {
       reasons.push("source-time-metadata-missing");
     }
-    return { id: row?.id ?? null, status, reasons, sourceTime: sourceTime === null ? null : new Date(sourceTime).toISOString(), validFrom: validFrom === null ? null : new Date(validFrom).toISOString(), validUntil: validUntil === null ? null : new Date(validUntil).toISOString(), supersededBy, conflictGroup, contentHash };
+    return { id: row?.id ?? null, status, reasons, sourceTime: sourceTime === null ? null : new Date(sourceTime).toISOString(), validFrom: validFrom === null ? null : new Date(validFrom).toISOString(), validUntil: validUntil === null ? null : new Date(validUntil).toISOString(), supersededBy, conflictGroup, contentHash, sourceVersion };
   });
   const groups = new Map();
   for (const item of normalized) {
