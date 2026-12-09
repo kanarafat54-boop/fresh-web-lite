@@ -502,8 +502,8 @@ begin
  available_total:=greatest(earned_total-reserved_total,0);
  select * into verification from public.fresh_commerce_payout_verifications where owner_id=p_payee_id for update;
  if found then
-  v_identity:=verification.identity_verified;
-  v_sanctions:=verification.sanctions_cleared;
+  v_identity:=verification.identity_verified and verification.reviewed_at is not null and verification.verification_source is not null;
+  v_sanctions:=verification.sanctions_cleared and verification.reviewed_at is not null and verification.verification_source is not null;
   v_disputes:=verification.disputes_open;
  end if;
  if earned_total<=0 then v_reasons:=v_reasons||jsonb_build_array('no_verified_earned_balance'); end if;
