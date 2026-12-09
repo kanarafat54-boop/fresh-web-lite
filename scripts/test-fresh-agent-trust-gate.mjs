@@ -26,5 +26,8 @@ const readOnly = await agentRuntime.execute("research", {
 });
 assert.equal(readOnly.accepted, true);
 assert.equal(readOnly.result?.status, "completed");
+assert.equal(readOnly.result?.untrustedOutput?.trust, "untrusted");
+assert.equal(readOnly.result?.untrustedOutput?.upstream?.stage, "agent-handoff");
+assert.ok(readOnly.result?.untrustedOutput?.upstream?.sources?.some((source) => source.source === "agent-task-action"));
 
 console.log("Fresh AI agent untrusted-task gate tests: PASS");
