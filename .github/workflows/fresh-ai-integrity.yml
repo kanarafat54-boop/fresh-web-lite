@@ -58,6 +58,8 @@ jobs:
         run: npm run test:fresh-agent-trust-gate
       - name: Fresh action-bound approval contract tests
         run: npm run test:fresh-action-approval
+      - name: Fresh ARA6 action-bound registry enforcement tests
+        run: npm run test:fresh-action-registry
       - name: Fresh commerce explicit approval route tests
         run: npm run test:fresh-commerce-approval-route
       - name: Fresh ARA6 explicit approval route tests
