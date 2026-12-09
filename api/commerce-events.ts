@@ -119,7 +119,7 @@ export async function POST(req:Request):Promise<Response>{
    const invoice={id:invoiceRow.data.id,userId:invoiceRow.data.buyer_id,status:invoiceRow.data.status,verified:invoiceRow.data.verified,amountMinor:Number(invoiceRow.data.amount_minor),currency:invoiceRow.data.currency};
    const commission=quoteFreshSellerCommission({grossMinor:event.grossMinor,platformFeeBps:event.platformFeeBps,sellerId:event.creatorId,orderId:event.sourceEventId,currency:event.currency});
    const earning=createFreshCreatorEarning({id:event.eventId,creatorId:event.creatorId,invoice,commission,createdAt:event.occurredAt??new Date().toISOString()});
-   const r=await db.from("fresh_creator_earnings").insert({creator_id:event.creatorId,source_event_id:event.sourceEventId,gross_minor:event.grossMinor,platform_fee_minor:commission.platformFeeMinor,net_minor:earning.amountMinor,currency:event.currency,status:"paid",idempotency_key:event.eventId});
+   const r=await db.from("fresh_creator_earnings").insert({creator_id:event.creatorId,source_event_id:event.sourceEventId,gross_minor:event.grossMinor,platform_fee_minor:commission.platformFeeMinor,net_minor:earning.amountMinor,currency:event.currency,status:"earned",idempotency_key:event.eventId});
    if(r.error&&r.error.code!=="23505")throw r.error;return json({ok:true,recorded:!r.error,kind:event.type,creatorNetMinor:earning.amountMinor,currency:event.currency,status:"paid"});
   }
   if(event.type==="usage.measured"){
