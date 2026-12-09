@@ -141,13 +141,13 @@ def audit_splits(splits: dict[str, list[dict]], near_threshold: float = 0.90) ->
                 if len(value) < 64:
                     continue
                 shingles = {value[i:i + 5] for i in range(len(value) - 4)}
-                candidates = {
-                    (item["split"], item["id"], item["shingles"])
-                    for shingle in shingles
-                    for item in inverted.get(shingle, [])
-                    if item["split"] != split_name
-                }
-                for other_split, other_id, other_shingles in candidates:
+                candidates = {}
+                for shingle in shingles:
+                    for item in inverted.get(shingle, []):
+                        if item["split"] != split_name:
+                            candidates[(item["split"], item["id"])] = item
+                for (other_split, other_id), other_item in candidates.items():
+                    other_shingles = other_item["shingles"]
                     pair = tuple(sorted((row["id"], other_id)))
                     if pair in compared:
                         continue
