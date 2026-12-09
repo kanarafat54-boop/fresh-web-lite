@@ -110,6 +110,8 @@ def build(recipe: dict, root: Path, registry: dict) -> tuple[list[dict], list[di
             raise FileNotFoundError(f"required source missing: {src['path']}")
         kept = 0
         for line_no, row in read_rows(path):
+            if src.get("maxRows") and kept >= src["maxRows"]:
+                break
             validate_row_authorization(row, registry, line_no)  # fail closed
             row_id = row.get("id")
             if not isinstance(row_id, str) or not row_id.strip():
