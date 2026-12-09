@@ -61,8 +61,16 @@ const directSideEffect = await toolRegistry.execute(
   { agentId: "test", approved: true },
 );
 assert.equal(directSideEffect.status, "rejected");
-assert.match(directSideEffect.error ?? "", /side-effect execution is disabled/i);
+assert.match(directSideEffect.error ?? "", /server-verified, exact-action, one-time approval/i);
 assert.equal(sideEffectHandlerCalls, 0, "direct registry calls must not bypass the action-bound approval gate");
+const verifiedSideEffect = await toolRegistry.executeWithApproval(
+  "fresh-tool-boundary-side-effect-test", { action: "perform", input: {} },
+  { agentId: "test", userId: "user-1", requestId: "request-123", taskId: "task-123", approved: true },
+  { signature: "opaque" },
+  async ({ expected }) => ({ allowed: expected.userId === "user-1" && expected.toolId === "fresh-tool-boundary-side-effect-test" && expected.action === "perform" && expected.requestId === "request-123" && expected.taskId === "task-123" }),
+);
+assert.equal(verifiedSideEffect.status, "completed");
+assert.equal(sideEffectHandlerCalls, 1, "only the verified action-bound path may invoke a side-effect handler");
 
 console.log("Fresh AI tool boundary validation and registry integration tests: PASS");
 
