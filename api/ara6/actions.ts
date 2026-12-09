@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { createVercelNodeHandler } from "../../src/server/vercelNodeAdapter.js";
 import { toolRegistry } from "../../src/core/ara6/toolRegistry.js";
 import { authorizeAgentAction } from "../../src/core/ara6/agents/agentRoles.js";
-import { hashFreshApprovalNonce, issueFreshActionApproval, verifyAndConsumeFreshActionApproval } from "../../src/core/ara6/freshActionApproval.mjs";
+import { hashFreshApprovalNonce, issueFreshActionApproval } from "../../src/core/ara6/freshActionApproval.mjs";
 import "../../src/core/ara6/defaultTools.js";
 
 type Body = { operation?: "prepare" | "execute"; agentId?: string; toolId?: string; action?: string; input?: unknown; requestId?: string; taskId?: string; approval?: Record<string, unknown>; idempotencyKey?: string };
@@ -63,15 +63,12 @@ export async function POST(req: Request): Promise<Response> {
     { action: body.action!, input },
     { agentId: body.agentId!, userId: user.id, requestId: body.requestId!, taskId: body.taskId!, approved: true, idempotencyKey: body.idempotencyKey },
     body.approval,
-    async ({ token, expected }) => {
-      const checked = await verifyAndConsumeFreshActionApproval({
-        secret, approval: token, expected,
-        consumeNonce: async ({ nonceHash, userId, expiresAt }) => {
-          const consumed = await admin.rpc("consume_fresh_action_approval_nonce", { p_nonce_hash: nonceHash, p_user_id: userId, p_expires_at: expiresAt });
-          return !consumed.error && consumed.data === true;
-        },
-      });
-      return { allowed: checked.allowed, reason: checked.reason };
+    {
+      secret,
+      consumeNonce: async ({ nonceHash, userId, expiresAt }) => {
+        const consumed = await admin.rpc("consume_fresh_action_approval_nonce", { p_nonce_hash: nonceHash, p_user_id: userId, p_expires_at: expiresAt });
+        return !consumed.error && consumed.data === true;
+      },
     },
   );
   return json({ ok: result.status === "completed", result }, result.status === "completed" ? 200 : result.status === "rejected" ? 403 : 502);
