@@ -40,19 +40,31 @@ export async function POST(req:Request):Promise<Response>{
    const r=await db.from("fresh_commerce_payments").update({status:"settled",settled_at:event.settledAt}).eq("provider",event.provider).eq("provider_payment_id",event.providerPaymentId).eq("status","paid").select("id").maybeSingle();
    if(r.error)throw r.error;if(!r.data)return json({error:"No matching paid payment was found; nothing was marked settled."},404);return json({ok:true,status:"settled"});
   }
-  if(event.type==="subscription.payment.paid"){
-   if(!validEventId(event.subscriptionId)||!event.periodStart||!event.periodEnd||!event.providerSubscriptionId)return json({error:"Subscription ID, period start/end and provider subscription ID are required."},400);
+  if(event.type==="subscription.payment.settled"){
+   if(!validEventId(event.subscriptionId)||!event.providerPaymentId||!event.periodStart||!event.periodEnd||!event.providerSubscriptionId)return json({error:"Subscription ID, settled provider payment, period start/end and provider subscription ID are required."},400);
+   const subscription=await db.from("fresh_commerce_subscriptions").select("id,owner_id,plan_id,status").eq("id",event.subscriptionId).eq("status","pending_payment").maybeSingle();
+   if(subscription.error)throw subscription.error;if(!subscription.data)return json({error:"Pending subscription not found."},404);
+   const [plan,payment]=await Promise.all([
+    db.from("fresh_commerce_plans").select("price_minor,currency").eq("id",subscription.data.plan_id).maybeSingle(),
+    db.from("fresh_commerce_payments").select("amount_minor,currency,status,owner_id").eq("provider_payment_id",event.providerPaymentId).maybeSingle()
+   ]);
+   if(plan.error)throw plan.error;if(payment.error)throw payment.error;
+   if(!plan.data||!payment.data||payment.data.owner_id!==subscription.data.owner_id||payment.data.status!=="settled"||Number(payment.data.amount_minor)!==Number(plan.data.price_minor)||payment.data.currency!==plan.data.currency)return json({error:"Subscription activation requires a matching, verified settled payment."},403);
    const r=await db.from("fresh_commerce_subscriptions").update({status:"active",period_start:event.periodStart,period_end:event.periodEnd,provider_subscription_id:event.providerSubscriptionId,updated_at:new Date().toISOString()}).eq("id",event.subscriptionId).eq("status","pending_payment").select("id").maybeSingle();
-   if(r.error)throw r.error;if(!r.data)return json({error:"No pending subscription matched the provider payment event."},404);return json({ok:true,status:"active"});
+   if(r.error)throw r.error;if(!r.data)return json({error:"Subscription state changed before activation."},409);return json({ok:true,status:"active"});
   }
   if(event.type==="marketplace_order.paid"){
-   if(!event.sellerId||!event.orderId||!Number.isSafeInteger(event.grossMinor)||!Number.isSafeInteger(event.commissionBps)||!event.currency)return json({error:"Seller, order, gross amount, commission and currency are required."},400);
+   if(!event.sellerId||!event.orderId||!event.paymentReference||!event.buyerId||!Number.isSafeInteger(event.grossMinor)||!Number.isSafeInteger(event.commissionBps)||!event.currency)return json({error:"Seller, buyer, paid payment reference, order, gross amount, commission and currency are required."},400);
+   const payment=await db.from("fresh_commerce_payments").select("owner_id,amount_minor,currency,status").eq("provider_payment_id",event.paymentReference).maybeSingle();
+   if(payment.error)throw payment.error;if(!payment.data||payment.data.owner_id!==event.buyerId||!["paid","settled"].includes(payment.data.status)||Number(payment.data.amount_minor)!==event.grossMinor||payment.data.currency!==event.currency)return json({error:"Marketplace commission requires a matching verified paid payment."},403);
    const calc=calculateFreshSellerCommission({grossMinor:event.grossMinor,commissionBps:event.commissionBps,currency:event.currency});
    const r=await db.from("fresh_commission_entries").insert({seller_id:event.sellerId,buyer_id:event.buyerId??null,source_order_id:event.orderId,gross_minor:calc.grossMinor,commission_bps:calc.commissionBps,commission_minor:calc.commissionMinor,currency:calc.currency,status:"earned",idempotency_key:event.eventId});
    if(r.error&&r.error.code!=="23505")throw r.error;return json({ok:true,recorded:!r.error,kind:event.type,commissionMinor:calc.commissionMinor,currency:calc.currency,status:"earned"});
   }
   if(event.type==="creator_revenue.paid"){
-   if(!event.creatorId||!event.sourceEventId||!Number.isSafeInteger(event.grossMinor)||!Number.isSafeInteger(event.platformFeeBps)||!event.currency)return json({error:"Creator, source event, gross amount, fee and currency are required."},400);
+   if(!event.creatorId||!event.sourceEventId||!event.paymentReference||!event.buyerId||!Number.isSafeInteger(event.grossMinor)||!Number.isSafeInteger(event.platformFeeBps)||!event.currency)return json({error:"Creator, buyer, paid payment reference, source event, gross amount, fee and currency are required."},400);
+   const payment=await db.from("fresh_commerce_payments").select("owner_id,amount_minor,currency,status").eq("provider_payment_id",event.paymentReference).maybeSingle();
+   if(payment.error)throw payment.error;if(!payment.data||payment.data.owner_id!==event.buyerId||!["paid","settled"].includes(payment.data.status)||Number(payment.data.amount_minor)!==event.grossMinor||payment.data.currency!==event.currency)return json({error:"Creator earnings require a matching verified paid payment."},403);
    const calc=calculateFreshCreatorEarning({grossMinor:event.grossMinor,platformFeeBps:event.platformFeeBps,currency:event.currency});
    const r=await db.from("fresh_creator_earnings").insert({creator_id:event.creatorId,source_event_id:event.sourceEventId,gross_minor:calc.grossMinor,platform_fee_minor:calc.platformFeeMinor,net_minor:calc.creatorNetMinor,currency:calc.currency,status:"earned",idempotency_key:event.eventId});
    if(r.error&&r.error.code!=="23505")throw r.error;return json({ok:true,recorded:!r.error,kind:event.type,creatorNetMinor:calc.creatorNetMinor,currency:calc.currency,status:"earned"});
