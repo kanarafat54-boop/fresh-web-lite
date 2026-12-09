@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { createVercelNodeHandler } from "../../src/server/vercelNodeAdapter.js";
 import "../../src/core/ara6/defaultTools.js";
@@ -158,6 +158,26 @@ export async function POST(req: Request): Promise<Response> {
             p_summary: { approvalSource: "explicit-user-confirmation", approvalVersion: 1 },
           });
           return !receipt.error && typeof receipt.data === "string";
+        },
+        reserveOperationIntent: async record => {
+          const reserved = await admin.rpc("reserve_fresh_action_operation_intent", {
+            p_id: record.operationIntentId, p_user_id: record.userId,
+            p_request_id: record.requestId, p_task_id: record.taskId,
+            p_tool_id: record.toolId, p_action_name: record.action,
+            p_payload_digest: record.payloadDigest, p_idempotency_key_hash: record.idempotencyKeyHash,
+          });
+          return !reserved.error && reserved.data === true;
+        },
+        resolveOperationIntent: async record => {
+          const event = createFreshActionExecutionReceiptEvent(record.result);
+          const resolved = await admin.rpc("resolve_fresh_action_operation_intent", {
+            p_id: record.operationIntentId,
+            p_state: record.result.status === "completed" ? "completed" : "reconciliation-required",
+            p_output_digest: record.result.status === "completed" ? event.outputDigest : null,
+            p_provider_reference: event.providerReference,
+            p_authoritative_confirmation: false,
+          });
+          return !resolved.error && resolved.data === true;
         },
         recordResult: async record => {
           const event = createFreshActionExecutionReceiptEvent(record.result);
