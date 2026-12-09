@@ -90,6 +90,9 @@ export async function POST(req:Request):Promise<Response>{
   if(body.operation==="list_plans"){
    const r=await db.from("fresh_commerce_plans").select("id,plan_kind,name,currency,price_minor,interval_unit,included_requests,included_bytes,active").eq("active",true).order("created_at",{ascending:false}).limit(100);if(r.error)throw r.error;return json({ok:true,plans:r.data??[]});
   }
+  if(body.operation==="my_plans"){
+   const r=await db.from("fresh_commerce_plans").select("id,plan_kind,name,currency,price_minor,interval_unit,included_requests,included_bytes,active,created_at").eq("owner_id",user.id).order("created_at",{ascending:false}).limit(100);if(r.error)throw r.error;return json({ok:true,plans:r.data??[]});
+  }
   if(body.operation==="my_subscriptions"){
    const r=await db.from("fresh_commerce_subscriptions").select("id,plan_id,status,period_start,period_end,created_at,updated_at").eq("owner_id",user.id).order("created_at",{ascending:false}).limit(100);if(r.error)throw r.error;return json({ok:true,subscriptions:r.data??[]});
   }
