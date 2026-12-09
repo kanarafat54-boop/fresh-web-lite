@@ -67,7 +67,7 @@ export async function POST(req:Request):Promise<Response>{
     db.from("fresh_commerce_invoices").select("id,buyer_id,amount_minor,currency,status,verified").eq("id",subscription.data.invoice_id).maybeSingle()
    ]);
    if(plan.error)throw plan.error;if(payment.error)throw payment.error;if(invoice.error)throw invoice.error;
-   if(!plan.data||!payment.data||!invoice.data||payment.data.owner_id!==subscription.data.owner_id||payment.data.provider!==event.provider||payment.data.invoice_id!==invoice.data.id||payment.data.status!=="settled"||payment.data.verified!==true)return json({error:"Subscription activation requires a matching verified settled payment and invoice."},403);
+   if(!plan.data||!payment.data||!invoice.data||payment.data.owner_id!==subscription.data.owner_id||payment.data.provider!==event.provider||payment.data.invoice_id!==invoice.data.id||payment.data.status!=="settled"||payment.data.verified!==true||Number(payment.data.amount_minor)!==Number(invoice.data.amount_minor)||payment.data.currency!==invoice.data.currency||Number(invoice.data.amount_minor)!==Number(plan.data.price_minor)||invoice.data.currency!==plan.data.currency)return json({error:"Subscription activation requires a verified settled payment matching the exact invoice and published plan amount/currency."},403);
    if(subscription.data.status==="active"&&subscription.data.last_paid_invoice_id===invoice.data.id)return json({ok:true,status:"active",replayed:true});
    if(subscription.data.status!=="pending_payment")return json({error:"Subscription state changed before activation."},409);
    const metadata=(plan.data as any).metadata??{};
@@ -157,7 +157,7 @@ export async function POST(req:Request):Promise<Response>{
    if(r.error)throw r.error;return json({ok:true,payout:r.data});
   }
   if(event.type==="payment.reconciled"){
-   if(!event.provider||!event.invoiceId||!event.providerPaymentId)return json({error:"Provider, invoice ID and provider payment ID are required."},400);
+   if(!event.provider||!event.invoiceId||!event.providerPaymentId||!validEventId(event.eventId))return json({error:"Provider, invoice ID, provider payment ID and event ID are required."},400);
    const [invoice,payment]=await Promise.all([
     db.from("fresh_commerce_invoices").select("id,amount_minor,currency,status,verified").eq("id",event.invoiceId).maybeSingle(),
     db.from("fresh_commerce_payments").select("id,invoice_id,amount_minor,currency,status,verified,settled_at").eq("provider",event.provider).eq("provider_payment_id",event.providerPaymentId).maybeSingle()
