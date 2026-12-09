@@ -17,4 +17,6 @@ assert.equal(evaluateFreshRefund({paidAmountMinor:1000,requestedAmountMinor:1500
 const s=summarizeFreshEarnings([{currency:"UGX",amountMinor:500,status:"quoted"},{currency:"UGX",amountMinor:400,status:"settled"}]);assert.equal(s[0].verifiedBusinessIncomeMinor,400);
 const paid=summarizeFreshEarnings([{currency:"UGX",amountMinor:250,status:"paid"},{currency:"UGX",amountMinor:400,status:"settled"}]);
 assert.equal(paid[0].verifiedBusinessIncomeMinor,650);
+const reversed=summarizeFreshEarnings([{currency:"UGX",amountMinor:500,status:"paid"},{currency:"UGX",amountMinor:600,status:"reversed"}]);
+assert.equal(reversed[0].verifiedBusinessIncomeMinor,-100);
 console.log("Fresh commerce domain tests: PASS");
