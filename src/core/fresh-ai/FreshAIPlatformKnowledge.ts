@@ -25,6 +25,7 @@ const toEvidence = (rows: Row[]): Evidence[] => {
       confidence: Number.isFinite(Number(x.confidence)) ? Number(x.confidence) : 0.9,
       freshnessStatus: status.status,
       freshnessReasons: status.reasons,
+      sourceVersion: typeof status.sourceVersion === "string" ? status.sourceVersion : undefined,
       observedAt: status.sourceTime ?? undefined,
     } as Evidence];
   });
