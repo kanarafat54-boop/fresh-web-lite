@@ -233,6 +233,7 @@ The following implementation is being developed on the feat/fresh-ai-native-syst
 - Provider-signed payment events advance invoices and linked usage from paid to settled. Usage cannot be marked paid through an unlinked usage-only event.
 - Refund and payout settlement use provider references and exact amount/currency matching.
 - Payout eligibility is calculated atomically against earned balances, existing reservations, reviewed identity/compliance status, and the configured minimum. A request is not a payout.
+- Payout requests distinguish submitted, paid, and settled states. Provider settlement is replay-safe; held requests await review but do not reserve available balances. Payout history exposes provider references and settlement timestamps.
 - Earnings reporting separates quoted, measured, invoiced, paid, settled, and refunded amounts, keeps currencies separate, paginates ledger reads, and reports when a configured read cap makes a report incomplete.
 
 ### Live-operation gates
