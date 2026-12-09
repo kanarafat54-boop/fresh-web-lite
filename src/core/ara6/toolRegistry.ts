@@ -25,11 +25,13 @@ const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, 
 });
 
 type ApprovalNonceConsumer = (args: { nonceHash: string; userId: string; toolId: string; action: string; payloadDigest: string; requestId: string; taskId: string; expiresAt: string }) => Promise<boolean>;
-type ApprovalReceiptRecord = { nonceHash: string; userId: string; toolId: string; action: string; payloadDigest: string; requestId: string; taskId: string; expiresAt: string };
+type ApprovalReceiptRecord = { nonceHash: string; userId: string; toolId: string; action: string; payloadDigest: string; requestId: string; taskId: string; expiresAt: string; operationIntentId: string; idempotencyKeyHash: string };
 type ApprovalReceiptWriter = {
   secret: string;
   consumeNonce: ApprovalNonceConsumer;
   recordAuthorized: (record: ApprovalReceiptRecord) => Promise<boolean>;
+  reserveOperationIntent: (record: ApprovalReceiptRecord) => Promise<boolean>;
+  resolveOperationIntent: (record: ApprovalReceiptRecord & { result: AraToolExecutionResult }) => Promise<boolean>;
   recordResult: (record: ApprovalReceiptRecord & { result: AraToolExecutionResult }) => Promise<boolean>;
 };
 
@@ -59,7 +61,7 @@ class ToolRegistry {
     }
     const inputValidation = validateFreshToolBoundaryInput({ action: input?.action, input: input?.input, policy: tool.inputPolicy });
     if (!inputValidation.valid) return this.reject(toolId, context, "Tool input policy refused execution: " + inputValidation.reason);
-    if (!approval || typeof approval.secret !== "string" || typeof approval.consumeNonce !== "function" || typeof approval.recordAuthorized !== "function" || typeof approval.recordResult !== "function") {
+    if (!approval || typeof approval.secret !== "string" || typeof approval.consumeNonce !== "function" || typeof approval.recordAuthorized !== "function" || typeof approval.reserveOperationIntent !== "function" || typeof approval.resolveOperationIntent !== "function" || typeof approval.recordResult !== "function") {
       return this.reject(toolId, context, "A server signing secret and durable one-time nonce consumer are required.");
     }
     const verification = await verifyAndConsumeFreshActionApproval({
@@ -78,10 +80,18 @@ class ToolRegistry {
       requestId: context.requestId,
       taskId: context.taskId,
       expiresAt: verification.expiresAt!,
+      operationIntentId: crypto.randomUUID(),
+      idempotencyKeyHash: await (async () => {
+        const { createHash } = await import("node:crypto");
+        return createHash("sha256").update(context.idempotencyKey!, "utf8").digest("hex");
+      })(),
     };
     let authorizationRecorded = false;
     try { authorizationRecorded = await approval.recordAuthorized(receiptRecord); } catch { authorizationRecorded = false; }
     if (!authorizationRecorded) return this.reject(toolId, context, "Durable authorization evidence could not be recorded; the side-effect handler was not invoked.");
+    let operationReserved = false;
+    try { operationReserved = await approval.reserveOperationIntent(receiptRecord); } catch { operationReserved = false; }
+    if (!operationReserved) return this.reject(toolId, context, "A matching operation intent already exists or durable reservation failed. The side-effect handler was not invoked; reconcile the existing intent before any new approval.");
     const executed = await this.run(toolId, input, context, true);
     const authorizedEvidence = {
       id: "execution-receipt-authorization-recorded",
@@ -89,19 +99,24 @@ class ToolRegistry {
       summary: "A durable authorization receipt was appended after exact approval verification and one-time nonce consumption.",
     };
     const result = { ...executed, evidence: [...(executed.evidence ?? []), authorizedEvidence, ...(executed.status === "reconciliation-required" ? [{ id: "provider-reconciliation-required", kind: "safety-warning", summary: "The side-effect outcome is ambiguous. Do not retry or infer failure until the provider is queried using its authoritative reference or idempotency key." }] : [])] };
+    let intentResolved = false;
+    try { intentResolved = await approval.resolveOperationIntent({ ...receiptRecord, result }); } catch { intentResolved = false; }
+    const withIntentEvidence = { ...result, evidence: [...(result.evidence ?? []), ...(intentResolved
+      ? [{ id: "operation-intent-resolved", kind: "audit", summary: result.status === "completed" ? "The handler returned successfully; this does not independently prove provider settlement." : "The operation remains blocked pending provider-authoritative reconciliation." }]
+      : [{ id: "operation-intent-unresolved", kind: "safety-warning", summary: "Durable operation intent could not be resolved. Its reservation remains blocking; reconcile before retrying." }])] };
     let completionRecorded = false;
-    try { completionRecorded = await approval.recordResult({ ...receiptRecord, result }); } catch { completionRecorded = false; }
+    try { completionRecorded = await approval.recordResult({ ...receiptRecord, result: withIntentEvidence }); } catch { completionRecorded = false; }
     if (!completionRecorded) return {
-      ...result,
-      evidence: [...(result.evidence ?? []), {
+      ...withIntentEvidence,
+      evidence: [...(withIntentEvidence.evidence ?? []), {
         id: "execution-receipt-completion-unrecorded",
         kind: "audit-warning",
         summary: "The handler outcome could not be appended to the execution receipt ledger. The authorization event remains recorded; reconcile the provider effect before retrying.",
       }],
     };
     return {
-      ...result,
-      evidence: [...(result.evidence ?? []), {
+      ...withIntentEvidence,
+      evidence: [...(withIntentEvidence.evidence ?? []), {
         id: "execution-receipt-completion-recorded",
         kind: "audit",
         summary: "The handler outcome was appended to the execution receipt ledger.",
