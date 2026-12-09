@@ -33,7 +33,7 @@ $psql -c "\\copy ev from '$tmp' csv"
 
 result="$($psql <<'SQL'
 with r as (
-  select (select min(x.ord) from (select s.content, row_number() over () as ord from public.search_fresh_platform_knowledge(ev.q, 4) s) x where x.content = ev.ref) as pos
+  select (select min(x.ord) from (select s.content, row_number() over (order by s.rank desc, s.title, s.id) as ord from public.search_fresh_platform_knowledge(ev.q, 4) s) x where x.content = ev.ref) as pos
   from ev)
 select count(*)||'|'||round(avg((pos = 1)::int), 3)||'|'||round(avg((pos is not null)::int), 3) from r;
 SQL
