@@ -41,7 +41,7 @@ jobs:
       - name: Fresh AI knowledge version ledger tests
         run: npm run test:fresh-knowledge-version-ledger
       - name: Fresh training mix label-integrity and split-group tests
-        run: python -m unittest training.test_build_training_mix -v
+        run: python -m unittest discover -s training -p 'test_build_training_mix.py' -v
       - name: Fresh AI shared specialist engine fabric
         run: npm run test:fresh-ai-engine-fabric
       - name: Fresh AI cognitive diversity routing
