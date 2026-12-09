@@ -37,12 +37,12 @@ create table if not exists public.fresh_commission_entries (
  id uuid primary key default gen_random_uuid(), seller_id uuid not null references auth.users(id), buyer_id uuid references auth.users(id),
  source_order_id text not null, gross_minor bigint not null check(gross_minor>=0), commission_bps integer not null check(commission_bps between 0 and 10000),
  commission_minor bigint not null check(commission_minor>=0), currency char(3) not null,
- status text not null check(status in ('pending_payment','earned','reversed','paid','settled')), idempotency_key text not null unique, created_at timestamptz not null default now()
+ status text not null check(status in ('pending_payment','earned','reversed','paid','settled')), idempotency_key text not null unique, created_at timestamptz not null default now(), unique(seller_id,source_order_id)
 );
 create table if not exists public.fresh_creator_earnings (
  id uuid primary key default gen_random_uuid(), creator_id uuid not null references auth.users(id), source_event_id text not null,
  gross_minor bigint not null check(gross_minor>=0), platform_fee_minor bigint not null check(platform_fee_minor>=0), net_minor bigint not null check(net_minor>=0),
- currency char(3) not null, status text not null check(status in ('pending_verification','earned','reversed','paid','settled')), idempotency_key text not null unique, created_at timestamptz not null default now()
+ currency char(3) not null, status text not null check(status in ('pending_verification','earned','reversed','paid','settled')), idempotency_key text not null unique, created_at timestamptz not null default now(), unique(creator_id,source_event_id)
 );
 create table if not exists public.fresh_partner_connections (
  id uuid primary key default gen_random_uuid(), owner_id uuid not null references auth.users(id) on delete restrict,
@@ -56,7 +56,7 @@ create table if not exists public.fresh_commerce_usage_events (
  service_kind text not null check(service_kind in ('api','bandwidth','storage','connectivity')), source_provider text not null,
  source_event_id text not null, quantity bigint not null check(quantity>=0), unit text not null, currency char(3), amount_minor bigint check(amount_minor>=0),
  status text not null check(status in ('measured','rated','invoiced','paid','settled','disputed','reversed')),
- occurred_at timestamptz not null, idempotency_key text not null unique, metadata jsonb not null default '{}'::jsonb, created_at timestamptz not null default now()
+ occurred_at timestamptz not null, idempotency_key text not null unique, metadata jsonb not null default '{}'::jsonb, created_at timestamptz not null default now(), unique(source_provider,source_event_id)
 );
 create table if not exists public.fresh_commerce_payments (
  id uuid primary key default gen_random_uuid(), owner_id uuid not null references auth.users(id) on delete restrict,
@@ -84,6 +84,31 @@ create table if not exists public.fresh_payout_requests (
  currency char(3) not null, status text not null check(status in ('requested','eligible','held','submitted','paid','rejected','failed')),
  eligibility_snapshot jsonb not null default '{}'::jsonb, idempotency_key text not null unique, created_at timestamptz not null default now(), updated_at timestamptz not null default now()
 );
+create or replace function public.request_fresh_refund(
+ p_user_id uuid,p_payment_reference text,p_amount_minor bigint,p_currency text,p_reason text,p_idempotency_key text,p_window_days integer
+) returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
+declare payment_row public.fresh_commerce_payments%rowtype; pending_minor bigint; remaining_minor bigint; within_window boolean; eligible boolean; new_status text; refund_id uuid;
+begin
+ if p_amount_minor <= 0 or p_window_days < 1 then raise exception 'Invalid refund amount or policy window'; end if;
+ select * into payment_row from public.fresh_commerce_payments where owner_id=p_user_id and provider_payment_id=p_payment_reference for update;
+ if not found then raise exception 'Verified payment not found for this account'; end if;
+ if payment_row.currency <> p_currency then raise exception 'Refund currency differs from original payment'; end if;
+ select coalesce(sum(amount_minor),0) into pending_minor from public.fresh_refund_requests
+  where requester_id=p_user_id and payment_reference=p_payment_reference and status in ('requested','eligible','submitted_to_provider');
+ remaining_minor := payment_row.amount_minor - payment_row.refunded_minor - pending_minor;
+ if p_amount_minor > remaining_minor then raise exception 'Requested refund exceeds the remaining refundable amount'; end if;
+ within_window := payment_row.paid_at is not null and now() <= payment_row.paid_at + make_interval(days => p_window_days);
+ eligible := payment_row.status in ('paid','settled','partially_refunded') and within_window;
+ new_status := case when eligible then 'eligible' else 'requested' end;
+ insert into public.fresh_refund_requests(requester_id,payment_reference,amount_minor,currency,reason,status,metadata,idempotency_key)
+ values(p_user_id,p_payment_reference,p_amount_minor,p_currency,left(p_reason,1000),new_status,
+ jsonb_build_object('withinPolicyWindow',within_window,'paymentStatus',payment_row.status,'maximumRefundMinor',remaining_minor),p_idempotency_key)
+ returning id into refund_id;
+ return jsonb_build_object('id',refund_id,'status',new_status,'eligible',eligible,'maximumRefundMinor',remaining_minor);
+end $;
+revoke all on function public.request_fresh_refund(uuid,text,bigint,text,text,text,integer) from public,anon,authenticated;
+grant execute on function public.request_fresh_refund(uuid,text,bigint,text,text,text,integer) to service_role;
+
 create index if not exists fresh_subscriptions_owner_status_idx on public.fresh_commerce_subscriptions(owner_id,status);
 create index if not exists fresh_usage_owner_time_idx on public.fresh_commerce_usage_events(owner_id,occurred_at desc);
 create index if not exists fresh_creator_earnings_status_idx on public.fresh_creator_earnings(creator_id,status);
