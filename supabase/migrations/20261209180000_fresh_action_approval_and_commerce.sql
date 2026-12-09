@@ -231,9 +231,10 @@ create table if not exists public.fresh_commerce_usage_events (
  source_event_id text not null,
  quantity bigint not null check(quantity>=0),
  unit text not null,
+ invoice_id uuid references public.fresh_commerce_invoices(id),
  currency char(3),
  amount_minor bigint check(amount_minor>=0),
- status text not null check(status in ('measured','rated','invoiced','paid','settled','disputed','reversed')),
+ status text not null check(status in ('measured','rated','included','invoiced','paid','settled','disputed','reversed')),
  occurred_at timestamptz not null,
  idempotency_key text not null,
  metadata jsonb not null default '{}'::jsonb,
@@ -241,6 +242,110 @@ create table if not exists public.fresh_commerce_usage_events (
  unique(idempotency_key),
  unique(source_provider,source_event_id)
 );
+alter table public.fresh_commerce_usage_events add column if not exists invoice_id uuid references public.fresh_commerce_invoices(id);
+alter table public.fresh_commerce_usage_events drop constraint if exists fresh_commerce_usage_events_status_check;
+alter table public.fresh_commerce_usage_events add constraint fresh_commerce_usage_events_status_check check(status in ('measured','rated','included','invoiced','paid','settled','disputed','reversed'));
+
+create or replace function public.create_fresh_usage_invoice(
+ p_owner_id uuid,p_plan_id uuid,p_service_kind text,p_from timestamptz,p_to timestamptz,p_idempotency_key text
+) returns jsonb
+language plpgsql security definer set search_path=pg_catalog,public
+as $usage_invoice$
+declare
+ plan_row record;
+ invoice_row public.fresh_commerce_invoices%rowtype;
+ usage_row record;
+ total_quantity numeric:=0;
+ included_quantity numeric:=0;
+ price_rate numeric:=0;
+ divisor numeric:=1;
+ before_billable numeric;
+ after_billable numeric;
+ before_minor numeric;
+ after_minor numeric;
+ event_amount bigint;
+ total_minor numeric:=0;
+ event_count integer:=0;
+ new_invoice_id uuid;
+begin
+ if p_owner_id is null or p_plan_id is null or p_service_kind not in ('api','bandwidth','storage','connectivity')
+    or p_from is null or p_to is null or p_to<=p_from
+    or p_idempotency_key is null or length(p_idempotency_key)<8 or length(p_idempotency_key)>128 then
+  raise exception 'Invalid usage invoice owner, plan, service, period or idempotency key';
+ end if;
+ select * into invoice_row from public.fresh_commerce_invoices
+  where buyer_id=p_owner_id and idempotency_key=p_idempotency_key for update;
+ if found then
+  return jsonb_build_object('status','existing_invoice','invoiceId',invoice_row.id,'amountMinor',invoice_row.amount_minor,'currency',invoice_row.currency,'invoiceStatus',invoice_row.status);
+ end if;
+ select p.id,p.owner_id,p.plan_kind,p.active,p.currency,p.included_requests,p.included_bytes,
+        coalesce(p.price_minor_per_1000_requests,0) as api_rate,
+        coalesce(nullif(p.metadata->>'priceMinorPerGiB','')::numeric,0) as byte_rate
+ into plan_row
+ from public.fresh_commerce_plans p where p.id=p_plan_id for share;
+ if not found or plan_row.active is not true or plan_row.owner_id=p_owner_id then
+  raise exception 'An active plan owned by a different seller is required';
+ end if;
+ if p_service_kind='api' then
+  if plan_row.plan_kind<>'api_usage' then raise exception 'API usage requires an API usage plan'; end if;
+  included_quantity:=plan_row.included_requests;
+  price_rate:=plan_row.api_rate;
+  divisor:=1000;
+ else
+  if plan_row.plan_kind<>'bandwidth' then raise exception 'Bandwidth, connectivity and storage usage require a bandwidth package'; end if;
+  included_quantity:=plan_row.included_bytes;
+  price_rate:=plan_row.byte_rate;
+  divisor:=1073741824;
+ end if;
+ if not exists(select 1 from public.fresh_commerce_subscriptions s
+   where s.owner_id=p_owner_id and s.plan_id=p_plan_id and s.status='active'
+   and (s.current_period_end is null or s.current_period_end>now())) then
+  raise exception 'An active paid subscription for this usage plan is required';
+ end if;
+ for usage_row in
+  select u.id,u.quantity,u.unit from public.fresh_commerce_usage_events u
+  where u.owner_id=p_owner_id and u.service_kind=p_service_kind
+    and u.occurred_at>=p_from and u.occurred_at<p_to
+    and u.status in ('measured','rated') and u.invoice_id is null
+  order by u.occurred_at,u.id for update
+ loop
+  if p_service_kind='api' and usage_row.unit not in ('request','api_request') then
+   raise exception 'API usage event has an incompatible unit';
+  elsif p_service_kind<>'api' and usage_row.unit not in ('byte','bandwidth_byte','storage_byte') then
+   raise exception 'Byte usage event has an incompatible unit';
+  end if;
+  before_billable:=greatest(total_quantity-included_quantity,0);
+  after_billable:=greatest(total_quantity+usage_row.quantity-included_quantity,0);
+  before_minor:=ceil(before_billable*price_rate/divisor);
+  after_minor:=ceil(after_billable*price_rate/divisor);
+  event_amount:=(after_minor-before_minor)::bigint;
+  update public.fresh_commerce_usage_events
+   set status=case when event_amount=0 then 'included' else 'rated' end,
+       amount_minor=event_amount,currency=plan_row.currency
+   where id=usage_row.id;
+  total_quantity:=total_quantity+usage_row.quantity;
+  total_minor:=total_minor+event_amount;
+  event_count:=event_count+1;
+ end loop;
+ if event_count=0 then raise exception 'No unbilled usage events exist in the selected period'; end if;
+ if total_minor=0 then
+  return jsonb_build_object('status','included_no_charge','usageEventCount',event_count,'amountMinor',0,'currency',plan_row.currency);
+ end if;
+ if total_minor>9223372036854775807 then raise exception 'Usage invoice exceeds the supported amount range'; end if;
+ insert into public.fresh_commerce_invoices(seller_id,buyer_id,amount_minor,currency,description,status,verified,idempotency_key)
+ values(plan_row.owner_id,p_owner_id,total_minor::bigint,plan_row.currency,
+   'Fresh usage: '||p_service_kind||' ('||p_from::date||' to '||p_to::date||')','issued',false,p_idempotency_key)
+ returning id into new_invoice_id;
+ update public.fresh_commerce_usage_events
+  set status='invoiced',invoice_id=new_invoice_id
+  where owner_id=p_owner_id and service_kind=p_service_kind
+    and occurred_at>=p_from and occurred_at<p_to
+    and status='rated' and invoice_id is null;
+ return jsonb_build_object('status','invoiced','invoiceId',new_invoice_id,'amountMinor',total_minor,'currency',plan_row.currency,'usageEventCount',event_count);
+end;
+$usage_invoice$;
+revoke all on function public.create_fresh_usage_invoice(uuid,uuid,text,timestamptz,timestamptz,text) from public,anon,authenticated;
+grant execute on function public.create_fresh_usage_invoice(uuid,uuid,text,timestamptz,timestamptz,text) to service_role;
 
 create table if not exists public.fresh_bandwidth_nodes (
  id uuid primary key default gen_random_uuid(),
