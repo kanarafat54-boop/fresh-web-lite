@@ -107,12 +107,12 @@ async function perform(db:any,userId:string,action:string,x:Record<string,unknow
    const minimum=Number(process.env.FRESH_MINIMUM_PAYOUT_MINOR);if(!Number.isSafeInteger(minimum)||minimum<1)throw new Error("Minimum payout policy is not configured.");
    const [creator,seller,bandwidth,payouts]=await Promise.all([
     db.from("fresh_creator_earnings").select("id,net_minor,currency,status").eq("creator_id",userId).in("status",["settled","paid","earned","pending_verification"]),
-    db.from("fresh_commission_entries").select("id,commission_minor,currency,status").eq("seller_id",userId).in("status",["settled","paid","earned","pending_payment"]),
+    db.from("fresh_commission_entries").select("id,seller_net_minor,currency,status").eq("seller_id",userId).in("status",["settled","paid","earned","pending_payment"]),
     db.from("fresh_bandwidth_contributor_earnings").select("id,contributor_minor,currency,status").eq("owner_id",userId).in("status",["settled","paid","earned"]),
     db.from("fresh_payout_requests").select("amount_minor,currency,status").eq("payee_id",userId).in("status",["requested","eligible","held","submitted","paid"]),
    ]);
    if(creator.error)throw creator.error;if(seller.error)throw seller.error;if(bandwidth.error)throw bandwidth.error;if(payouts.error)throw payouts.error;
-   const eligibilityRows=[...(creator.data??[]).map((z:any)=>({id:z.id,creatorId:userId,amountMinor:Number(z.net_minor),currency:z.currency,status:z.status,settlementVerified:z.status==="settled"})),...(seller.data??[]).map((z:any)=>({id:z.id,creatorId:userId,amountMinor:Number(z.commission_minor),currency:z.currency,status:z.status,settlementVerified:z.status==="settled"})),...(bandwidth.data??[]).map((z:any)=>({id:z.id,creatorId:userId,amountMinor:Number(z.contributor_minor),currency:z.currency,status:z.status,settlementVerified:z.status==="settled"}))];
+   const eligibilityRows=[...(creator.data??[]).map((z:any)=>({id:z.id,creatorId:userId,amountMinor:Number(z.net_minor),currency:z.currency,status:z.status,settlementVerified:z.status==="settled"})),...(seller.data??[]).map((z:any)=>({id:z.id,creatorId:userId,amountMinor:Number(z.seller_net_minor),currency:z.currency,status:z.status,settlementVerified:z.status==="settled"})),...(bandwidth.data??[]).map((z:any)=>({id:z.id,creatorId:userId,amountMinor:Number(z.contributor_minor),currency:z.currency,status:z.status,settlementVerified:z.status==="settled"}))];
    const eligibility=evaluateFreshPayoutEligibility({creatorId:userId,earnings:eligibilityRows,accountVerified:false,complianceClear:false,minimumPayoutMinor:minimum,currency:String(x.currency)});
    const reservedPayouts=(payouts.data??[]).filter((z:any)=>z.currency===x.currency&&["requested","eligible","held","submitted","paid"].includes(z.status)).reduce((n:number,z:any)=>n+Number(z.amount_minor),0);
    const availableMinor=Math.max(0,eligibility.amountMinor-reservedPayouts);
@@ -176,7 +176,7 @@ export async function POST(req:Request):Promise<Response>{
   }
   if(body.operation==="earnings"){
    const [commissions,creators,usage,bandwidth,payouts,invoices]=await Promise.all([
-    db.from("fresh_commission_entries").select("commission_minor,currency,status").eq("seller_id",user.id).limit(500),
+    db.from("fresh_commission_entries").select("seller_net_minor,currency,status").eq("seller_id",user.id).limit(500),
     db.from("fresh_creator_earnings").select("net_minor,currency,status").eq("creator_id",user.id).limit(500),
     db.from("fresh_commerce_usage_events").select("amount_minor,currency,status").eq("owner_id",user.id).limit(500),
     db.from("fresh_bandwidth_contributor_earnings").select("contributor_minor,currency,status").eq("owner_id",user.id).limit(500),
@@ -191,7 +191,7 @@ export async function POST(req:Request):Promise<Response>{
     const paymentRefs=payments.map((x:any)=>x.provider_payment_id);
     if(paymentRefs.length){const refunded=await db.from("fresh_refund_requests").select("amount_minor,currency,status,provider_refund_id").in("payment_reference",paymentRefs).limit(1000);if(refunded.error)throw refunded.error;refunds=refunded.data??[];}
    }
-   const rows=[...(commissions.data??[]).map((x:any)=>({amountMinor:Number(x.commission_minor),currency:x.currency,status:x.status==="paid"?"paid":x.status==="settled"?"settled":x.status==="reversed"?"reversed":x.status==="earned"?"measured":"quoted"})),...(creators.data??[]).map((x:any)=>({amountMinor:Number(x.net_minor),currency:x.currency,status:x.status==="paid"?"paid":x.status==="settled"?"settled":x.status==="reversed"?"reversed":x.status==="earned"?"measured":"quoted"})),...(usage.data??[]).filter((x:any)=>x.amount_minor!==null&&x.currency).map((x:any)=>({amountMinor:Number(x.amount_minor),currency:x.currency,status:x.status==="paid"?"paid":x.status==="settled"?"settled":x.status==="reversed"?"reversed":"measured"})),...(bandwidth.data??[]).map((x:any)=>({amountMinor:Number(x.contributor_minor),currency:x.currency,status:x.status}))];
+   const rows=[...(commissions.data??[]).map((x:any)=>({amountMinor:Number(x.seller_net_minor),currency:x.currency,status:x.status==="paid"?"paid":x.status==="settled"?"settled":x.status==="reversed"?"reversed":x.status==="earned"?"earned":"quoted"})),...(creators.data??[]).map((x:any)=>({amountMinor:Number(x.net_minor),currency:x.currency,status:x.status==="paid"?"paid":x.status==="settled"?"settled":x.status==="reversed"?"reversed":x.status==="earned"?"measured":"quoted"})),...(usage.data??[]).filter((x:any)=>x.amount_minor!==null&&x.currency).map((x:any)=>({amountMinor:Number(x.amount_minor),currency:x.currency,status:x.status==="paid"?"paid":x.status==="settled"?"settled":x.status==="reversed"?"reversed":"measured"})),...(bandwidth.data??[]).map((x:any)=>({amountMinor:Number(x.contributor_minor),currency:x.currency,status:x.status}))];
    const earnings=summarizeFreshEarnings(rows);
    const report=buildFreshEarningsReport({
     invoices:(invoices.data??[]).map((x:any)=>({id:x.id,amountMinor:Number(x.amount_minor),currency:x.currency,status:x.status,verified:x.verified})),
