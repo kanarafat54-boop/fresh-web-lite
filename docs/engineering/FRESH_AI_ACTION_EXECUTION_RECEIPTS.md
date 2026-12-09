@@ -27,6 +27,10 @@ This is application-level append-only evidence, not a cryptographic hash chain o
 
 Agent handoff envelopes expose upstream source text as bounded `excerpt` fields. A downstream agent boundary must accept both `text` and `excerpt`; otherwise a second handoff can silently replace inherited source excerpts with empty strings. The feature branch now preserves that representation in the shared envelope helper and agent runtime, with a regression assertion in the trust-propagation test. This preserves provenance markers and excerpts; it does not make the underlying content trustworthy or neutralize instructions embedded in it.
 
+## Timeout and crash ambiguity
+
+A timeout or cancellation after a live side-effect handler has started is not proof that the provider rejected the operation. The handler may ignore cancellation or the network response may be lost after the provider commits. The registry now returns `reconciliation-required` for this case, marks the result non-retryable, records an explicit safety warning in the completion receipt, and directs callers to reconcile provider-authoritative state before retrying. This is a fail-closed classification, not automatic provider reconciliation: an operation without a provider reference may require lookup by the stable provider idempotency key or operator review. The current receipt records the ambiguous outcome but does not yet provide a durable provider-specific reconciliation worker or a global idempotency lock.
+
 ## Validation still required
 
 - Run the dedicated receipt test, action approval tests, route contract tests, typecheck and build in CI.
