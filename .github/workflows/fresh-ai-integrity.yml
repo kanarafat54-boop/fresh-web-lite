@@ -62,6 +62,8 @@ jobs:
         run: npm run test:fresh-commerce-approval-route
       - name: Fresh ARA6 server approval route contract tests
         run: npm run test:fresh-ara6-approval-route
+      - name: Fresh action approval confirmation UI tests
+        run: npm run test:fresh-action-approval-ui
       - name: Fresh revenue and bandwidth metering tests
         run: npm run test:fresh-revenue-engine
       - name: Fresh commerce business-domain tests
