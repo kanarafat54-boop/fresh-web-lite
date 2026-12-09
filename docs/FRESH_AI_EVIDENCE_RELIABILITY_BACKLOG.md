@@ -48,6 +48,21 @@ Scores from one surface must not be presented as proof of the other. A retrieval
 - Revenue measurements are explicitly marked measured_not_settled, not ledger-posted and not spendable. No provider settlement, payment, Treasury write, or production pricing is implied.
 - These primitives support two bandwidth business paths: partner connectivity/data bundles, and cloud/API/storage usage allowances. Actual pricing, partner contracts, provider metering and customer billing remain to be integrated and approved.
 
+## FA-R10 action-bound approval implementation
+
+- Added authenticated `POST /api/ara6/actions` prepare/execute boundary. Prepare requires a real Supabase Auth user, an enabled tool marked both `sideEffect` and `requiresApproval`, and a role-profile authorization.
+- Signed approval binds exact canonical JSON payload, authenticated user, tool ID, action, request ID, task ID, five-minute maximum expiry and random nonce.
+- Execution rechecks the exact action and atomically consumes the nonce through `consume_fresh_action_approval_nonce` before the registry may call the handler. Ordinary registry execution cannot set the internal verified path.
+- Added feature-branch migration `20261209180000_fresh_action_approval_and_commerce.sql`. It is **not applied**. Until the approval table/RPC and server secret `FRESH_ACTION_APPROVAL_SECRET` are configured, the endpoint fails closed and no side-effect handler can run.
+- This does not yet wire approval tokens through every Fresh AI prompt/agent orchestration path; those paths remain fail-closed for side effects.
+
+## Revenue and commerce domain foundations
+
+- Added plan/subscription lifecycle primitives, seller commission calculations, creator earnings, API usage plan definitions, bandwidth/connectivity/storage package definitions, payout eligibility, refund eligibility, payment reconciliation classification and currency-separated earnings summaries.
+- Added HTTPS-only partner adapter contracts for bundle quote/provision, usage reads, settlement reconciliation and refund requests. No provider is configured and no live carrier/billing API is called.
+- Added feature-branch migration for commerce plans, subscriptions, commissions, creator earnings, metered usage, reconciliation, refunds and payouts. It is not applied to production.
+- Business event statuses remain distinct: quote, measured, paid and settled. Only settled amounts count as verified business income in the summary helper.
+
 ## Retrieval architecture audit (PR #335 head audit)
 
 The application retrieval path was inspected at the current PR head:
