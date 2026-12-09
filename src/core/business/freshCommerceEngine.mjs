@@ -136,20 +136,33 @@ export function buildFreshEarningsReport({ invoices = [], payments = [], usage =
   const paidInvoices = invoices.filter(x => x.status === "paid" && x.verified === true);
   const settledPayments = payments.filter(x => x.status === "settled" && x.verified === true);
   const settledRefunds = refunds.filter(x => x.status === "refunded" && x.verified === true);
-  const sum = rows => rows.reduce((n, x) => n + safeInt(x.amountMinor, "Report amount"), 0);
-  const invoiceCurrencies = [...new Set(paidInvoices.map(x => x.currency))];
-  const settlementCurrencies = [...new Set(settledPayments.map(x => x.currency))];
+  const sum = rows => {
+    const total = rows.reduce((n, x) => n + BigInt(safeInt(x.amountMinor, "Report amount")), 0n);
+    return asSafeNumber(total, "Report total");
+  };
+  const totalsByCurrency = rows => Object.fromEntries([...new Set(rows.map(x => x.currency))].map(code => [code, sum(rows.filter(x => x.currency === code))]));
+  const paidInvoiceTotals = totalsByCurrency(paidInvoices);
+  const settledCashTotals = totalsByCurrency(settledPayments);
+  const refundTotals = totalsByCurrency(settledRefunds);
+  const netSettledCash = Object.fromEntries([...new Set([...Object.keys(settledCashTotals), ...Object.keys(refundTotals)])].map(code => [code, (settledCashTotals[code] ?? 0) - (refundTotals[code] ?? 0)]));
+  const usageStage = status => usage.filter(x => x.status === status);
   return {
     paidInvoiceCount: paidInvoices.length,
-    paidInvoiceTotalsByCurrency: Object.fromEntries(invoiceCurrencies.map(code => [code, sum(paidInvoices.filter(x => x.currency === code))])),
+    paidInvoiceTotalsByCurrency: paidInvoiceTotals,
     settledPaymentCount: settledPayments.length,
-    settledCashTotalsByCurrency: Object.fromEntries(settlementCurrencies.map(code => [code, sum(settledPayments.filter(x => x.currency === code))])),
-    settledRefundTotalsByCurrency: Object.fromEntries([...new Set(settledRefunds.map(x => x.currency))].map(code => [code, sum(settledRefunds.filter(x => x.currency === code))])),
-    quotedUsageCount: usage.filter(x => x.status === "quoted").length,
-    measuredUnbilledUsageCount: usage.filter(x => x.status === "measured_unbilled").length,
-    unsettledCreatorEarningsMinorByCurrency: Object.fromEntries([...new Set(earnings.filter(x => x.status !== "settled").map(x => x.currency))].map(code => [code, sum(earnings.filter(x => x.currency === code && x.status !== "settled"))])),
+    settledCashTotalsByCurrency: settledCashTotals,
+    settledRefundTotalsByCurrency: refundTotals,
+    netSettledCashTotalsByCurrency: netSettledCash,
+    quotedUsageCount: usageStage("quoted").length,
+    quotedUsageTotalsByCurrency: totalsByCurrency(usageStage("quoted")),
+    measuredUnbilledUsageCount: usageStage("measured_unbilled").length,
+    measuredUnbilledUsageTotalsByCurrency: totalsByCurrency(usageStage("measured_unbilled")),
+    invoicedUsageTotalsByCurrency: totalsByCurrency(usageStage("invoiced")),
+    paidUsageTotalsByCurrency: totalsByCurrency(usageStage("paid")),
+    settledUsageTotalsByCurrency: totalsByCurrency(usageStage("settled")),
+    unsettledCreatorEarningsMinorByCurrency: totalsByCurrency(earnings.filter(x => x.status !== "settled")),
     actualIncomeBasis: "verified_paid_invoices",
     spendableCashBasis: "verified_settled_payments_minus_verified_settled_refunds",
-    caveat: "Currency totals are kept separate. Paid invoices and settled payments are reported separately to prevent double-counting the same sale."
+    caveat: "Currency totals are kept separate. Paid invoices and settled payments are reported separately; the same sale must not be added twice."
   };
 }
