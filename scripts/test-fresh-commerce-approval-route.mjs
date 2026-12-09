@@ -21,6 +21,13 @@ assert.ok(execute.indexOf("verifyAndConsumeFreshActionApproval")<execute.indexOf
 assert.match(execute,/consume_fresh_action_approval_nonce/);
 assert.match(execute,/p_tool_id:record.toolId,p_action_name:record.action,p_payload_digest:record.payloadDigest/);
 assert.match(source,/"purchase_api_plan"/);
+assert.match(source,/"invoice_usage"/);
+assert.match(source,/create_fresh_usage_invoice/);
+assert.match(migration,/create_fresh_usage_invoice/);
+assert.match(migration,/invoice_id uuid references public\.fresh_commerce_invoices/);
+assert.match(events,/usagePaid=await db\.from\("fresh_commerce_usage_events"\)/);
+assert.match(events,/usageSettled=await db\.from\("fresh_commerce_usage_events"\)/);
+assert.match(events,/Usage payment states are derived only from matching verified invoice/);
 assert.match(source,/"request_partner_connection"/);
 assert.match(source,/status:"pending_verification"/);
 assert.match(source,/status:"draft"/);
