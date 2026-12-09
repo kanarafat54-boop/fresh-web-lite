@@ -2,7 +2,7 @@
 create table if not exists public.fresh_action_execution_receipts (
   id uuid primary key,
   event_type text not null check (event_type in ('authorized', 'completed')),
-  user_id uuid not null references auth.users(id) on delete restrict,
+  user_id uuid not null,
   request_id uuid not null,
   task_id uuid not null,
   tool_id text not null,
@@ -65,8 +65,16 @@ begin
   end if;
   if p_event_type = 'authorized' then
     if p_outcome <> 'authorized' or p_output_digest is not null or p_provider_reference is not null
-       or p_approval_expires_at <= now() then
-      raise exception 'invalid authorization receipt';
+       or p_approval_expires_at <= now()
+       or not exists (
+         select 1 from public.fresh_action_approval_nonces n
+         where n.nonce_hash = p_nonce_hash and n.user_id = p_user_id
+           and n.tool_id = p_tool_id and n.action_name = p_action_name
+           and n.payload_digest = p_payload_digest and n.request_id = p_request_id
+           and n.task_id = p_task_id and n.expires_at = p_approval_expires_at
+           and n.used_at is not null
+       ) then
+      raise exception 'authorization receipt requires a matching consumed approval nonce';
     end if;
   else
     if p_outcome not in ('completed', 'rejected', 'unavailable', 'failed', 'timed-out')
