@@ -15,6 +15,7 @@ assert.equal(evaluateFreshRefund({paidAmountMinor:1000,requestedAmountMinor:500,
 assert.equal(evaluateFreshRefund({paidAmountMinor:1000,requestedAmountMinor:500,paymentStatus:"settled",withinPolicyWindow:true}).eligible,true);
 assert.equal(evaluateFreshRefund({paidAmountMinor:1000,requestedAmountMinor:1500,paymentStatus:"paid",withinPolicyWindow:true}).eligible,false);
 const s=summarizeFreshEarnings([{currency:"UGX",amountMinor:500,status:"quoted"},{currency:"UGX",amountMinor:400,status:"settled"}]);assert.equal(s[0].verifiedBusinessIncomeMinor,400);
+const earned=summarizeFreshEarnings([{currency:"UGX",amountMinor:300,status:"earned"}]);assert.equal(earned[0].earnedMinor,300);assert.equal(earned[0].verifiedBusinessIncomeMinor,0);
 const paid=summarizeFreshEarnings([{currency:"UGX",amountMinor:250,status:"paid"},{currency:"UGX",amountMinor:400,status:"settled"}]);
 assert.equal(paid[0].verifiedBusinessIncomeMinor,650);
 const reversed=summarizeFreshEarnings([{currency:"UGX",amountMinor:500,status:"paid"},{currency:"UGX",amountMinor:600,status:"reversed"}]);
