@@ -31,6 +31,14 @@ Agent handoff envelopes expose upstream source text as bounded `excerpt` fields.
 
 A timeout or cancellation after a live side-effect handler has started is not proof that the provider rejected the operation. The handler may ignore cancellation or the network response may be lost after the provider commits. The registry now returns `reconciliation-required` for this case, marks the result non-retryable, records an explicit safety warning in the completion receipt, and directs callers to reconcile provider-authoritative state before retrying. This is a fail-closed classification, not automatic provider reconciliation: an operation without a provider reference may require lookup by the stable provider idempotency key or operator review. The current receipt records the ambiguous outcome but does not yet provide a durable provider-specific reconciliation worker or a global idempotency lock.
 
+## Durable operation-intent foundation
+
+The next feature migration adds a durable operation-intent record keyed by authenticated user, tool, action and a server-supplied hash of the stable idempotency key. The reservation RPC is atomic: only the first reservation returns success, so a repeated request using the same key cannot create a second intent. The stored record binds the operation to its request/task and exact payload digest.
+
+Intent states are deliberately conservative: `started`, `reconciliation-required`, `completed`, and `failed-confirmed-no-effect`. A failed/no-effect terminal state is accepted only with an explicit authoritative-confirmation flag. Resolution is limited to unresolved states; completed records require an output digest. The table has RLS enabled, no direct grants, and service-role-only RPCs.
+
+**Important limitation:** this migration is the durable storage contract, not yet an active execution gate. The current action endpoint/ToolRegistry has not yet been wired to reserve before invoking a provider handler or resolve the intent after provider reconciliation. Until that integration and provider-specific read-only reconciliation adapters are implemented and tested, the existing in-memory idempotency cache is not a cross-request or cross-instance duplicate-operation lock. Do not treat this migration alone as protection against duplicate provider effects.
+
 ## Validation still required
 
 - Run the dedicated receipt test, action approval tests, route contract tests, typecheck and build in CI.
