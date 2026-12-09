@@ -302,6 +302,12 @@ begin
    and (s.current_period_end is null or s.current_period_end>now())) then
   raise exception 'An active paid subscription for this usage plan is required';
  end if;
+ -- Preserve the included allowance across multiple incremental invoices in the same period.
+ select coalesce(sum(u.quantity),0) into total_quantity
+ from public.fresh_commerce_usage_events u
+ where u.owner_id=p_owner_id and u.service_kind=p_service_kind
+   and u.occurred_at>=p_from and u.occurred_at<p_to
+   and u.status in ('included','invoiced','paid','settled','disputed','reversed');
  for usage_row in
   select u.id,u.quantity,u.unit from public.fresh_commerce_usage_events u
   where u.owner_id=p_owner_id and u.service_kind=p_service_kind
