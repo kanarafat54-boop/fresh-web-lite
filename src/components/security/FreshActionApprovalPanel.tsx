@@ -36,12 +36,13 @@ export function FreshActionApprovalPanel({ accessToken, toolId, action, input, e
     setBusy(true); setError(null); setResult(null); setApproval(null); setPreview(null); setExpiresAt(null);
     try {
       const payload = await post({ operation: "prepare", toolId, action, input });
-      if (payload.confirmationRequired !== true || !payload.exactAction || typeof payload.requestId !== "string" || typeof payload.taskId !== "string") {
+      if (payload.confirmationRequired !== true || !payload.exactAction || typeof payload.requestId !== "string" || typeof payload.taskId !== "string" || typeof payload.expiresAt !== "string") {
         throw new Error("Server did not return a complete exact-action preview.");
       }
       setPreview(payload.exactAction);
       setRequestId(payload.requestId);
       setTaskId(payload.taskId);
+      setExpiresAt(payload.expiresAt);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not prepare action.");
     } finally { setBusy(false); }
@@ -67,7 +68,7 @@ export function FreshActionApprovalPanel({ accessToken, toolId, action, input, e
       onResult?.(executed.result ?? executed);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Action execution failed.");
-      setApproval(null);
+      setApproval(null); setPreview(null); setRequestId(null); setTaskId(null); setExpiresAt(null);
     } finally { setBusy(false); }
   }
 
