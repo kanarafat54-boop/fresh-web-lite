@@ -92,6 +92,8 @@ jobs:
         run: npm run test:fresh-retrieval-benchmark
       - name: Fresh offline retrieval baseline metrics
         run: npm run eval:fresh-retrieval-baseline
+      - name: Fresh same-corpus FTS, BM25 and rank-fusion comparison contract
+        run: npm run test:fresh-knowledge-retrieval-comparison
       - name: Fresh AI answer grounding regression
         run: npm run test:fresh-ai-answer-grounding
       - name: Fresh Unified inference contract
