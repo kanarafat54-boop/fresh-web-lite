@@ -1,5 +1,4 @@
 import { createClient } from "@supabase/supabase-js";
-import { createHmac } from "node:crypto";
 import { createVercelNodeHandler } from "../src/server/vercelNodeAdapter.js";
 import { calculateFreshCreatorEarning,calculateFreshSellerCommission,classifyFreshReconciliation } from "../src/core/revenue/freshCommerceEngine.mjs";
 import { verifyFreshCommerceEventSignature } from "../src/core/revenue/freshCommerceEventSecurity.mjs";
@@ -40,11 +39,12 @@ export async function POST(req:Request):Promise<Response>{
    return json({ok:true,kind:event.type,status:"settled"});
   }
   if(event.type==="usage.invoice.paid"||event.type==="usage.settled"){
-   if(!validEventId(event.usageEventId))return json({error:"usageEventId is required."},400);
+   if(!validEventId(event.usageEventId)||!Number.isSafeInteger(event.amountMinor)||event.amountMinor<0||typeof event.currency!=="string"||!/^[A-Z]{3}$/.test(event.currency))return json({error:"usageEventId, non-negative amountMinor and currency are required."},400);
    const r=await db.from("fresh_commerce_usage_events").update({status:event.type==="usage.invoice.paid"?"paid":"settled",amount_minor:event.amountMinor,currency:event.currency}).eq("idempotency_key",event.usageEventId).in("status",event.type==="usage.invoice.paid"?["measured","rated","invoiced"]:["paid"]).select("id").maybeSingle();
    if(r.error)throw r.error;if(!r.data)return json({error:"Usage event not found in an eligible prior state."},404);return json({ok:true,status:event.type==="usage.invoice.paid"?"paid":"settled"});
   }
   if(event.type==="payment.reconciled"){
+   if(!event.provider||!event.localReference||!event.providerReference||!Number.isSafeInteger(event.localAmountMinor)||!Number.isSafeInteger(event.providerAmountMinor)||!event.localCurrency||!event.providerCurrency||!event.localStatus||!event.providerStatus)return json({error:"Provider, references, amounts, currencies and statuses are required."},400);
    const result=classifyFreshReconciliation({localReference:event.localReference,providerReference:event.providerReference,localAmountMinor:event.localAmountMinor,providerAmountMinor:event.providerAmountMinor,localCurrency:event.localCurrency,providerCurrency:event.providerCurrency,localStatus:event.localStatus,providerStatus:event.providerStatus});
    const r=await db.from("fresh_payment_reconciliation").insert({provider:event.provider,provider_event_id:event.eventId,local_reference:event.localReference??null,amount_minor:event.providerAmountMinor,currency:event.providerCurrency,provider_status:event.providerStatus,local_status:event.localStatus,result,idempotency_key:event.eventId,details:event.details??{}});
    if(r.error&&r.error.code!=="23505")throw r.error;return json({ok:true,reconciliation:result});
