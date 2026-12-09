@@ -2,6 +2,7 @@ import type { AraAgent, AgentExecutionResult, AgentTask } from "./agent.js";
 import { toolRegistry } from "../toolRegistry.js";
 import { authorizeAgentAction } from "./agentRoles.js";
 import { resolveFreshAgentTool } from "./freshAgentToolPolicy.mjs";
+import { evaluateFreshUntrustedInputUse } from "../freshTrustPropagation.mjs";
 
 class AgentRuntime {
   private agents: AraAgent[] = [];
@@ -38,6 +39,16 @@ class AgentRuntime {
     const toolId = selection.toolId;
     const tool = toolRegistry.get(toolId);
     if (!tool || !tool.enabled) return { accepted: false, error: "Agent tool policy refused '" + agentId + "': selected tool is unavailable." };
+
+    const trustDecision = evaluateFreshUntrustedInputUse({
+      untrustedInput: task.untrustedInput === true,
+      sideEffect: tool.policy?.sideEffect === true,
+      approved: task.approved === true,
+      untrustedInputReviewed: task.untrustedInputReviewed === true,
+    });
+    if (!trustDecision.allowed) {
+      return { accepted: false, error: "Agent trust policy refused '" + toolId + "': untrusted input requires explicit user review and approval before side-effect execution." };
+    }
 
     // Role gate adds purpose, authority, production, write, finance and approval checks.
     {
