@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { validateFreshToolBoundaryInput, inspectFreshToolOutput } from "../src/core/ara6/freshToolBoundary.mjs";
 import { toolRegistry } from "../src/core/ara6/toolRegistry.ts";
+import { issueFreshActionApproval } from "../src/core/ara6/freshActionApproval.mjs";
 
 const queryPolicy = { allowedInputKeys: ["query"], allowStringInput: true, maxBytes: 8192 };
 assert.deepEqual(validateFreshToolBoundaryInput({ action: "search", input: "fresh retrieval evaluation", policy: queryPolicy }), { valid: true });
@@ -64,14 +65,37 @@ const directSideEffect = await toolRegistry.execute(
 assert.equal(directSideEffect.status, "rejected");
 assert.match(directSideEffect.error ?? "", /server-verified, exact-action, one-time approval/i);
 assert.equal(sideEffectHandlerCalls, 0, "direct registry calls must not bypass the action-bound approval gate");
+const approvalSecret = "server-test-secret-with-more-than-32-bytes";
+const expectedApproval = { userId: "user-1", toolId: "fresh-tool-boundary-side-effect-test", action: "perform", input: {}, requestId: "request-123", taskId: "task-123" };
+const usedApprovalNonces = new Set();
+const consumeNonce = async ({ nonceHash }) => {
+  if (usedApprovalNonces.has(nonceHash)) return false;
+  usedApprovalNonces.add(nonceHash);
+  return true;
+};
+const approvalToken = issueFreshActionApproval({ secret: approvalSecret, ...expectedApproval, nonce: "registry-test-nonce-000000000001" });
 const verifiedSideEffect = await toolRegistry.executeWithApproval(
   "fresh-tool-boundary-side-effect-test", { action: "perform", input: {} },
-  { agentId: "test", userId: "user-1", requestId: "request-123", taskId: "task-123", approved: true },
-  { signature: "opaque" },
-  async ({ expected }) => ({ allowed: expected.userId === "user-1" && expected.toolId === "fresh-tool-boundary-side-effect-test" && expected.action === "perform" && expected.requestId === "request-123" && expected.taskId === "task-123" }),
+  { agentId: "test", userId: "user-1", requestId: "request-123", taskId: "task-123" },
+  approvalToken, { secret: approvalSecret, consumeNonce },
 );
 assert.equal(verifiedSideEffect.status, "completed");
-assert.equal(sideEffectHandlerCalls, 1, "only the verified action-bound path may invoke a side-effect handler");
+assert.equal(sideEffectHandlerCalls, 1, "only the cryptographically verified action-bound path may invoke a side-effect handler");
+const replayedSideEffect = await toolRegistry.executeWithApproval(
+  "fresh-tool-boundary-side-effect-test", { action: "perform", input: {} },
+  { agentId: "test", userId: "user-1", requestId: "request-123", taskId: "task-123" },
+  approvalToken, { secret: approvalSecret, consumeNonce },
+);
+assert.equal(replayedSideEffect.status, "rejected");
+assert.equal(sideEffectHandlerCalls, 1, "replayed approval must not invoke the handler");
+const mismatchedSideEffect = await toolRegistry.executeWithApproval(
+  "fresh-tool-boundary-side-effect-test", { action: "perform", input: { amount: 99 } },
+  { agentId: "test", userId: "user-1", requestId: "request-123", taskId: "task-123" },
+  issueFreshActionApproval({ secret: approvalSecret, ...expectedApproval, nonce: "registry-test-nonce-000000000002" }),
+  { secret: approvalSecret, consumeNonce },
+);
+assert.equal(mismatchedSideEffect.status, "rejected");
+assert.equal(sideEffectHandlerCalls, 1, "payload mismatch must be rejected before the handler runs");
 
 console.log("Fresh AI tool boundary validation and registry integration tests: PASS");
 
