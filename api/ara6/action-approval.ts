@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { createVercelNodeHandler } from "../../src/server/vercelNodeAdapter.js";
 import "../../src/core/ara6/defaultTools.js";
