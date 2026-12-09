@@ -69,17 +69,25 @@ def assign_splits(rows: list[dict]) -> tuple[dict[str, list[dict]], dict]:
 
     total = len(rows)
     train_target = max(1, int(total * 0.8))
-    validation_target = max(1, int(total * 0.1))
+    ordered_components = sorted(components, key=lambda item: item[0])
+    protected_components = [item for item in ordered_components if item[2]]
+    unprotected_components = [item for item in ordered_components if not item[2]]
+    if not protected_components:
+        # Reserve one whole group for the test split before assigning train/validation.
+        protected_components = [unprotected_components.pop()]
+    if len(unprotected_components) < 2:
+        raise ValueError("at least one train and one validation group must remain after protecting test data")
+
     splits = {"train": [], "validation": [], "test": []}
-    for _, members, protected_test in sorted(components, key=lambda item: item[0]):
-        if protected_test:
-            destination = "test"
-        elif len(splits["train"]) < train_target:
+    for _, members, _ in protected_components:
+        splits["test"].extend(members)
+    train_count = 0
+    for index, (_, members, _) in enumerate(unprotected_components):
+        if train_count < train_target and index < len(unprotected_components) - 1:
             destination = "train"
-        elif len(splits["validation"]) < validation_target:
-            destination = "validation"
+            train_count += len(members)
         else:
-            destination = "test"
+            destination = "validation"
         splits[destination].extend(members)
 
     for name in splits:
