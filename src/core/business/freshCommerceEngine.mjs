@@ -140,7 +140,7 @@ export function buildFreshEarningsReport({ invoices = [], payments = [], usage =
     const total = rows.reduce((n, x) => n + BigInt(safeInt(x.amountMinor, "Report amount")), 0n);
     return asSafeNumber(total, "Report total");
   };
-  const totalsByCurrency = rows => Object.fromEntries([...new Set(rows.map(x => x.currency))].map(code => [code, sum(rows.filter(x => x.currency === code))]));
+  const totalsByCurrency = rows => { const measurable = rows.filter(x => typeof x.currency === "string" && /^[A-Z]{3}$/.test(x.currency) && Number.isSafeInteger(x.amountMinor)); return Object.fromEntries([...new Set(measurable.map(x => x.currency))].map(code => [code, sum(measurable.filter(x => x.currency === code))])); };
   const paidInvoiceTotals = totalsByCurrency(paidInvoices);
   const settledCashTotals = totalsByCurrency(settledPayments);
   const refundTotals = totalsByCurrency(settledRefunds);
