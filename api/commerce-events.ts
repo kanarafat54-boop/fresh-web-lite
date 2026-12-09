@@ -56,8 +56,8 @@ export async function POST(req:Request):Promise<Response>{
   }
   if(event.type==="subscription.payment.settled"){
    if(!validEventId(event.subscriptionId)||!event.provider||!event.providerPaymentId)return json({error:"Subscription ID, provider and settled payment reference are required."},400);
-   const subscription=await db.from("fresh_commerce_subscriptions").select("id,owner_id,plan_id,invoice_id,status").eq("id",event.subscriptionId).eq("status","pending_payment").maybeSingle();
-   if(subscription.error)throw subscription.error;if(!subscription.data||!subscription.data.invoice_id)return json({error:"Pending subscription with an issued invoice not found."},404);
+   const subscription=await db.from("fresh_commerce_subscriptions").select("id,owner_id,plan_id,invoice_id,last_paid_invoice_id,status").eq("id",event.subscriptionId).maybeSingle();
+   if(subscription.error)throw subscription.error;if(!subscription.data||!subscription.data.invoice_id)return json({error:"Subscription with an issued invoice not found."},404);if(!["pending_payment","active"].includes(subscription.data.status))return json({error:"Subscription is not eligible for payment activation."},409);
    const [plan,payment,invoice]=await Promise.all([
     db.from("fresh_commerce_plans").select("plan_kind,price_minor,currency,interval_unit,metadata").eq("id",subscription.data.plan_id).maybeSingle(),
     db.from("fresh_commerce_payments").select("id,invoice_id,amount_minor,currency,status,verified,owner_id,provider,settled_at").eq("provider_payment_id",event.providerPaymentId).maybeSingle(),
@@ -65,6 +65,8 @@ export async function POST(req:Request):Promise<Response>{
    ]);
    if(plan.error)throw plan.error;if(payment.error)throw payment.error;if(invoice.error)throw invoice.error;
    if(!plan.data||!payment.data||!invoice.data||payment.data.owner_id!==subscription.data.owner_id||payment.data.provider!==event.provider||payment.data.invoice_id!==invoice.data.id||payment.data.status!=="settled"||payment.data.verified!==true)return json({error:"Subscription activation requires a matching verified settled payment and invoice."},403);
+   if(subscription.data.status==="active"&&subscription.data.last_paid_invoice_id===invoice.data.id)return json({ok:true,status:"active",replayed:true});
+   if(subscription.data.status!=="pending_payment")return json({error:"Subscription state changed before activation."},409);
    const metadata=(plan.data as any).metadata??{};
    let activation:any;
    if(plan.data.plan_kind==="bandwidth"){
