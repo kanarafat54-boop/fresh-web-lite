@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { createVercelNodeHandler } from "../src/server/vercelNodeAdapter.js";
 import { calculateFreshCreatorEarning,calculateFreshSellerCommission,classifyFreshReconciliation } from "../src/core/revenue/freshCommerceEngine.mjs";
 import { verifyFreshCommerceEventSignature } from "../src/core/revenue/freshCommerceEventSecurity.mjs";
+import { validateFreshBandwidthRelayUsage, calculateFreshBandwidthContributorShare } from "../src/core/revenue/freshBandwidthNetwork.mjs";
 const json=(v:unknown,s=200)=>Response.json(v,{status:s,headers:{"cache-control":"no-store"}});
 function env(n:string){const v=process.env[n];if(!v)throw new Error("Missing server environment variable: "+n);return v;}
 function admin(){return createClient(env("VITE_SUPABASE_URL"),process.env.SUPABASE_SECRET_KEY_FRESHWEBLITE||env("SUPABASE_SECRET_KEY"),{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});}
@@ -14,6 +15,21 @@ export async function POST(req:Request):Promise<Response>{
  if(!event||typeof event!=="object"||!validEventId(event.eventId)||typeof event.type!=="string")return json({error:"eventId and event type are required."},400);
  let db;try{db=admin();}catch{return json({error:"Commerce event storage is not configured."},503);}
  try{
+  if(event.type==="bandwidth.relay.usage"){
+   if(!event.ownerId||!event.nodeId||!event.providerId||!validEventId(event.eventId)||!Number.isSafeInteger(event.bytes)||event.bytes<=0||!event.serviceClass||!event.consentVersion||!event.occurredAt)return json({error:"Owner, node, provider, event ID, bytes, service class, consent version and occurredAt are required."},400);
+   const found=await db.from("fresh_bandwidth_nodes").select("owner_id,node_id,provider_id,region_code,monthly_cap_bytes,consent_version,status,revoked_at").eq("owner_id",event.ownerId).eq("node_id",event.nodeId).eq("provider_id",event.providerId).eq("status","active").maybeSingle();
+   if(found.error)throw found.error;if(!found.data)return json({error:"No active opted-in relay node matches this usage event."},403);
+   const node={ownerId:found.data.owner_id,nodeId:found.data.node_id,providerId:found.data.provider_id,regionCode:found.data.region_code,monthlyCapBytes:Number(found.data.monthly_cap_bytes),consentVersion:found.data.consent_version,status:found.data.status,revokedAt:found.data.revoked_at};
+   validateFreshBandwidthRelayUsage({node,bytes:event.bytes,serviceClass:event.serviceClass,monthlyUsedBytes:0,occurredAt:event.occurredAt});
+   const r=await db.rpc("record_fresh_bandwidth_usage",{p_owner_id:event.ownerId,p_node_id:event.nodeId,p_provider_id:event.providerId,p_event_id:event.eventId,p_bytes:event.bytes,p_service_class:event.serviceClass,p_consent_version:event.consentVersion,p_occurred_at:event.occurredAt});
+   if(r.error)throw r.error;return json({ok:true,usage:r.data});
+  }
+  if(event.type==="bandwidth.relay.revenue.paid"){
+   if(!validEventId(event.usageEventId)||!Number.isSafeInteger(event.grossMinor)||!Number.isSafeInteger(event.contributorBps)||!Number.isSafeInteger(event.platformBps)||!Number.isSafeInteger(event.partnerBps)||typeof event.currency!=="string")return json({error:"Usage event, gross amount, revenue shares and currency are required."},400);
+   const split=calculateFreshBandwidthContributorShare({grossMinor:event.grossMinor,contributorBps:event.contributorBps,platformBps:event.platformBps,partnerBps:event.partnerBps,currency:event.currency});
+   const r=await db.rpc("record_fresh_bandwidth_revenue",{p_usage_event_id:event.usageEventId,p_event_id:event.eventId,p_gross_minor:event.grossMinor,p_contributor_bps:event.contributorBps,p_platform_bps:event.platformBps,p_partner_bps:event.partnerBps,p_currency:event.currency});
+   if(r.error)throw r.error;return json({ok:true,allocation:split,earning:r.data});
+  }
   if(event.type==="payment.paid"){
    if(!event.ownerId||!event.provider||!event.providerPaymentId||!Number.isSafeInteger(event.amountMinor)||event.amountMinor<0||typeof event.currency!=="string"||!/^[A-Z]{3}$/.test(event.currency)||!event.paidAt)return json({error:"Owner, provider, providerPaymentId, non-negative amount, currency and paidAt are required."},400);
    const r=await db.from("fresh_commerce_payments").insert({owner_id:event.ownerId,provider:event.provider,provider_payment_id:event.providerPaymentId,amount_minor:event.amountMinor,currency:event.currency,status:"paid",paid_at:event.paidAt,idempotency_key:event.eventId,metadata:event.metadata??{}});
@@ -47,8 +63,8 @@ export async function POST(req:Request):Promise<Response>{
    if(r.error&&r.error.code!=="23505")throw r.error;return json({ok:true,recorded:!r.error,kind:event.type,status:"measured"});
   }
   if(event.type==="revenue.settled"){
-   if(!["commission","creator"].includes(event.sourceKind)||!validEventId(event.sourceEventId))return json({error:"A commission or creator sourceEventId is required."},400);
-   const table=event.sourceKind==="commission"?"fresh_commission_entries":"fresh_creator_earnings",column="idempotency_key";
+   if(!["commission","creator","bandwidth_contributor"].includes(event.sourceKind)||!validEventId(event.sourceEventId))return json({error:"A commission or creator sourceEventId is required."},400);
+   const table=event.sourceKind==="commission"?"fresh_commission_entries":event.sourceKind==="creator"?"fresh_creator_earnings":"fresh_bandwidth_contributor_earnings",column="idempotency_key";
    const r=await db.from(table).update({status:"settled"}).eq(column,event.sourceEventId).eq("status","paid").select("id").maybeSingle();
    if(r.error)throw r.error;if(!r.data)return json({error:"No matching paid revenue event was found; nothing was marked settled."},404);
    return json({ok:true,kind:event.type,status:"settled"});
