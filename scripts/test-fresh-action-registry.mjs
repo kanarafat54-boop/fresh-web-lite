@@ -21,7 +21,8 @@ assert.equal(calls, 0, "ordinary registry execution must never run a side effect
 const approval = issueFreshActionApproval({ secret, ...expected, nonce: "registry-nonce-0000000000000000000001" });
 const used = new Set();
 const consumeNonce = async ({ nonceHash }) => { if (used.has(nonceHash)) return false; used.add(nonceHash); return true; };
-const approved = await toolRegistry.executeWithApproval(toolId, { action: expected.action, input: expected.input }, context, approval, { secret, consumeNonce });
+const receiptWriter = { recordAuthorized: async () => true, recordResult: async () => true };
+const approved = await toolRegistry.executeWithApproval(toolId, { action: expected.action, input: expected.input }, context, approval, { secret, consumeNonce, ...receiptWriter });
 assert.equal(approved.status, "completed");
 assert.equal(calls, 1);
 assert.equal(approved.outputTrust, "untrusted");
@@ -32,7 +33,7 @@ const replay = await toolRegistry.executeWithApproval(toolId, { action: expected
 assert.equal(replay.status, "rejected");
 assert.equal(calls, 1, "replayed approval must not invoke the handler");
 
-const mismatched = await toolRegistry.executeWithApproval(toolId, { action: expected.action, input: { amountMinor: 2501 } }, context, approval, { secret, consumeNonce: async () => true });
+const mismatched = await toolRegistry.executeWithApproval(toolId, { action: expected.action, input: { amountMinor: 2501 } }, context, approval, { secret, consumeNonce: async () => true, ...receiptWriter });
 assert.equal(mismatched.status, "rejected");
 assert.equal(calls, 1, "changed action payload must not invoke the handler");
 
