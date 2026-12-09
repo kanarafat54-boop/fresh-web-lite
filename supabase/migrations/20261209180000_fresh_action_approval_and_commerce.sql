@@ -641,7 +641,8 @@ begin
   if existing.gross_minor<>p_gross_minor or existing.contributor_bps<>p_contributor_bps or existing.platform_bps<>p_platform_bps or existing.partner_bps<>p_partner_bps or existing.currency<>p_currency then raise exception 'Bandwidth revenue idempotency conflict'; end if;
   return jsonb_build_object('earningId',existing.id,'contributorMinor',existing.contributor_minor,'platformMinor',existing.platform_minor,'partnerMinor',existing.partner_minor,'remainderMinor',existing.remainder_minor,'currency',existing.currency,'status',existing.status);
  end if;
- if usage_row.status<>'measured' then raise exception 'Only measured, unrated usage can be revenue-rated'; end if;
+ if usage_row.status not in ('paid','settled') then raise exception 'Bandwidth contributor earnings require usage linked to a verified paid or settled invoice'; end if;
+ if usage_row.amount_minor is null or usage_row.amount_minor<>p_gross_minor or usage_row.currency<>p_currency then raise exception 'Contributor revenue must match the exact invoiced usage amount and currency'; end if;
  node_id_value:=usage_row.metadata->>'nodeId';
  if node_id_value is null then raise exception 'Bandwidth usage is missing node provenance'; end if;
  contributor_minor:=floor(p_gross_minor::numeric*p_contributor_bps/10000);
@@ -651,7 +652,6 @@ begin
  insert into public.fresh_bandwidth_contributor_earnings(owner_id,node_id,usage_event_id,gross_minor,contributor_bps,contributor_minor,platform_bps,platform_minor,partner_bps,partner_minor,remainder_minor,currency,status,idempotency_key)
  values(usage_row.owner_id,node_id_value,usage_row.id,p_gross_minor,p_contributor_bps,contributor_minor,p_platform_bps,platform_minor,p_partner_bps,partner_minor,remainder_minor,p_currency,'earned',p_event_id)
  returning id into earning_id;
- update public.fresh_commerce_usage_events set amount_minor=p_gross_minor,currency=p_currency,status='rated' where id=usage_row.id;
  return jsonb_build_object('earningId',earning_id,'contributorMinor',contributor_minor,'platformMinor',platform_minor,'partnerMinor',partner_minor,'remainderMinor',remainder_minor,'currency',p_currency,'status','earned');
 end;
 $bandwidth_revenue$;
