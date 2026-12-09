@@ -48,7 +48,7 @@ export function startFreshSubscription({ id, userId, plan, now = new Date().toIS
 }
 export function activateFreshSubscription(subscription, invoice, payment) {
   if (!subscription || subscription.status !== "pending_payment" && subscription.status !== "past_due") throw new Error("Subscription is not awaiting payment.");
-  if (!invoice || invoice.status !== "paid" || invoice.userId !== subscription.userId ||
+  if (!invoice || invoice.status !== "paid" || invoice.verified !== true || invoice.userId !== subscription.userId ||
       invoice.amountMinor !== subscription.amountMinor || invoice.currency !== subscription.currency) throw new Error("A matching paid invoice is required.");
   if (!payment || payment.status !== "settled" || payment.verified !== true ||
       payment.invoiceId !== invoice.id || payment.amountMinor !== invoice.amountMinor || payment.currency !== invoice.currency) {
@@ -110,7 +110,7 @@ export function createFreshUsageEvent({ eventId, ownerId, meterId, product, quan
 }
 export function reconcileFreshPayment({ invoice, payment }) {
   if (!invoice || !payment) throw new Error("Invoice and provider payment are required.");
-  const matches = payment.invoiceId === invoice.id && payment.amountMinor === invoice.amountMinor && payment.currency === invoice.currency;
+  const matches = invoice.status === "paid" && invoice.verified === true && payment.invoiceId === invoice.id && payment.amountMinor === invoice.amountMinor && payment.currency === invoice.currency;
   const settled = payment.status === "settled" && payment.verified === true && typeof payment.settledAt === "string";
   return { invoiceId: invoice.id, paymentId: payment.id, status: matches && settled ? "reconciled" : "exception",
     verified: matches && settled, amountMatches: payment.amountMinor === invoice.amountMinor,
