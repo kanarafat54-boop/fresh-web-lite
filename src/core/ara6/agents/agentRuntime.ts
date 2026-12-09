@@ -1,6 +1,7 @@
 import type { AraAgent, AgentExecutionResult, AgentTask } from "./agent.js";
 import { toolRegistry } from "../toolRegistry.js";
 import { authorizeAgentAction } from "./agentRoles.js";
+import { resolveFreshAgentTool } from "./freshAgentToolPolicy.mjs";
 
 class AgentRuntime {
   private agents: AraAgent[] = [];
@@ -25,12 +26,21 @@ class AgentRuntime {
         return { accepted: false, error: `TRUEMODE blocked ARA6 tool execution for ${decisions.filter((decision) => decision.decision === "BLOCK_ACTION" || decision.actionable !== true).map((decision) => decision.claimId).join(", ")}.` };
       }
     }
-    const toolId = task.toolId ?? this.resolveTool(agent, task.action);
-    if (!toolId) return { accepted: false, error: `No executable tool is mapped to agent '${agentId}'.` };
-
-    // Role gate: applies to explicit toolId and resolved tools alike, deny by default, always audited.
+    // Resolve only from this agent's declared allowlist; task text never selects tools.
+    const selection = resolveFreshAgentTool({
+      agentToolIds: agent.tools,
+      requestedToolId: task.toolId,
+      tools: toolRegistry.list().map(({ id, enabled }) => ({ id, enabled })),
+    });
+    if (!selection.allowed || !selection.toolId) {
+      return { accepted: false, error: "Agent tool policy refused '" + agentId + "': " + selection.reason };
+    }
+    const toolId = selection.toolId;
     const tool = toolRegistry.get(toolId);
-    if (tool) {
+    if (!tool || !tool.enabled) return { accepted: false, error: "Agent tool policy refused '" + agentId + "': selected tool is unavailable." };
+
+    // Role gate adds purpose, authority, production, write, finance and approval checks.
+    {
       const authorization = authorizeAgentAction({
         agentId,
         tool: { id: tool.id, category: tool.category, sideEffect: tool.policy?.sideEffect, requiresApproval: tool.policy?.requiresApproval },
@@ -56,16 +66,6 @@ class AgentRuntime {
     }
   }
 
-  private resolveTool(agent: AraAgent, action: string): string | undefined {
-    if (agent.tools?.length) {
-      const enabled = agent.tools.find((id) => toolRegistry.get(id)?.enabled);
-      if (enabled) return enabled;
-    }
-    const normalized = action.toLowerCase();
-    return toolRegistry.list().filter((tool) => tool.enabled).find((tool) =>
-      normalized.includes(tool.id) || normalized.includes(tool.category) || normalized.includes(tool.name.toLowerCase()),
-    )?.id;
-  }
 }
 
 export const agentRuntime = new AgentRuntime();
