@@ -19,6 +19,18 @@ assert.equal((await verifyAndConsumeFreshActionApproval({ secret, approval, expe
 const altered = { ...approval, input: { amountMinor: 2501, currency: "UGX" } };
 assert.equal((await verifyAndConsumeFreshActionApproval({ secret, approval: altered, expected, now: 1_001_000, consumeNonce })).allowed, false);
 assert.equal((await verifyAndConsumeFreshActionApproval({ secret, approval, expected: { ...expected, action: "delete-account" }, now: 1_001_000, consumeNonce: async () => true })).allowed, false);
+for (const [field, value] of [
+  ["userId", "other-user"], ["toolId", "other-tool"],
+  ["requestId", "other-request"], ["taskId", "other-task"],
+]) {
+  let consumed = false;
+  const result = await verifyAndConsumeFreshActionApproval({
+    secret, approval, expected: { ...expected, [field]: value }, now: 1_001_000,
+    consumeNonce: async () => { consumed = true; return true; },
+  });
+  assert.equal(result.allowed, false, field + " mismatch must be rejected");
+  assert.equal(consumed, false, field + " mismatch must not consume a nonce");
+}
 assert.equal((await verifyAndConsumeFreshActionApproval({ secret, approval, expected, now: 1_400_000, consumeNonce: async () => true })).allowed, false);
 assert.equal((await verifyAndConsumeFreshActionApproval({ secret, approval, expected, now: 1_001_000 })).allowed, false);
 
