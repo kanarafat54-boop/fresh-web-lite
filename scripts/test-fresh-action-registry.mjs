@@ -29,7 +29,7 @@ assert.equal(approved.outputTrust, "untrusted");
 assert.equal(approved.untrustedOutput.trust, "untrusted");
 assert.equal(approved.untrustedOutput.upstream.stage, "agent-handoff");
 
-const replay = await toolRegistry.executeWithApproval(toolId, { action: expected.action, input: expected.input }, context, approval, { secret, consumeNonce });
+const replay = await toolRegistry.executeWithApproval(toolId, { action: expected.action, input: expected.input }, context, approval, { secret, consumeNonce, ...receiptWriter });
 assert.equal(replay.status, "rejected");
 assert.equal(calls, 1, "replayed approval must not invoke the handler");
 
@@ -38,7 +38,7 @@ assert.equal(mismatched.status, "rejected");
 assert.equal(calls, 1, "changed action payload must not invoke the handler");
 
 const expired = issueFreshActionApproval({ secret, ...expected, nonce: "registry-nonce-0000000000000000000002", now: 1_000_000 });
-const expiredResult = await toolRegistry.executeWithApproval(toolId, { action: expected.action, input: expected.input }, context, expired, { secret, consumeNonce: async () => true });
+const expiredResult = await toolRegistry.executeWithApproval(toolId, { action: expected.action, input: expected.input }, context, expired, { secret, consumeNonce: async () => true, ...receiptWriter });
 assert.equal(expiredResult.status, "rejected", "expired approval must not execute");
 assert.equal(calls, 1);
 toolRegistry.unregister(toolId);
