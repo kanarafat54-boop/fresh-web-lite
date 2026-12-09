@@ -185,7 +185,7 @@ export async function POST(req:Request):Promise<Response>{
     readAllRows(db.from("fresh_creator_earnings").select("net_minor,currency,status,created_at,id").eq("creator_id",user.id).order("created_at",{ascending:true}).order("id",{ascending:true})),
     readAllRows(db.from("fresh_commerce_usage_events").select("amount_minor,currency,status,occurred_at,id").eq("owner_id",user.id).order("occurred_at",{ascending:true}).order("id",{ascending:true})),
     readAllRows(db.from("fresh_bandwidth_contributor_earnings").select("contributor_minor,currency,status,created_at,id").eq("owner_id",user.id).order("created_at",{ascending:true}).order("id",{ascending:true})),
-    readAllRows(db.from("fresh_payout_requests").select("amount_minor,currency,status,created_at,id").eq("payee_id",user.id).order("created_at",{ascending:true}).order("id",{ascending:true})),
+    readAllRows(db.from("fresh_payout_requests").select("amount_minor,currency,status,provider_payout_id,settled_at,created_at,id").eq("payee_id",user.id).order("created_at",{ascending:true}).order("id",{ascending:true})),
     readAllRows(db.from("fresh_commerce_invoices").select("id,amount_minor,currency,status,verified,created_at").eq("seller_id",user.id).order("created_at",{ascending:true}).order("id",{ascending:true}))
    ]);
    const truncatedSources:string[]=[];
@@ -212,7 +212,7 @@ export async function POST(req:Request):Promise<Response>{
     refunds:refunds.map((x:any)=>({amountMinor:Number(x.amount_minor),currency:x.currency,status:x.status,verified:x.status==="refunded"&&Boolean(x.provider_refund_id)}))
    });
    const payoutPosition=earnings.map((entry:any)=>{const reserved=(payouts.data??[]).filter((x:any)=>x.currency===entry.currency&&["requested","eligible","submitted","paid","settled"].includes(x.status)).reduce((sum:number,x:any)=>sum+Number(x.amount_minor),0);return{currency:entry.currency,settledEarningsMinor:entry.settledMinor,earnedForPayoutMinor:entry.earnedMinor,reservedOrPaidOutMinor:reserved,availableForPayoutMinor:Math.max(0,entry.earnedMinor-reserved)};});
-   const payoutHistory=(payouts.data??[]).map((x:any)=>({id:x.id,amountMinor:Number(x.amount_minor),currency:x.currency,status:x.status,createdAt:x.created_at}));
+   const payoutHistory=(payouts.data??[]).map((x:any)=>({id:x.id,amountMinor:Number(x.amount_minor),currency:x.currency,status:x.status,providerPayoutId:x.provider_payout_id??null,createdAt:x.created_at,settledAt:x.settled_at??null}));
    return json({ok:true,earnings,report,payoutPosition,payoutHistory,reportCompleteness:{complete:truncatedSources.length===0,truncatedSources,maximumRowsPerQuery:10000},rule:"Quoted and measured usage are not income. Paid invoices and verified settled cash are shown separately; verified refunds and revenue reversals reduce the corresponding totals."});
   }
   return json({error:"Unsupported commerce operation."},400);
