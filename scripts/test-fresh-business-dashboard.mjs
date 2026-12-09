@@ -14,10 +14,12 @@ for (const operation of ["my_plans", "list_plans", "my_subscriptions", "my_invoi
 for (const operation of ["prepare_action", "approve_action", "execute_action"]) {
   assert.ok(dashboard.includes(`operation: "${operation}"`), `dashboard must use ${operation}`);
 }
-for (const action of ["create_plan", "publish_plan", "request_partner_connection", "invoice_usage", "request_payout", "create_invoice"]) {
+for (const action of ["create_plan", "publish_plan", "request_partner_connection", "invoice_usage", "request_payout", "create_invoice", "request_refund"]) {
   assert.ok(dashboard.includes(`"${action}"`), `dashboard must expose ${action}`);
   assert.ok(api.includes(`case "${action}"`) || api.includes(`"${action}"`), `commerce API must handle ${action}`);
 }
+assert.match(dashboard, /earningBreakdown/);
+assert.match(dashboard, /quote_bundle/);
 assert.match(dashboard, /Review before execution/);
 assert.match(dashboard, /Approve exact action &amp; execute/);
 assert.match(dashboard, /Quoted revenue and measured usage are not income/);
