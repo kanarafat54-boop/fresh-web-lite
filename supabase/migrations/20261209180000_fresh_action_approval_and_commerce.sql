@@ -441,14 +441,18 @@ create table if not exists public.fresh_payout_requests (
  payee_id uuid not null references auth.users(id) on delete restrict,
  amount_minor bigint not null check(amount_minor>0),
  currency char(3) not null check(currency ~ '^[A-Z]{3}$'),
- status text not null check(status in ('requested','eligible','held','submitted','paid','rejected','failed')),
+ status text not null check(status in ('requested','eligible','held','submitted','paid','settled','rejected','failed')),
  provider_payout_id text,
+ settled_at timestamptz,
  eligibility_snapshot jsonb not null default '{}'::jsonb,
  idempotency_key text not null,
  created_at timestamptz not null default now(),
  updated_at timestamptz not null default now(),
  unique(payee_id,idempotency_key)
 );
+alter table public.fresh_payout_requests add column if not exists settled_at timestamptz;
+alter table public.fresh_payout_requests drop constraint if exists fresh_payout_requests_status_check;
+alter table public.fresh_payout_requests add constraint fresh_payout_requests_status_check check(status in ('requested','eligible','held','submitted','paid','settled','rejected','failed'));
 
 create or replace function public.request_fresh_payout(
  p_payee_id uuid,p_amount_minor bigint,p_currency text,p_minimum_minor bigint,p_idempotency_key text
@@ -489,7 +493,7 @@ begin
   where owner_id=p_payee_id and currency=p_currency and status='earned' for update;
  perform 1 from public.fresh_payout_requests
   where payee_id=p_payee_id and currency=p_currency
-    and status in ('requested','eligible','held','submitted','paid') for update;
+    and status in ('requested','eligible','held','submitted','paid','settled') for update;
  select * into existing from public.fresh_payout_requests
   where payee_id=p_payee_id and idempotency_key=p_idempotency_key;
  if found then
@@ -503,7 +507,7 @@ begin
   where owner_id=p_payee_id and currency=p_currency and status='earned';
  select coalesce(sum(amount_minor),0) into reserved_total from public.fresh_payout_requests
   where payee_id=p_payee_id and currency=p_currency
-    and status in ('requested','eligible','held','submitted','paid');
+    and status in ('requested','eligible','held','submitted','paid','settled');
  earned_total:=creator_total+seller_total+bandwidth_total;
  available_total:=greatest(earned_total-reserved_total,0);
  select * into verification from public.fresh_commerce_payout_verifications where owner_id=p_payee_id for update;
@@ -590,10 +594,19 @@ create or replace function public.settle_fresh_payout(p_payout_request_id uuid,p
 returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $payout_settle$
 declare payout_row public.fresh_payout_requests%rowtype;
 begin
- update public.fresh_payout_requests set status='paid',provider_payout_id=p_provider_payout_id,updated_at=now()
- where id=p_payout_request_id and status='submitted' and amount_minor=p_amount_minor and currency=p_currency returning * into payout_row;
- if not found then raise exception 'Payout request is not submitted or provider amount/currency does not match'; end if;
- return jsonb_build_object('payoutRequestId',payout_row.id,'status',payout_row.status,'amountMinor',payout_row.amount_minor,'currency',payout_row.currency);
+ select * into payout_row from public.fresh_payout_requests where id=p_payout_request_id for update;
+ if not found then raise exception 'Payout request was not found'; end if;
+ if payout_row.amount_minor<>p_amount_minor or payout_row.currency<>p_currency then
+  raise exception 'Provider payout amount or currency does not match the approved request';
+ end if;
+ if payout_row.status='settled' and payout_row.provider_payout_id=p_provider_payout_id then
+  return jsonb_build_object('payoutRequestId',payout_row.id,'status','settled','amountMinor',payout_row.amount_minor,'currency',payout_row.currency,'replayed',true);
+ end if;
+ if payout_row.status<>'submitted' then raise exception 'Only a submitted payout can be settled'; end if;
+ update public.fresh_payout_requests set status='settled',provider_payout_id=p_provider_payout_id,settled_at=now(),updated_at=now()
+ where id=p_payout_request_id and status='submitted' returning * into payout_row;
+ if not found then raise exception 'Payout state changed before settlement'; end if;
+ return jsonb_build_object('payoutRequestId',payout_row.id,'status',payout_row.status,'amountMinor',payout_row.amount_minor,'currency',payout_row.currency,'settledAt',payout_row.settled_at);
 end;
 $payout_settle$;
 revoke all on function public.settle_fresh_payout(uuid,text,bigint,text) from public,anon,authenticated;
