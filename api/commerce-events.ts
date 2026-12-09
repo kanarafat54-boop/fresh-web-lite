@@ -41,7 +41,7 @@ export async function POST(req:Request):Promise<Response>{
    if(r.error)throw r.error;if(!r.data)return json({error:"No matching paid payment was found; nothing was marked settled."},404);return json({ok:true,status:"settled"});
   }
   if(event.type==="subscription.payment.settled"){
-   if(!validEventId(event.subscriptionId)||!event.provider||!event.providerPaymentId||!event.periodStart||!event.periodEnd||Date.parse(event.periodEnd)<=Date.parse(event.periodStart)||!event.providerSubscriptionId)return json({error:"Subscription ID, provider, settled payment, valid period and provider subscription ID are required."},400);
+   if(!validEventId(event.subscriptionId)||!event.provider||!event.providerPaymentId||!event.periodStart||!event.periodEnd||!Number.isFinite(Date.parse(event.periodStart))||!Number.isFinite(Date.parse(event.periodEnd))||Date.parse(event.periodEnd)<=Date.parse(event.periodStart)||!event.providerSubscriptionId)return json({error:"Subscription ID, provider, settled payment, valid period and provider subscription ID are required."},400);
    const subscription=await db.from("fresh_commerce_subscriptions").select("id,owner_id,plan_id,status").eq("id",event.subscriptionId).eq("status","pending_payment").maybeSingle();
    if(subscription.error)throw subscription.error;if(!subscription.data)return json({error:"Pending subscription not found."},404);
    const [plan,payment]=await Promise.all([
