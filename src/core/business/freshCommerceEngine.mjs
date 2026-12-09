@@ -73,7 +73,7 @@ export function createFreshCreatorEarning({ id, creatorId, invoice, commission, 
 }
 export function evaluateFreshPayoutEligibility({ creatorId, earnings, accountVerified, complianceClear, minimumPayoutMinor = 0, currency: code }) {
   required(creatorId, "Creator ID"); safeInt(minimumPayoutMinor, "Minimum payout");
-  const matching = (Array.isArray(earnings) ? earnings : []).filter(x => x.creatorId === creatorId && x.currency === currency(code) && x.status === "settled" && x.settlementVerified === true);
+  const matching = (Array.isArray(earnings) ? earnings : []).filter(x => x.creatorId === creatorId && x.currency === currency(code) && x.status === "earned" && x.earningVerified === true);
   const amountMinor = matching.reduce((sum, x) => sum + safeInt(x.amountMinor, "Earning amount"), 0);
   const reasons = [];
   if (accountVerified !== true) reasons.push("creator_account_not_verified");
