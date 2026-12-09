@@ -209,3 +209,36 @@ Use these labels in future project tracking:
 - **Blocked**: dependent on credentials, provider, legal approval, model readiness, or another prerequisite.
 
 Never convert a planned or sandbox feature into a live earning claim.
+
+
+## 9. FA-R10 feature-branch implementation status (review only)
+
+The following implementation is being developed on the feat/fresh-ai-native-system-awareness-v1 feature branch. Code in this section is not proof of a live payment service or a production database migration.
+
+### Security and trust boundaries
+- Sensitive ARA6 actions use server-created previews, a canonical payload digest, short-lived signed approval tokens, and a durable one-time nonce.
+- Nonce consumption is bound in the database to the authenticated user, tool ID, action name, payload digest, request ID, task ID, and exact expiry. The database consumes the matching nonce atomically.
+- Eligible side-effect tools are checked against their current registry policy before execution. A caller-supplied approved=true flag is not an approval record.
+- Retrieved evidence, conversation context, memory records, prompt context, and agent hand-offs are marked or enveloped as untrusted. Memory writes are marked untrusted and are not promoted to trusted instructions by storage.
+- These controls reduce risk at the covered boundaries; they do not prove that every external provider, legacy route, or future tool is protected. New side-effect tools must be registered behind the same approval boundary and tested for bypasses.
+
+### Commercial capabilities in the feature branch
+- Subscription plan creation, publication, subscription creation, cancellation, and payment-gated activation.
+- Marketplace commission allocation with platform fee and seller net recorded separately.
+- Creator earning recognition, payout state transitions, and payout reporting.
+- API usage plans and bandwidth packages, including cloud/API/storage/connectivity usage measurement.
+- Metered usage rating and invoice creation against an active paid plan. Included allowances persist across incremental invoices in the same usage period.
+- Partner adapters for data-bundle quotes, provisioning, usage reads, reconciliation, and refund requests. Adapters require documented provider endpoint mappings and credentials; no carrier is assumed to be connected.
+- Payment adapters for checkout, subscription cancellation, refunds, payouts, payment lookup, and reconciliation.
+- Provider-signed payment events advance invoices and linked usage from paid to settled. Usage cannot be marked paid through an unlinked usage-only event.
+- Refund and payout settlement use provider references and exact amount/currency matching.
+- Payout eligibility is calculated atomically against earned balances, existing reservations, reviewed identity/compliance status, and the configured minimum. A request is not a payout.
+- Earnings reporting separates quoted, measured, invoiced, paid, settled, and refunded amounts, keeps currencies separate, paginates ledger reads, and reports when a configured read cap makes a report incomplete.
+
+### Live-operation gates
+- The feature-branch migration has not been applied to production. No production database was changed as part of this work.
+- Payment and connectivity providers still require real merchant/partner agreements, provider-specific credentials, webhook secrets, account onboarding, and verified endpoint mappings.
+- The payout-verification table is service-role-only. Identity and compliance flags must be populated by a trusted review or verification process with source and review timestamp; users cannot self-approve.
+- No real checkout, carrier bundle, refund, or payout should be executed until provider onboarding, compliance, reconciliation, and explicit action approval are in place.
+- A provider quote is not a charge; measured usage is not an invoice; an issued invoice is not payment; a paid invoice is not settlement. Only verified paid invoices and verified settled cash are actual business-income evidence. Refunds and reversals reduce the corresponding net amount.
+- Treasury remains the authoritative wallet/ledger boundary. The commerce records must be reconciled into Treasury before any amount is described as spendable wallet balance.
