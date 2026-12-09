@@ -54,6 +54,8 @@ assert.match(migration,/status=\x27earned\x27 where status=\x27paid\x27/);
 assert.match(migration,/fresh_commerce_payments/);
 assert.match(migration,/record_fresh_bandwidth_usage/);
 assert.match(migration,/record_fresh_bandwidth_revenue/);
+assert.match(migration,/usage_row\.status not in \(\x27paid\x27,\x27settled\x27\)/);
+assert.match(migration,/Contributor revenue must match the exact invoiced usage amount and currency/);
 assert.match(migration,/settle_fresh_refund/);
 assert.match(migration,/settle_fresh_payout/);
 assert.match(events,/event\.type==="revenue\.paid"/);
