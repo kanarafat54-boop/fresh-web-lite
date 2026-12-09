@@ -9,10 +9,19 @@ function admin(){return createClient(env("VITE_SUPABASE_URL"),process.env.SUPABA
 function validEventId(v:unknown):v is string{return typeof v==="string"&&v.length>=8&&v.length<=128&&/^[A-Za-z0-9._:-]+$/.test(v);}
 export async function POST(req:Request):Promise<Response>{
  const raw=await req.text();if(Buffer.byteLength(raw,"utf8")>32*1024)return json({error:"Event payload exceeds 32 KB."},413);
- const secret=process.env.FRESH_COMMERCE_EVENT_SECRET;if(!secret)return json({error:"Commerce event ingress is not configured."},503);
- if(!verifyFreshCommerceEventSignature({rawBody:raw,signature:req.headers.get("x-fresh-event-signature")??"",secret}))return json({error:"Invalid commerce event signature."},401);
  let event:any;try{event=JSON.parse(raw);}catch{return json({error:"Invalid event JSON."},400);}
  if(!event||typeof event!=="object"||!validEventId(event.eventId)||typeof event.type!=="string")return json({error:"eventId and event type are required."},400);
+ const providerEvents=new Set(["payment.paid","payment.settled","subscription.payment.settled","marketplace_order.paid","creator_revenue.paid","refund.settled","payout.settled","payment.reconciled"]);
+ if(providerEvents.has(event.type)){
+  const provider=typeof event.provider==="string"?event.provider:"";
+  if(!/^[A-Za-z0-9_-]{2,64}$/.test(provider))return json({error:"A valid provider ID is required for provider events."},400);
+  const secretName="FRESH_COMMERCE_WEBHOOK_SECRET_"+provider.toUpperCase().replace(/[^A-Z0-9]/g,"_");
+  const providerSecret=process.env[secretName]||(process.env.FRESH_PAYMENT_PROVIDER_ID===provider?process.env.FRESH_PAYMENT_PROVIDER_WEBHOOK_SECRET:undefined);
+  if(!providerSecret||providerSecret.length<32||!verifyFreshCommerceEventSignature({rawBody:raw,signature:req.headers.get("x-fresh-commerce-signature")??"",secret:providerSecret}))return json({error:"Provider-specific webhook signature is missing or invalid."},401);
+ }else{
+  const secret=process.env.FRESH_COMMERCE_EVENT_SECRET;
+  if(!secret||secret.length<32||!verifyFreshCommerceEventSignature({rawBody:raw,signature:req.headers.get("x-fresh-event-signature")??"",secret}))return json({error:"Trusted commerce event signature is missing or invalid."},401);
+ }
  let db;try{db=admin();}catch{return json({error:"Commerce event storage is not configured."},503);}
  try{
   if(event.type==="bandwidth.relay.usage"){
@@ -31,7 +40,7 @@ export async function POST(req:Request):Promise<Response>{
    if(r.error)throw r.error;return json({ok:true,allocation:split,earning:r.data});
   }
   if(event.type==="payment.paid"){
-   if(!event.ownerId||!event.invoiceId||!event.provider||!event.providerPaymentId||!Number.isSafeInteger(event.amountMinor)||event.amountMinor<=0||typeof event.currency!=="string"||!/^[A-Z]{3}$/.test(event.currency)||!event.paidAt)return json({error:"Owner, invoice, provider, payment reference, positive amount, currency and paidAt are required."},400);
+   if(!event.ownerId||!event.invoiceId||!event.provider||!event.providerPaymentId||!Number.isSafeInteger(event.amountMinor)||event.amountMinor<=0||typeof event.currency!=="string"||!/^[A-Z]{3}$/.test(event.currency)||typeof event.paidAt!=="string"||!Number.isFinite(Date.parse(event.paidAt)))return json({error:"Owner, invoice, provider, payment reference, positive amount, currency and paidAt are required."},400);
    const invoice=await db.from("fresh_commerce_invoices").select("id,buyer_id,amount_minor,currency,status,verified").eq("id",event.invoiceId).eq("buyer_id",event.ownerId).maybeSingle();
    if(invoice.error)throw invoice.error;if(!invoice.data||!((invoice.data.status==="issued"&&invoice.data.verified===false)||(invoice.data.status==="paid"&&invoice.data.verified===true))||Number(invoice.data.amount_minor)!==event.amountMinor||invoice.data.currency!==event.currency)return json({error:"Payment must exactly match an issued invoice owned by this buyer."},403);
    const r=await db.from("fresh_commerce_payments").insert({owner_id:event.ownerId,provider:event.provider,provider_payment_id:event.providerPaymentId,invoice_id:event.invoiceId,amount_minor:event.amountMinor,currency:event.currency,status:"paid",verified:true,paid_at:event.paidAt,idempotency_key:event.eventId,metadata:event.metadata??{}});
