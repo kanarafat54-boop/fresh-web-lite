@@ -14,6 +14,21 @@ export async function POST(req:Request):Promise<Response>{
  if(!event||typeof event!=="object"||!validEventId(event.eventId)||typeof event.type!=="string")return json({error:"eventId and event type are required."},400);
  let db;try{db=admin();}catch{return json({error:"Commerce event storage is not configured."},503);}
  try{
+  if(event.type==="payment.paid"){
+   if(!event.ownerId||!event.provider||!event.providerPaymentId||!Number.isSafeInteger(event.amountMinor)||event.amountMinor<0||typeof event.currency!=="string"||!/^[A-Z]{3}$/.test(event.currency)||!event.paidAt)return json({error:"Owner, provider, providerPaymentId, non-negative amount, currency and paidAt are required."},400);
+   const r=await db.from("fresh_commerce_payments").insert({owner_id:event.ownerId,provider:event.provider,provider_payment_id:event.providerPaymentId,amount_minor:event.amountMinor,currency:event.currency,status:"paid",paid_at:event.paidAt,idempotency_key:event.eventId,metadata:event.metadata??{}});
+   if(r.error&&r.error.code!=="23505")throw r.error;return json({ok:true,recorded:!r.error,kind:event.type,status:"paid"});
+  }
+  if(event.type==="payment.settled"){
+   if(!event.provider||!event.providerPaymentId||!event.settledAt)return json({error:"Provider, providerPaymentId and settledAt are required."},400);
+   const r=await db.from("fresh_commerce_payments").update({status:"settled",settled_at:event.settledAt}).eq("provider",event.provider).eq("provider_payment_id",event.providerPaymentId).eq("status","paid").select("id").maybeSingle();
+   if(r.error)throw r.error;if(!r.data)return json({error:"No matching paid payment was found; nothing was marked settled."},404);return json({ok:true,status:"settled"});
+  }
+  if(event.type==="subscription.payment.paid"){
+   if(!validEventId(event.subscriptionId)||!event.periodStart||!event.periodEnd||!event.providerSubscriptionId)return json({error:"Subscription ID, period start/end and provider subscription ID are required."},400);
+   const r=await db.from("fresh_commerce_subscriptions").update({status:"active",period_start:event.periodStart,period_end:event.periodEnd,provider_subscription_id:event.providerSubscriptionId,updated_at:new Date().toISOString()}).eq("id",event.subscriptionId).eq("status","pending_payment").select("id").maybeSingle();
+   if(r.error)throw r.error;if(!r.data)return json({error:"No pending subscription matched the provider payment event."},404);return json({ok:true,status:"active"});
+  }
   if(event.type==="marketplace_order.paid"){
    if(!event.sellerId||!event.orderId||!Number.isSafeInteger(event.grossMinor)||!Number.isSafeInteger(event.commissionBps)||!event.currency)return json({error:"Seller, order, gross amount, commission and currency are required."},400);
    const calc=calculateFreshSellerCommission({grossMinor:event.grossMinor,commissionBps:event.commissionBps,currency:event.currency});
