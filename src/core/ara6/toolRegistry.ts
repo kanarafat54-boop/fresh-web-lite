@@ -37,6 +37,10 @@ class ToolRegistry {
     const tool = this.get(toolId);
     const finish = (result: Omit<AraToolExecutionResult, "startedAt" | "completedAt" | "durationMs">): AraToolExecutionResult => ({ ...result, startedAt, completedAt: new Date().toISOString(), durationMs: Date.now() - started });
     if (!tool || !tool.enabled) return finish({ status: "unavailable", toolId, agentId: context.agentId, error: "Tool is not registered or enabled.", retryable: false });
+    // The registry is the final execution boundary, so an AgentRuntime check alone
+    // is insufficient. Until a server-verified, action-bound approval record exists,
+    // reject side-effect tools even when a caller supplies approved: true.
+    if (tool.policy?.sideEffect === true) return finish({ status: "rejected", toolId, agentId: context.agentId, error: "Side-effect execution is disabled until a trusted, action-bound approval record is implemented.", retryable: false });
     const inputValidation = validateFreshToolBoundaryInput({ action: input?.action, input: input?.input, policy: tool.inputPolicy });
     if (!inputValidation.valid) return finish({ status: "rejected", toolId, agentId: context.agentId, error: "Tool input policy refused execution: " + inputValidation.reason, retryable: false });
     if (tool.policy?.requiresApproval && !context.approved) return finish({ status: "rejected", toolId, agentId: context.agentId, error: "Tool execution requires explicit approval.", retryable: false });
