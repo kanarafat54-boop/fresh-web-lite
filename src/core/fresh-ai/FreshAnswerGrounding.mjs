@@ -17,7 +17,8 @@ export function groundFreshAnswer(answer, evidence = []) {
       const sourceTerms = terms([item.claim, item.sourceTitle, item.sourceSnippet].filter(Boolean).join(" "));
       const overlap = [...claimTerms].filter((term) => sourceTerms.has(term));
       const coverage = claimTerms.size ? overlap.length / claimTerms.size : 0;
-      const exact = String(item.claim ?? "").toLowerCase().includes(statement.toLowerCase()) || statement.toLowerCase().includes(String(item.claim ?? "").toLowerCase());
+      const sourceClaim = String(item.claim ?? "").trim().toLowerCase();
+      const exact = Boolean(sourceClaim) && (sourceClaim.includes(statement.toLowerCase()) || statement.toLowerCase().includes(sourceClaim));
       return { item, overlap, coverage, score: exact ? 1 : coverage };
     }).filter((match) => match.overlap.length >= 2 && match.coverage >= 0.35 || match.score === 1)
       .sort((a, b) => b.score - a.score || b.overlap.length - a.overlap.length);
