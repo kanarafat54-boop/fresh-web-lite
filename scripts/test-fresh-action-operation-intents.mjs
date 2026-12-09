@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+const migration = await readFile(new URL("../supabase/migrations/20261209210000_fresh_action_operation_intents.sql", import.meta.url), "utf8");
+assert.match(migration, /unique \(user_id, tool_id, action_name, idempotency_key_hash\)/i);
+assert.match(migration, /on conflict \(user_id,tool_id,action_name,idempotency_key_hash\) do nothing/i);
+assert.match(migration, /return inserted_id is not null/i);
+assert.match(migration, /state in \('started','reconciliation-required'\)/i);
+assert.match(migration, /p_state = 'failed-confirmed-no-effect' and p_authoritative_confirmation is not true/i);
+assert.match(migration, /state <> 'completed' or output_digest is not null/i);
+assert.match(migration, /enable row level security/i);
+assert.match(migration, /grant execute on function public\.reserve_fresh_action_operation_intent[\s\S]*to service_role/i);
+assert.match(migration, /grant execute on function public\.resolve_fresh_action_operation_intent[\s\S]*to service_role/i);
+console.log("Fresh durable operation-intent migration contract: PASS");
