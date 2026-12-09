@@ -3,15 +3,26 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { createVercelNodeHandler } from "../src/server/vercelNodeAdapter.js";
 import { createFreshSubscriptionPlan,createFreshApiUsagePlan,createFreshBandwidthPackage,startFreshSubscription,evaluateFreshPayoutEligibility,summarizeFreshEarnings } from "../src/core/revenue/freshCommerceEngine.mjs";
 import { hashFreshApprovalNonce,issueFreshActionApproval,verifyAndConsumeFreshActionApproval } from "../src/core/ara6/freshActionApproval.mjs";
+import { createFreshBandwidthNodeConsent } from "../src/core/revenue/freshBandwidthNetwork.mjs";
 type Body={operation?:string;action?:string;actionInput?:Record<string,unknown>;requestId?:string;taskId?:string;approval?:Record<string,unknown>};
 const json=(v:unknown,s=200)=>Response.json(v,{status:s,headers:{"cache-control":"no-store"}});
 function env(n:string){const v=process.env[n];if(!v)throw new Error("Missing server environment variable: "+n);return v;}
 async function userFor(req:Request){const h=req.headers.get("authorization")??"",t=h.startsWith("Bearer ")?h.slice(7).trim():"";if(!t)return null;const c=createClient(env("VITE_SUPABASE_URL"),env("VITE_SUPABASE_ANON_KEY"),{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});const r=await c.auth.getUser(t);return r.error?null:r.data.user??null;}
 function admin(){return createClient(env("VITE_SUPABASE_URL"),process.env.SUPABASE_SECRET_KEY_FRESHWEBLITE||env("SUPABASE_SECRET_KEY"),{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});}
 const id=(v:unknown):v is string=>typeof v==="string"&&v.length>=8&&v.length<=128&&/^[A-Za-z0-9._:-]+$/.test(v);
-const MUTATIONS=["create_plan","publish_plan","subscribe","purchase_bandwidth","cancel_subscription","request_refund","request_payout"];
+const MUTATIONS=["create_plan","publish_plan","subscribe","purchase_bandwidth","cancel_subscription","request_refund","request_payout","enroll_bandwidth_node","revoke_bandwidth_node"];
 async function perform(db:any,userId:string,action:string,x:Record<string,unknown>){
  switch(action){
+  case "enroll_bandwidth_node":{
+   const consent=createFreshBandwidthNodeConsent({ownerId:userId,nodeId:x.nodeId,providerId:x.providerId,regionCode:x.regionCode,monthlyCapBytes:x.monthlyCapBytes,consentVersion:x.consentVersion,consentGranted:x.consentGranted,ispSharingPermitted:x.ispSharingPermitted,devicePermissionGranted:x.devicePermissionGranted});
+   const r=await db.from("fresh_bandwidth_nodes").insert({owner_id:userId,node_id:consent.nodeId,provider_id:consent.providerId,region_code:consent.regionCode,monthly_cap_bytes:consent.monthlyCapBytes,consent_version:consent.consentVersion,consent_granted_at:consent.consentGrantedAt,isp_sharing_permitted_at:consent.ispSharingPermittedAt,device_permission_granted_at:consent.devicePermissionGrantedAt,status:"active"}).select("node_id,provider_id,region_code,monthly_cap_bytes,consent_version,status").single();if(r.error)throw r.error;
+   return{node:r.data,note:"Opt-in consent is recorded. No traffic is relayed until a verified partner and relay client are configured."};
+  }
+  case "revoke_bandwidth_node":{
+   if(!id(x.nodeId))throw new Error("Node ID is required.");
+   const now=new Date().toISOString();const r=await db.from("fresh_bandwidth_nodes").update({status:"disabled",revoked_at:now,updated_at:now}).eq("owner_id",userId).eq("node_id",x.nodeId).eq("status","active").select("node_id,status,revoked_at").maybeSingle();
+   if(r.error)throw r.error;if(!r.data)throw new Error("Active bandwidth node was not found for this account.");return{node:r.data,note:"Node consent revoked; new relay usage must be refused."};
+  }
   case "create_plan":{
    if(!["subscription","api_usage","bandwidth"].includes(String(x.planKind)))throw new Error("Unsupported plan kind.");
    const planId=randomUUID();let plan:any;
@@ -51,13 +62,14 @@ async function perform(db:any,userId:string,action:string,x:Record<string,unknow
   case "request_payout":{
    if(!id(x.idempotencyKey)||!Number.isSafeInteger(x.amountMinor)||Number(x.amountMinor)<=0||typeof x.currency!=="string")throw new Error("Positive amount, currency and idempotency key are required.");
    const minimum=Number(process.env.FRESH_MINIMUM_PAYOUT_MINOR);if(!Number.isSafeInteger(minimum)||minimum<1)throw new Error("Minimum payout policy is not configured.");
-   const [creator,seller,payouts]=await Promise.all([
+   const [creator,seller,bandwidth,payouts]=await Promise.all([
     db.from("fresh_creator_earnings").select("net_minor,currency,status").eq("creator_id",userId).in("status",["settled","paid","earned","pending_verification"]),
     db.from("fresh_commission_entries").select("commission_minor,currency,status").eq("seller_id",userId).in("status",["settled","paid","earned","pending_payment"]),
+    db.from("fresh_bandwidth_contributor_earnings").select("contributor_minor,currency,status").eq("owner_id",userId).in("status",["settled","paid"]),
     db.from("fresh_payout_requests").select("amount_minor,currency,status").eq("payee_id",userId).in("status",["requested","eligible","held","submitted","paid"]),
    ]);
-   if(creator.error)throw creator.error;if(seller.error)throw seller.error;if(payouts.error)throw payouts.error;
-   const rows=[...(creator.data??[]).map((z:any)=>({amount:Number(z.net_minor),currency:z.currency,status:z.status})),...(seller.data??[]).map((z:any)=>({amount:Number(z.commission_minor),currency:z.currency,status:z.status}))].filter(z=>z.currency===x.currency);
+   if(creator.error)throw creator.error;if(seller.error)throw seller.error;if(bandwidth.error)throw bandwidth.error;if(payouts.error)throw payouts.error;
+   const rows=[...(creator.data??[]).map((z:any)=>({amount:Number(z.net_minor),currency:z.currency,status:z.status})),...(seller.data??[]).map((z:any)=>({amount:Number(z.commission_minor),currency:z.currency,status:z.status})),...(bandwidth.data??[]).map((z:any)=>({amount:Number(z.contributor_minor),currency:z.currency,status:z.status}))].filter(z=>z.currency===x.currency);
    const balance=rows.filter(z=>z.status==="settled").reduce((n,z)=>n+z.amount,0),pendingEarnings=rows.filter(z=>z.status!=="settled").reduce((n,z)=>n+z.amount,0),reservedPayouts=(payouts.data??[]).filter((z:any)=>z.currency===x.currency).reduce((n:number,z:any)=>n+Number(z.amount_minor),0),pending=pendingEarnings+reservedPayouts;
    const eligibility=evaluateFreshPayoutEligibility({balanceMinor:balance,pendingMinor:pending,minimumPayoutMinor:minimum,identityVerified:false,sanctionsCleared:false,currency:String(x.currency)});
    const status=eligibility.eligible&&Number(x.amountMinor)<=eligibility.availableMinor?"eligible":"held";
@@ -91,6 +103,9 @@ export async function POST(req:Request):Promise<Response>{
   if(body.operation==="list_plans"){
    const r=await db.from("fresh_commerce_plans").select("id,plan_kind,name,currency,price_minor,interval_unit,included_requests,included_bytes,active").eq("active",true).order("created_at",{ascending:false}).limit(100);if(r.error)throw r.error;return json({ok:true,plans:r.data??[]});
   }
+  if(body.operation==="my_bandwidth_nodes"){
+   const r=await db.from("fresh_bandwidth_nodes").select("node_id,provider_id,region_code,monthly_cap_bytes,consent_version,status,consent_granted_at,revoked_at").eq("owner_id",user.id).order("created_at",{ascending:false}).limit(100);if(r.error)throw r.error;return json({ok:true,nodes:r.data??[]});
+  }
   if(body.operation==="my_plans"){
    const r=await db.from("fresh_commerce_plans").select("id,plan_kind,name,currency,price_minor,interval_unit,included_requests,included_bytes,active,created_at").eq("owner_id",user.id).order("created_at",{ascending:false}).limit(100);if(r.error)throw r.error;return json({ok:true,plans:r.data??[]});
   }
@@ -98,9 +113,9 @@ export async function POST(req:Request):Promise<Response>{
    const r=await db.from("fresh_commerce_subscriptions").select("id,plan_id,status,period_start,period_end,created_at,updated_at").eq("owner_id",user.id).order("created_at",{ascending:false}).limit(100);if(r.error)throw r.error;return json({ok:true,subscriptions:r.data??[]});
   }
   if(body.operation==="earnings"){
-   const [commissions,creators,usage,payouts]=await Promise.all([db.from("fresh_commission_entries").select("commission_minor,currency,status").eq("seller_id",user.id).limit(500),db.from("fresh_creator_earnings").select("net_minor,currency,status").eq("creator_id",user.id).limit(500),db.from("fresh_commerce_usage_events").select("amount_minor,currency,status").eq("owner_id",user.id).limit(500),db.from("fresh_payout_requests").select("amount_minor,currency,status").eq("payee_id",user.id).limit(500)]);
-   if(commissions.error)throw commissions.error;if(creators.error)throw creators.error;if(usage.error)throw usage.error;if(payouts.error)throw payouts.error;
-   const rows=[...(commissions.data??[]).map((x:any)=>({amountMinor:Number(x.commission_minor),currency:x.currency,status:x.status==="paid"?"paid":x.status==="settled"?"settled":x.status==="earned"?"measured":"quoted"})),...(creators.data??[]).map((x:any)=>({amountMinor:Number(x.net_minor),currency:x.currency,status:x.status==="paid"?"paid":x.status==="settled"?"settled":x.status==="earned"?"measured":"quoted"})),...(usage.data??[]).filter((x:any)=>x.amount_minor!==null&&x.currency).map((x:any)=>({amountMinor:Number(x.amount_minor),currency:x.currency,status:x.status==="paid"?"paid":x.status==="settled"?"settled":"measured"}))];
+   const [commissions,creators,usage,bandwidth,payouts]=await Promise.all([db.from("fresh_commission_entries").select("commission_minor,currency,status").eq("seller_id",user.id).limit(500),db.from("fresh_creator_earnings").select("net_minor,currency,status").eq("creator_id",user.id).limit(500),db.from("fresh_commerce_usage_events").select("amount_minor,currency,status").eq("owner_id",user.id).limit(500),db.from("fresh_bandwidth_contributor_earnings").select("contributor_minor,currency,status").eq("owner_id",user.id).limit(500),db.from("fresh_payout_requests").select("amount_minor,currency,status").eq("payee_id",user.id).limit(500)]);
+   if(commissions.error)throw commissions.error;if(creators.error)throw creators.error;if(usage.error)throw usage.error;if(bandwidth.error)throw bandwidth.error;if(payouts.error)throw payouts.error;
+   const rows=[...(commissions.data??[]).map((x:any)=>({amountMinor:Number(x.commission_minor),currency:x.currency,status:x.status==="paid"?"paid":x.status==="settled"?"settled":x.status==="earned"?"measured":"quoted"})),...(creators.data??[]).map((x:any)=>({amountMinor:Number(x.net_minor),currency:x.currency,status:x.status==="paid"?"paid":x.status==="settled"?"settled":x.status==="earned"?"measured":"quoted"})),...(usage.data??[]).filter((x:any)=>x.amount_minor!==null&&x.currency).map((x:any)=>({amountMinor:Number(x.amount_minor),currency:x.currency,status:x.status==="paid"?"paid":x.status==="settled"?"settled":"measured"})),...(bandwidth.data??[]).map((x:any)=>({amountMinor:Number(x.contributor_minor),currency:x.currency,status:x.status}))];
    const earnings=summarizeFreshEarnings(rows);const payoutPosition=earnings.map((entry:any)=>{const reserved=(payouts.data??[]).filter((x:any)=>x.currency===entry.currency&&["requested","eligible","held","submitted","paid"].includes(x.status)).reduce((sum:number,x:any)=>sum+Number(x.amount_minor),0);return{currency:entry.currency,settledEarningsMinor:entry.settledMinor,reservedOrPaidOutMinor:reserved,availableForPayoutMinor:Math.max(0,entry.settledMinor-reserved)};});return json({ok:true,earnings,payoutPosition,rule:"Quoted and measured values are not income; paid invoices and settled money are tracked separately. Payout availability subtracts reserved and completed payouts."});
   }
   return json({error:"Unsupported commerce operation."},400);
