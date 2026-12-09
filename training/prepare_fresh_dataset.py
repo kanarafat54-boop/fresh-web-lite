@@ -101,20 +101,60 @@ def main() -> None:
     if not splits["validation"] or not splits["test"]:
         raise ValueError("dataset must contain examples for validation and test")
 
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps({
+    split_names = ("train", "validation", "test")
+    split_counts = {name: len(splits[name]) for name in split_names}
+    if sum(split_counts.values()) != len(rows):
+        raise ValueError("split count mismatch: selected examples were lost or duplicated")
+
+    lineage = {name: [] for name in split_names}
+    split_hashes = {}
+    for split_name in split_names:
+        for row in splits[split_name]:
+            lineage[split_name].append({
+                "id": row["id"],
+                **source_records[row["id"]],
+                "sourceDatasetSha256": source_dataset_hash,
+                "transformationVersion": TRANSFORMATION_VERSION,
+                "split": split_name,
+            })
+        if len(lineage[split_name]) != split_counts[split_name]:
+            raise ValueError(f"{split_name} lineage count does not match selected example count")
+        split_hashes[split_name] = digest_text(
+            "".join(canonical_json(row) + "\n" for row in splits[split_name])
+        )
+
+    lineage_ids = [item["id"] for name in split_names for item in lineage[name]]
+    if len(lineage_ids) != len(rows) or set(lineage_ids) != seen or len(set(lineage_ids)) != len(lineage_ids):
+        raise ValueError("lineage identity/count integrity check failed")
+    selected_hash = digest_text("".join(canonical_json(row) + "\n" for row in rows))
+    lineage_hash = digest_text(
+        "".join(canonical_json(item) + "\n" for name in split_names for item in lineage[name])
+    )
+
+    manifest = {
         "schema": "fresh-unified-prepared-dataset-v1",
         "modelId": "fresh-unified-1",
-        "sourceSha256": sha256(src),
+        "sourceSha256": source_dataset_hash,
         "exampleCount": len(rows),
+        "selectedExamplesSha256": selected_hash,
         "authorizationPolicy": "fresh-corpus-authorization-registry-v1",
         "splitPolicy": "deterministic-id-sort-80-10-10",
+        "transformationVersion": TRANSFORMATION_VERSION,
+        "splitCounts": split_counts,
+        "splitSha256": split_hashes,
+        "lineage": lineage,
+        "lineageCount": len(lineage_ids),
+        "lineageSha256": lineage_hash,
+        "integrityVerified": True,
         "splits": splits,
         "productionReady": False,
         "note": "Starter synthetic corpus only; not sufficient for production training.",
-    }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    }
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Fresh dataset preparation: PASS ({len(rows)} examples)")
-    print(f"sourceSha256={sha256(src)}")
+    print(f"sourceSha256={source_dataset_hash}")
+    print(f"lineageSha256={lineage_hash}")
     print("authorizationPolicy=verified")
     print("productionReady=false")
 
