@@ -15,7 +15,7 @@
     "typecheck": "tsc -p tsconfig.app.json --noEmit",
     "test:fresh-agent-roles": "node scripts/verify-fresh-agent-roles.mjs",
     "test:fresh-agent-tool-policy": "node scripts/test-fresh-agent-tool-policy.mjs",
-    "test:fresh-tool-boundary": "node scripts/test-fresh-tool-boundary.mjs",
+    "test:fresh-tool-boundary": "node --experimental-strip-types scripts/test-fresh-tool-boundary.mjs",
     "test:fresh-ai": "node scripts/verify-fresh-ai-unified-contract.mjs",
     "test:phase0-security": "node scripts/verify-phase0-messaging-security.mjs",
     "test:fresh-ai-capabilities": "node scripts/verify-fresh-ai-capability-contract.mjs",
