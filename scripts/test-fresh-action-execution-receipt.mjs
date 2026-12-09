@@ -93,6 +93,30 @@ const blocked = await toolRegistry.executeWithApproval(
 assert.equal(blocked.status, "rejected");
 assert.equal(handlerCalls, 1, "handler must not run if the authorization receipt cannot be persisted");
 
+// A timeout after a side-effect handler starts is an ambiguous provider outcome,
+// never a safe retry signal. The handler may still finish remotely after the race.
+const timeoutToolId = "test-action-receipt-timeout";
+let timedOutHandlerCalls = 0;
+toolRegistry.register({
+  id: timeoutToolId, name: "Timeout receipt test", category: "test", description: "Synthetic timeout",
+  version: "1", enabled: true, executionMode: "live",
+  policy: { sideEffect: true, requiresApproval: true, timeoutMs: 5, maxRetries: 0 },
+  inputPolicy: { allowedInputKeys: ["idempotencyKey"], maxBytes: 1024 },
+  handler: async () => { timedOutHandlerCalls += 1; return new Promise(resolve => setTimeout(() => resolve({ providerReference: "late-provider-ref" }), 50)); },
+});
+const timeoutExpected = { userId: "receipt-user", toolId: timeoutToolId, action: "create-charge", input: { idempotencyKey: "stable-provider-idem-1" }, requestId: "receipt-timeout-request", taskId: "receipt-timeout-task" };
+const timeoutResult = await toolRegistry.executeWithApproval(
+  timeoutToolId, { action: timeoutExpected.action, input: timeoutExpected.input },
+  { ...context, requestId: timeoutExpected.requestId, taskId: timeoutExpected.taskId, idempotencyKey: "timeout-execution-1", timeoutMs: 5 },
+  issueFreshActionApproval({ secret, ...timeoutExpected, nonce: "receipt-timeout-nonce-000000000001" }),
+  { ...receiptStore, recordResult: async record => { assert.equal(record.result.status, "reconciliation-required"); return true; } },
+);
+assert.equal(timeoutResult.status, "reconciliation-required");
+assert.equal(timeoutResult.retryable, false);
+assert.ok(timeoutResult.evidence?.some(item => item.id === "provider-reconciliation-required"));
+assert.equal(timedOutHandlerCalls, 1);
+toolRegistry.unregister(timeoutToolId);
+
 const missingCompletion = await toolRegistry.executeWithApproval(
   toolId, { action: expected.action, input: expected.input },
   { ...context, requestId: "receipt-request-3", taskId: "receipt-task-3", idempotencyKey: "receipt-idempotency-3" },
