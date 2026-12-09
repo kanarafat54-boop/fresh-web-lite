@@ -38,6 +38,8 @@ class FreshDatasetIntegrityTests(unittest.TestCase):
             row("train-a", "Unique prompt A", "Unique answer A"),
             row("train-b", "Unique prompt B", "Unique answer B"),
             row("train-c", "Unique prompt C", "Unique answer C"),
+            row("train-d", "Unique prompt D", "Unique answer D"),
+            row("train-e", "Unique prompt E", "Unique answer E"),
             row("protected", "Protected evaluation prompt", "Protected evaluation answer", {"protectedSplit": "test"}),
         ]
         splits, report = assign_splits(rows)
