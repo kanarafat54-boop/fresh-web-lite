@@ -67,6 +67,9 @@ class MixTest(unittest.TestCase):
                          "all labels for a normalized input must remain in one split")
         self.assertEqual(report["uniqueExampleCount"], 2)
         self.assertEqual(report["splitGroupCount"], 1)
+        self.assertEqual(report["labelIntegrityPolicy"], "preserve-distinct-targets-per-normalized-input-v1")
+        self.assertEqual(report["multiLabelInputCount"], 1)
+        self.assertEqual(report["multiLabelExampleCount"], 2)
 
     def test_conflicting_duplicate_id_fails_instead_of_silently_dropping_label(self):
         rows = [
