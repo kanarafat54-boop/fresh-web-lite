@@ -50,9 +50,11 @@ async function perform(db:any,userId:string,action:string,x:Record<string,unknow
   }
   case "subscribe":case "purchase_bandwidth":{
    if(!id(x.planId)||!id(x.idempotencyKey))throw new Error("planId and a strong idempotencyKey are required.");
-   const found=await db.from("fresh_commerce_plans").select("id,plan_kind,price_minor,currency,interval_unit,active,metadata").eq("id",x.planId).eq("active",true).maybeSingle();if(found.error)throw found.error;if(!found.data)throw new Error("Plan is unavailable or unpublished.");
+   const found=await db.from("fresh_commerce_plans").select("id,owner_id,plan_kind,name,price_minor,currency,interval_unit,active,metadata").eq("id",x.planId).eq("active",true).maybeSingle();if(found.error)throw found.error;if(!found.data)throw new Error("Plan is unavailable or unpublished.");
    if(action==="subscribe"&&!["subscription","api_usage"].includes(found.data.plan_kind))throw new Error("Selected plan is not a subscription or API usage plan.");
    if(action==="purchase_bandwidth"&&found.data.plan_kind!=="bandwidth")throw new Error("Selected plan is not a bandwidth package.");
+   const existing=await db.from("fresh_commerce_subscriptions").select("id,plan_id,invoice_id,status,period_start,period_end").eq("owner_id",userId).eq("idempotency_key",x.idempotencyKey).maybeSingle();
+   if(existing.error)throw existing.error;if(existing.data)return{subscription:existing.data,note:"Existing idempotent purchase returned; no duplicate invoice was created."};
    let draft:any;
    if(action==="subscribe"){
     const metadata=(found.data as any).metadata??{};
@@ -61,16 +63,23 @@ async function perform(db:any,userId:string,action:string,x:Record<string,unknow
    }else{
     draft={id:randomUUID(),userId,planId:found.data.id,amountMinor:Number(found.data.price_minor),currency:found.data.currency,status:"pending_payment",paymentStatus:"unpaid",product:(found.data as any).metadata?.product??"cloud_egress"};
    }
-   const r=await db.from("fresh_commerce_subscriptions").insert({id:draft.id,owner_id:userId,plan_id:found.data.id,status:"pending_payment",idempotency_key:x.idempotencyKey});if(r.error&&r.error.code!=="23505")throw r.error;
-   return{subscription:draft,note:"Payment has not been collected; status remains pending_payment until a verified provider event."};
+   const invoice=await db.from("fresh_commerce_invoices").insert({seller_id:found.data.owner_id,buyer_id:userId,amount_minor:draft.amountMinor,currency:draft.currency,description:String(found.data.name)+" purchase",status:"issued",verified:false,idempotency_key:String(x.idempotencyKey)}).select("id,seller_id,buyer_id,amount_minor,currency,status,verified").single();
+   if(invoice.error)throw invoice.error;
+   const r=await db.from("fresh_commerce_subscriptions").insert({id:draft.id,owner_id:userId,plan_id:found.data.id,invoice_id:invoice.data.id,status:"pending_payment",idempotency_key:x.idempotencyKey});
+   if(r.error)throw r.error;
+   return{subscription:{...draft,invoiceId:invoice.data.id},invoice:invoice.data,note:"Invoice issued but unpaid. Entitlements remain disabled until a matching provider payment is verified and settled."};
   }
   case "purchase_api_plan":{
    if(!id(x.planId)||!id(x.idempotencyKey))throw new Error("planId and idempotencyKey are required.");
-   const found=await db.from("fresh_commerce_plans").select("id,plan_kind,price_minor,currency,included_requests,active").eq("id",x.planId).eq("active",true).maybeSingle();
+   const found=await db.from("fresh_commerce_plans").select("id,owner_id,name,plan_kind,price_minor,currency,included_requests,active").eq("id",x.planId).eq("active",true).maybeSingle();
    if(found.error)throw found.error;if(!found.data||found.data.plan_kind!=="api_usage")throw new Error("An active API usage plan is required.");
-   const r=await db.from("fresh_commerce_subscriptions").insert({owner_id:userId,plan_id:found.data.id,status:"pending_payment",idempotency_key:x.idempotencyKey});
-   if(r.error&&r.error.code!=="23505")throw r.error;
-   return{apiPlanPurchase:{planId:found.data.id,priceMinorPer1000Requests:Number(found.data.price_minor),includedRequests:Number(found.data.included_requests),currency:found.data.currency,status:"pending_payment",paymentStatus:"unpaid"},note:"API usage plan is reserved only. Metered service access begins after verified payment and quota provisioning."};
+   const existing=await db.from("fresh_commerce_subscriptions").select("id,invoice_id,status").eq("owner_id",userId).eq("idempotency_key",x.idempotencyKey).maybeSingle();
+   if(existing.error)throw existing.error;if(existing.data)return{apiPlanPurchase:existing.data,note:"Existing idempotent API plan purchase returned."};
+   const invoice=await db.from("fresh_commerce_invoices").insert({seller_id:found.data.owner_id,buyer_id:userId,amount_minor:found.data.price_minor,currency:found.data.currency,description:String(found.data.name)+" API usage plan",status:"issued",verified:false,idempotency_key:String(x.idempotencyKey)}).select("id,amount_minor,currency,status").single();
+   if(invoice.error)throw invoice.error;
+   const r=await db.from("fresh_commerce_subscriptions").insert({owner_id:userId,plan_id:found.data.id,invoice_id:invoice.data.id,status:"pending_payment",idempotency_key:x.idempotencyKey});
+   if(r.error)throw r.error;
+   return{apiPlanPurchase:{planId:found.data.id,invoiceId:invoice.data.id,priceMinorPer1000Requests:Number(found.data.price_minor),includedRequests:Number(found.data.included_requests),currency:found.data.currency,status:"pending_payment",paymentStatus:"unpaid"},invoice:invoice.data,note:"API usage plan invoice is issued but unpaid. Metered access remains disabled until verified payment and quota provisioning."};
   }
   case "request_partner_connection":{
    if(typeof x.provider!=="string"||!x.provider.trim()||x.provider.length>120||!["connectivity","bandwidth","api","storage"].includes(String(x.serviceKind))||typeof x.regionCode!=="string"||!/^[A-Z]{2}$/.test(x.regionCode))throw new Error("Provider, supported service kind and two-letter region code are required.");
