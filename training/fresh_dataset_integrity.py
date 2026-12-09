@@ -146,7 +146,7 @@ def audit_splits(splits: dict[str, list[dict]], near_threshold: float = 0.90) ->
                     for item in inverted.get(shingle, []):
                         if item["split"] != split_name:
                             candidates[(item["split"], item["id"])] = item
-                for (other_split, other_id), other_item in candidates.items():
+                for (other_split, other_id), other_item in sorted(candidates.items()):
                     other_shingles = other_item["shingles"]
                     pair = tuple(sorted((row["id"], other_id)))
                     if pair in compared:
@@ -166,7 +166,7 @@ def audit_splits(splits: dict[str, list[dict]], near_threshold: float = 0.90) ->
 
     overlaps = {
         group_id: sorted(names)
-        for group_id, names in source_groups.items()
+        for group_id, names in sorted(source_groups.items())
         if len(names) > 1
     }
     report = {
