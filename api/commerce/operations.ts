@@ -32,13 +32,32 @@ export async function POST(req:Request):Promise<Response>{
    const result=await admin.from("fresh_commerce_plans").select("id,plan_key,product_kind,name,currency,price_minor,interval_unit,included_requests,included_bytes,price_minor_per_1000_requests,validity_days,status,created_at").eq("owner_id",ownerId).order("created_at",{ascending:false}).limit(100);
    if(result.error)throw result.error;return json({plans:result.data??[]});
   }
+  if(op==="list_subscriptions"){
+   const result=await admin.from("fresh_commerce_subscriptions").select("id,plan_id,status,payment_status,idempotency_key,current_period_start,current_period_end,provider_reference,created_at,updated_at").eq("owner_id",ownerId).order("created_at",{ascending:false}).limit(100);
+   if(result.error)throw result.error;return json({subscriptions:result.data??[]});
+  }
+  if(op==="cancel_subscription"){
+   const subscriptionId=required(body.subscriptionId,"subscriptionId");
+   const result=await admin.from("fresh_commerce_subscriptions").update({status:"cancelled",updated_at:new Date().toISOString()}).eq("id",subscriptionId).eq("owner_id",ownerId).in("status",["pending_payment","active"]).select("id,status,payment_status").maybeSingle();
+   if(result.error)throw result.error;if(!result.data)return json({error:"Subscription not found or already closed."},404);
+   return json({subscription:result.data,refund:"not_automatic; request separately if eligible"});
+  }
+  if(op==="record_reconciliation_review"){
+   const eventId=required(body.eventId,"eventId"),providerReference=required(body.providerReference,"providerReference");
+   const local=await admin.from("fresh_commerce_events").select("amount_minor,currency,external_reference,status").eq("event_id",eventId).eq("owner_id",ownerId).maybeSingle();
+   if(local.error||!local.data)return json({error:"Local commerce event not found."},404);
+   const saved=await admin.from("fresh_commerce_reconciliation").insert({owner_id:ownerId,event_id:eventId,provider_reference:providerReference,local_reference:local.data.external_reference,status:"review_required",local_amount_minor:Number(local.data.amount_minor),provider_amount_minor:Number.isSafeInteger(body.providerAmountMinor)?Number(body.providerAmountMinor):null,currency:typeof body.providerCurrency==="string"?body.providerCurrency:null,details:{sourceTrust:"untrusted_manual_submission",providerStatus:typeof body.providerStatus==="string"?body.providerStatus:null,localStatus:local.data.status,reviewRequired:true}}).select("*").single();
+   if(saved.error)throw saved.error;return json({reconciliation:saved.data,status:"review_required",note:"Manual provider details cannot mark income paid or settled."},201);
+  }
   if(op==="quote_subscription"){
    const planId=required(body.planId,"planId"),key=required(body.idempotencyKey,"idempotencyKey");
    const found=await admin.from("fresh_commerce_plans").select("*").eq("id",planId).eq("owner_id",ownerId).eq("product_kind","subscription").eq("status","active").maybeSingle();
    if(found.error||!found.data)return json({error:"An active subscription plan owned by this account was not found."},404);
    const quote=startFreshSubscription({userId:ownerId,plan:{id:found.data.id,priceMinor:Number(found.data.price_minor),currency:found.data.currency,intervalUnit:found.data.interval_unit,status:"active"},idempotencyKey:key});
-   const event=await insertEvent(admin,ownerId,{eventId:"sub-"+randomUUID(),stream:"subscription",sourceId:found.data.id,amountMinor:quote.priceMinor,currency:quote.currency,status:"quoted",metadata:{paymentStatus:"unpaid",idempotencyKey:key}});
-   return json({subscription:quote,event,status:"quoted_not_paid"},201);
+   const saved=await admin.from("fresh_commerce_subscriptions").insert({owner_id:ownerId,plan_id:found.data.id,status:"pending_payment",payment_status:"unpaid",idempotency_key:key}).select("*").single();
+   if(saved.error)return json({error:saved.error.code==="23505"?"Subscription idempotency key already used.":saved.error.message},409);
+   let event:any;try{event=await insertEvent(admin,ownerId,{eventId:"sub-"+randomUUID(),stream:"subscription",sourceId:saved.data.id,amountMinor:quote.priceMinor,currency:quote.currency,status:"quoted",metadata:{paymentStatus:"unpaid",idempotencyKey:key,planId:found.data.id}});}catch(error){await admin.from("fresh_commerce_subscriptions").update({status:"expired"}).eq("id",saved.data.id).eq("owner_id",ownerId);throw error;}
+   return json({subscription:saved.data,quote,event,status:"quoted_not_paid"},201);
   }
   if(op==="quote_seller_commission"||op==="quote_creator_earning"){
    const grossMinor=integer(body.grossMinor,"grossMinor",1),currency=required(body.currency,"currency"),sourceId=required(body.sourceId,"sourceId");
