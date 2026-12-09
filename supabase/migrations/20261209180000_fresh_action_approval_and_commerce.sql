@@ -175,7 +175,7 @@ revoke all on function public.request_fresh_refund(uuid,text,bigint,text,text,te
 grant execute on function public.request_fresh_refund(uuid,text,bigint,text,text,text,integer) to service_role;
 
 create or replace function public.settle_fresh_refund(p_refund_request_id uuid,p_provider_refund_id text,p_amount_minor bigint,p_currency text)
-returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $fresh_refund$
 declare refund_row public.fresh_refund_requests%rowtype; payment_row public.fresh_commerce_payments%rowtype; new_refunded bigint; new_status text;
 begin
  select * into refund_row from public.fresh_refund_requests where id=p_refund_request_id for update;
@@ -189,19 +189,19 @@ begin
  update public.fresh_commerce_payments set refunded_minor=new_refunded,status=new_status where id=payment_row.id;
  update public.fresh_refund_requests set status='refunded',provider_refund_id=p_provider_refund_id,updated_at=now() where id=refund_row.id;
  return jsonb_build_object('refundRequestId',refund_row.id,'paymentStatus',new_status,'refundedMinor',new_refunded);
-end; $;
+end; $fresh_refund$;
 revoke all on function public.settle_fresh_refund(uuid,text,bigint,text) from public,anon,authenticated;
 grant execute on function public.settle_fresh_refund(uuid,text,bigint,text) to service_role;
 
 create or replace function public.settle_fresh_payout(p_payout_request_id uuid,p_provider_payout_id text,p_amount_minor bigint,p_currency text)
-returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $fresh_payout$
 declare payout_row public.fresh_payout_requests%rowtype;
 begin
  update public.fresh_payout_requests set status='paid',provider_payout_id=p_provider_payout_id,updated_at=now()
  where id=p_payout_request_id and status='submitted' and amount_minor=p_amount_minor and currency=p_currency returning * into payout_row;
  if not found then raise exception 'Payout request is not submitted or provider amount/currency does not match'; end if;
  return jsonb_build_object('payoutRequestId',payout_row.id,'status',payout_row.status,'amountMinor',payout_row.amount_minor,'currency',payout_row.currency);
-end; $;
+end; $fresh_payout$;
 revoke all on function public.settle_fresh_payout(uuid,text,bigint,text) from public,anon,authenticated;
 grant execute on function public.settle_fresh_payout(uuid,text,bigint,text) to service_role;
 
