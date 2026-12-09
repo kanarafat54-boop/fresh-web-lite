@@ -157,6 +157,50 @@ end; $$;
 revoke all on function public.settle_fresh_payout(uuid,text) from public,anon,authenticated;
 grant execute on function public.settle_fresh_payout(uuid,text) to service_role;
 
+create or replace function public.record_fresh_bandwidth_usage(
+ p_owner_id uuid,p_node_id text,p_provider_id text,p_event_id text,p_bytes bigint,p_service_class text,p_consent_version text,p_occurred_at timestamptz
+) returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $$
+declare node_row public.fresh_bandwidth_nodes%rowtype; used_bytes bigint; month_start timestamptz; usage_id uuid;
+begin
+ if p_bytes <= 0 or p_service_class not in ('managed-cdn','approved-api-egress','managed-edge-cache') then raise exception 'Invalid bandwidth usage event'; end if;
+ select * into node_row from public.fresh_bandwidth_nodes where owner_id=p_owner_id and node_id=p_node_id and provider_id=p_provider_id and status='active' and revoked_at is null for update;
+ if not found or node_row.consent_version <> p_consent_version then raise exception 'Bandwidth node consent is missing, revoked or outdated'; end if;
+ month_start := date_trunc('month',p_occurred_at at time zone 'UTC') at time zone 'UTC';
+ select coalesce(sum(quantity),0) into used_bytes from public.fresh_commerce_usage_events
+  where owner_id=p_owner_id and service_kind='connectivity' and metadata->>'nodeId'=p_node_id and occurred_at>=month_start and occurred_at<month_start+interval '1 month';
+ if used_bytes+p_bytes > node_row.monthly_cap_bytes then raise exception 'User-approved monthly bandwidth cap exceeded'; end if;
+ insert into public.fresh_commerce_usage_events(owner_id,service_kind,source_provider,source_event_id,quantity,unit,status,occurred_at,idempotency_key,metadata)
+ values(p_owner_id,'connectivity',p_provider_id,p_event_id,p_bytes,'byte','measured',p_occurred_at,p_event_id,
+ jsonb_build_object('nodeId',p_node_id,'serviceClass',p_service_class,'consentVersion',p_consent_version,'regionCode',node_row.region_code))
+ returning id into usage_id;
+ return jsonb_build_object('usageEventId',usage_id,'nodeId',p_node_id,'bytes',p_bytes,'monthlyUsedBytes',used_bytes+p_bytes,'monthlyCapBytes',node_row.monthly_cap_bytes,'status','measured');
+end; $$;
+revoke all on function public.record_fresh_bandwidth_usage(uuid,text,text,text,bigint,text,text,timestamptz) from public,anon,authenticated;
+grant execute on function public.record_fresh_bandwidth_usage(uuid,text,text,text,bigint,text,text,timestamptz) to service_role;
+
+create or replace function public.record_fresh_bandwidth_revenue(
+ p_usage_event_id uuid,p_event_id text,p_gross_minor bigint,p_contributor_bps integer,p_platform_bps integer,p_partner_bps integer,p_currency text
+) returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $$
+declare usage_row public.fresh_commerce_usage_events%rowtype; node_id_value text; contributor_minor bigint; platform_minor bigint; partner_minor bigint; remainder_minor bigint; earning_id uuid;
+begin
+ if p_gross_minor < 0 or p_contributor_bps < 0 or p_platform_bps < 0 or p_partner_bps < 0 or p_contributor_bps+p_platform_bps+p_partner_bps>10000 or p_currency !~ '^[A-Z]{3}$' then raise exception 'Invalid bandwidth revenue allocation'; end if;
+ select * into usage_row from public.fresh_commerce_usage_events where id=p_usage_event_id and service_kind='connectivity' and status='measured' for update;
+ if not found then raise exception 'Unpaid measured bandwidth usage event not found'; end if;
+ node_id_value := usage_row.metadata->>'nodeId';
+ if node_id_value is null then raise exception 'Bandwidth usage is missing node provenance'; end if;
+ contributor_minor := floor(p_gross_minor::numeric*p_contributor_bps/10000);
+ platform_minor := floor(p_gross_minor::numeric*p_platform_bps/10000);
+ partner_minor := floor(p_gross_minor::numeric*p_partner_bps/10000);
+ remainder_minor := p_gross_minor-contributor_minor-platform_minor-partner_minor;
+ insert into public.fresh_bandwidth_contributor_earnings(owner_id,node_id,usage_event_id,gross_minor,contributor_bps,contributor_minor,currency,status,idempotency_key)
+ values(usage_row.owner_id,node_id_value,usage_row.id,p_gross_minor,p_contributor_bps,contributor_minor,p_currency,'paid',p_event_id)
+ returning id into earning_id;
+ update public.fresh_commerce_usage_events set amount_minor=p_gross_minor,currency=p_currency,status='paid' where id=usage_row.id;
+ return jsonb_build_object('earningId',earning_id,'contributorMinor',contributor_minor,'platformMinor',platform_minor,'partnerMinor',partner_minor,'remainderMinor',remainder_minor,'currency',p_currency,'status','paid');
+end; $$;
+revoke all on function public.record_fresh_bandwidth_revenue(uuid,text,bigint,integer,integer,integer,text) from public,anon,authenticated;
+grant execute on function public.record_fresh_bandwidth_revenue(uuid,text,bigint,integer,integer,integer,text) to service_role;
+
 create index if not exists fresh_subscriptions_owner_status_idx on public.fresh_commerce_subscriptions(owner_id,status);
 create index if not exists fresh_usage_owner_time_idx on public.fresh_commerce_usage_events(owner_id,occurred_at desc);
 create index if not exists fresh_creator_earnings_status_idx on public.fresh_creator_earnings(creator_id,status);
