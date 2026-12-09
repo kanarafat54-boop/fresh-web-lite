@@ -46,6 +46,8 @@ jobs:
         run: npm run test:fresh-answer-grounding
       - name: Fresh AI untrusted-content injection-safety tests
         run: npm run test:fresh-injection-safety
+      - name: Fresh AI explicit memory consent contract
+        run: npm run test:fresh-memory-consent
       - name: Fresh AI explicit agent tool allowlist tests
         run: npm run test:fresh-agent-tool-policy
       - name: Fresh AI tool input validation and output trust tests
