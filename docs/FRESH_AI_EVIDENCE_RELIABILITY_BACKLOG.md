@@ -22,14 +22,16 @@ Scores from one surface must not be presented as proof of the other. A retrieval
 - [x] Candidate hashes use stable object-key ordering.
 - [x] Passing evidence still cannot authorize training, serving, or promotion.
 - [x] CI runs trusted-source registry, learning-evidence quarantine, knowledge-ledger, and training-mix label-integrity tests.\n- [x] FA-R01: training-mix preparation preserves distinct targets for the same normalized input, groups connected input/target overlaps into one split, reports multi-label input/example counts, skips only byte-equivalent duplicate IDs with an explicit manifest record, and fails closed on conflicting duplicate IDs.
+- [x] FA-R02: prepared-dataset manifests now include per-example authorization source ID, raw source-record hash, stable example hash, source-dataset hash, transformation version, and assigned split; split/example/lineage hashes and counts are recomputed and verified before writing.
+- [x] FA-R03: deterministic split assignment keeps exact normalized input/target overlaps together; a dependency-free 5-gram near-duplicate audit fails on cross-split leakage, pins protected test examples to test, and reports explicit source-group overlaps.
 
 ## Backlog and acceptance criteria
 
 | ID | Workstream | Experiment / implementation | Acceptance criteria |
 |---|---|---|---|
 | FA-R01 | Label integrity | **Implemented in PR #335:** preserve distinct target rows for the same normalized input; connect rows sharing normalized inputs or targets into one split group; reject conflicting duplicate IDs and report exact duplicate skips. | Regression tests cover multiple labels, same-split grouping, conflicting IDs, and explicit exact-duplicate reporting. |
-| FA-R02 | Dataset lineage | Emit per-example source ID, source hash, transformation version, split, and stable example hash. | Recompute manifest hashes from selected examples; fail on missing/duplicate IDs or mismatched counts. |
-| FA-R03 | Contamination | Compare train/validation/test exact hashes and normalized near-duplicates; report source-group overlap. | Protected test examples never enter training; validator fails on seeded exact and near-duplicate leakage. |
+| FA-R02 | Dataset lineage | **Implemented in PR #335:** emit per-example source ID/hash, stable example hash, dataset hash, transformation version and split. | Manifest verifier recomputes selected-example, per-split and lineage hashes; missing/duplicate IDs and count mismatches fail closed. |
+| FA-R03 | Contamination | **Implemented in PR #335:** split connected exact-input/target groups together; run cross-split exact and normalized character 5-gram near-duplicate checks; report source-group overlap. | Protected test examples are pinned to test; regression tests prove exact and near-duplicate leakage fail. |
 | FA-R04 | Retrieval baseline | Create a retrieval-only question-to-source gold set; score Recall@1/5/10, MRR and nDCG. | Same frozen corpus and query set for every comparison; report per-query misses and aggregate metrics. |
 | FA-R05 | Hybrid retrieval | Compare current dense retrieval, BM25, and rank-fused hybrid retrieval; separately test exact identifiers. | Hybrid is adopted only if it improves held-out retrieval metrics without regressions on exact-match cases. |
 | FA-R06 | Knowledge freshness | Add source version, published/updated/effective timestamps, supersession links and conflict state to retrieval evidence. | Seeded stale-only, update and conflict cases return current evidence, warn, or abstain; never silently label stale evidence current. |
