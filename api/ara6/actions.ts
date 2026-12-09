@@ -24,7 +24,7 @@ function adminClient() {
 function eligibleTool(body: Body) {
   if (!body.toolId || !body.action || !validId(body.requestId) || !validId(body.taskId) || !body.agentId) return { error: "agentId, toolId, action, requestId and taskId are required." };
   const tool = toolRegistry.get(body.toolId);
-  if (!tool || !tool.enabled || !tool.handler || tool.policy?.sideEffect !== true || tool.policy.requiresApproval !== true) return { error: "This tool is not an eligible, enabled, approval-gated side-effect tool." };
+  if (!tool || !tool.enabled || !tool.handler || tool.policy?.sideEffect !== true || tool.policy.requiresApproval !== true || tool.executionMode !== "live") return { error: "This tool is not an eligible, enabled, approval-gated side-effect tool." };
   if (body.action.length > 120) return { error: "Action label is too long." };
   const authz = authorizeAgentAction({ agentId: body.agentId, tool: { id: tool.id, category: tool.category, sideEffect: true, requiresApproval: true }, approved: true, requestId: body.requestId, taskId: body.taskId });
   if (!authz.allowed) return { error: authz.reason };
