@@ -9,6 +9,8 @@ export interface AraToolExecutionContext {
   userId?: string;
   signal?: AbortSignal;
   metadata?: Record<string, unknown>;
+  /** Provenance envelope carried forward from user, retrieval, memory and prior tools. */
+  untrustedContext?: unknown;
   timeoutMs?: number;
   idempotencyKey?: string;
 }
@@ -27,7 +29,7 @@ export interface AraToolExecutionResult {
   outputTrust?: "untrusted";
   outputInspection?: { findings: Array<{ source: string; category: string; excerpt: string }> };
   /** Explicit provenance envelope; downstream consumers must preserve this marker. */
-  untrustedOutput?: { trust: "untrusted"; sourceToolId: string; value: unknown; findings: Array<{ source: string; category: string; excerpt: string }> };
+  untrustedOutput?: { trust: "untrusted"; sourceToolId: string; stage?: string; value: unknown; findings: Array<{ source: string; category: string; excerpt: string }>; upstream?: unknown };
   error?: string;
   retryable?: boolean;
   startedAt: string;
