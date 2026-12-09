@@ -23,6 +23,51 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def verify_manifest(manifest: dict) -> None:
+    split_names = ("train", "validation", "test")
+    splits = manifest.get("splits") or {}
+    lineage = manifest.get("lineage") or {}
+    counts = {name: len(splits.get(name, [])) for name in split_names}
+    if counts != manifest.get("splitCounts") or sum(counts.values()) != manifest.get("exampleCount"):
+        raise ValueError("manifest split counts do not match selected examples")
+    all_rows = [row for name in split_names for row in splits[name]]
+    ids = [row.get("id") for row in all_rows]
+    if len(ids) != manifest.get("exampleCount") or len(set(ids)) != len(ids):
+        raise ValueError("manifest contains missing or duplicate selected example IDs")
+    if len(all_rows) != manifest.get("lineageCount"):
+        raise ValueError("manifest lineage count does not match selected examples")
+
+    lineage_hash_parts = []
+    for name in split_names:
+        rows = splits[name]
+        records = lineage.get(name, [])
+        if len(records) != counts[name]:
+            raise ValueError(f"{name} lineage count mismatch")
+        expected_split_hash = digest_text("".join(canonical_json(row) + "\\n" for row in rows))
+        if expected_split_hash != (manifest.get("splitSha256") or {}).get(name):
+            raise ValueError(f"{name} selected-example hash mismatch")
+        rows_by_id = {row["id"]: row for row in rows}
+        for record in records:
+            row = rows_by_id.get(record.get("id"))
+            if row is None or record.get("split") != name:
+                raise ValueError(f"{name} lineage identity/split mismatch")
+            if record.get("sourceDatasetSha256") != manifest.get("sourceSha256"):
+                raise ValueError(f"{name} lineage source dataset hash mismatch")
+            if record.get("transformationVersion") != TRANSFORMATION_VERSION:
+                raise ValueError(f"{name} lineage transformation version mismatch")
+            if record.get("exampleSha256") != digest_text(canonical_json(row)):
+                raise ValueError(f"{name} lineage example hash mismatch")
+            if not record.get("sourceId") or not record.get("sourceHash"):
+                raise ValueError(f"{name} lineage source identity/hash missing")
+            lineage_hash_parts.append(canonical_json(record) + "\\n")
+
+    ordered_rows = sorted(all_rows, key=lambda row: row["id"])
+    if digest_text("".join(canonical_json(row) + "\\n" for row in ordered_rows)) != manifest.get("selectedExamplesSha256"):
+        raise ValueError("selected examples manifest hash mismatch")
+    if digest_text("".join(lineage_hash_parts)) != manifest.get("lineageSha256"):
+        raise ValueError("lineage manifest hash mismatch")
+
+
 def load_registry() -> dict:
     registry = json.loads(REGISTRY.read_text(encoding="utf-8"))
     if registry.get("schema") != "fresh-corpus-authorization-registry-v1":
@@ -150,6 +195,7 @@ def main() -> None:
         "productionReady": False,
         "note": "Starter synthetic corpus only; not sufficient for production training.",
     }
+    verify_manifest(manifest)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Fresh dataset preparation: PASS ({len(rows)} examples)")
