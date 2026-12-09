@@ -82,7 +82,7 @@ create table if not exists public.fresh_refund_requests (
 create table if not exists public.fresh_payout_requests (
  id uuid primary key default gen_random_uuid(), payee_id uuid not null references auth.users(id), amount_minor bigint not null check(amount_minor>0),
  currency char(3) not null, status text not null check(status in ('requested','eligible','held','submitted','paid','rejected','failed')),
- eligibility_snapshot jsonb not null default '{}'::jsonb, idempotency_key text not null unique, created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+ provider_payout_id text, eligibility_snapshot jsonb not null default '{}'::jsonb, idempotency_key text not null unique, created_at timestamptz not null default now(), updated_at timestamptz not null default now()
 );
 create or replace function public.request_fresh_refund(
  p_user_id uuid,p_payment_reference text,p_amount_minor bigint,p_currency text,p_reason text,p_idempotency_key text,p_window_days integer
@@ -108,6 +108,36 @@ begin
 end; $$;
 revoke all on function public.request_fresh_refund(uuid,text,bigint,text,text,text,integer) from public,anon,authenticated;
 grant execute on function public.request_fresh_refund(uuid,text,bigint,text,text,text,integer) to service_role;
+
+create or replace function public.settle_fresh_refund(p_refund_request_id uuid,p_provider_refund_id text)
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
+declare refund_row public.fresh_refund_requests%rowtype; payment_row public.fresh_commerce_payments%rowtype; new_refunded bigint; new_status text;
+begin
+ select * into refund_row from public.fresh_refund_requests where id=p_refund_request_id for update;
+ if not found or refund_row.status not in ('eligible','submitted_to_provider') then raise exception 'Refund request is not eligible for settlement'; end if;
+ select * into payment_row from public.fresh_commerce_payments where owner_id=refund_row.requester_id and provider_payment_id=refund_row.payment_reference for update;
+ if not found then raise exception 'Original payment was not found'; end if;
+ new_refunded := payment_row.refunded_minor + refund_row.amount_minor;
+ if new_refunded > payment_row.amount_minor then raise exception 'Refund exceeds original payment'; end if;
+ new_status := case when new_refunded=payment_row.amount_minor then 'refunded' else 'partially_refunded' end;
+ update public.fresh_commerce_payments set refunded_minor=new_refunded,status=new_status where id=payment_row.id;
+ update public.fresh_refund_requests set status='refunded',provider_refund_id=p_provider_refund_id,updated_at=now() where id=refund_row.id;
+ return jsonb_build_object('refundRequestId',refund_row.id,'paymentStatus',new_status,'refundedMinor',new_refunded);
+end; $;
+revoke all on function public.settle_fresh_refund(uuid,text) from public,anon,authenticated;
+grant execute on function public.settle_fresh_refund(uuid,text) to service_role;
+
+create or replace function public.settle_fresh_payout(p_payout_request_id uuid,p_provider_payout_id text)
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
+declare payout_row public.fresh_payout_requests%rowtype;
+begin
+ update public.fresh_payout_requests set status='paid',provider_payout_id=p_provider_payout_id,updated_at=now()
+ where id=p_payout_request_id and status='submitted' returning * into payout_row;
+ if not found then raise exception 'Payout request is not submitted or does not exist'; end if;
+ return jsonb_build_object('payoutRequestId',payout_row.id,'status',payout_row.status,'amountMinor',payout_row.amount_minor,'currency',payout_row.currency);
+end; $;
+revoke all on function public.settle_fresh_payout(uuid,text) from public,anon,authenticated;
+grant execute on function public.settle_fresh_payout(uuid,text) to service_role;
 
 create index if not exists fresh_subscriptions_owner_status_idx on public.fresh_commerce_subscriptions(owner_id,status);
 create index if not exists fresh_usage_owner_time_idx on public.fresh_commerce_usage_events(owner_id,occurred_at desc);
