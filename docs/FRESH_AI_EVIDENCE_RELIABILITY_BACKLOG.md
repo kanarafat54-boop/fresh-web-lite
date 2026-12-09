@@ -40,6 +40,8 @@ Scores from one surface must not be presented as proof of the other. A retrieval
 
 - [x] FA-R10 action-bound approval contract: added HMAC-SHA256 approvals bound to authenticated user ID, tool ID, exact canonical action/input payload, request/task IDs, expiry and one-time nonce. Verification requires a durable atomic nonce-consumption adapter; without one, verification denies. This contract is not yet wired to a trusted UI/API or persistent nonce store, so the registry-level side-effect block remains active.
 
+- [x] ARA6 server approval route: authenticated prepare/execute endpoint binds user, agent, eligible live side-effect tool, exact action/input, request/task IDs and a five-minute signed token. Execute delegates final verification and atomic one-time nonce consumption to ToolRegistry. It fails closed if signing secret, durable nonce store, eligible tool or migration is unavailable.
+
 ## Revenue infrastructure foundation (PR #335)
 
 - Added deterministic integer-minor-unit quotes for bandwidth egress and API request overages, with included allowances and ceiling rounding.
