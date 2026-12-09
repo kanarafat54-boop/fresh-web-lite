@@ -575,8 +575,12 @@ returns jsonb language plpgsql security definer set search_path=pg_catalog,publi
 declare refund_row public.fresh_refund_requests%rowtype; payment_row public.fresh_commerce_payments%rowtype; new_refunded bigint; new_status text;
 begin
  select * into refund_row from public.fresh_refund_requests where id=p_refund_request_id for update;
- if not found or refund_row.status not in ('eligible','submitted_to_provider') then raise exception 'Refund request is not eligible for settlement'; end if;
+ if not found then raise exception 'Refund request was not found'; end if;
  if refund_row.amount_minor<>p_amount_minor or refund_row.currency<>p_currency then raise exception 'Provider refund amount or currency does not match the approved refund'; end if;
+ if refund_row.status='refunded' and refund_row.provider_refund_id=p_provider_refund_id then
+  return jsonb_build_object('refundRequestId',refund_row.id,'status','refunded','amountMinor',refund_row.amount_minor,'currency',refund_row.currency,'replayed',true);
+ end if;
+ if refund_row.status not in ('eligible','submitted_to_provider') then raise exception 'Refund request is not eligible for settlement'; end if;
  select * into payment_row from public.fresh_commerce_payments where owner_id=refund_row.requester_id and provider_payment_id=refund_row.payment_reference for update;
  if not found or payment_row.verified is not true then raise exception 'Original verified payment was not found'; end if;
  new_refunded:=payment_row.refunded_minor+refund_row.amount_minor;
