@@ -4,6 +4,7 @@ import { createVercelNodeHandler } from "../../src/server/vercelNodeAdapter.js";
 import "../../src/core/ara6/defaultTools.js";
 import { registerFreshPartnerTools } from "../../src/server/freshPartnerTools.js";
 import { registerFreshCommerceTools } from "../../src/server/freshCommerceTools.js";
+import { registerFreshPaymentTools } from "../../src/server/freshPaymentTools.js";
 import { toolRegistry } from "../../src/core/ara6/toolRegistry.js";
 import { validateFreshToolBoundaryInput } from "../../src/core/ara6/freshToolBoundary.mjs";
 import { createFreshUntrustedContextEnvelope } from "../../src/core/ara6/freshTrustPropagation.mjs";
@@ -53,6 +54,7 @@ export async function POST(req: Request): Promise<Response> {
     if (!user) return json({ error: "A valid authenticated user session is required." }, 401);
     registerFreshCommerceTools();
     registerFreshPartnerTools();
+    registerFreshPaymentTools();
     if (!["prepare", "approve", "execute"].includes(String(body.operation))) return json({ error: "operation must be prepare, approve or execute." }, 400);
     if (typeof body.toolId !== "string") return json({ error: "toolId is required." }, 400);
     const tool = eligibleTool(body.toolId);
