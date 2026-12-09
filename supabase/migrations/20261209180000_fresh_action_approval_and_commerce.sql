@@ -37,12 +37,13 @@ create table if not exists public.fresh_commission_entries (
  id uuid primary key default gen_random_uuid(), seller_id uuid not null references auth.users(id), buyer_id uuid references auth.users(id),
  source_order_id text not null, gross_minor bigint not null check(gross_minor>=0), commission_bps integer not null check(commission_bps between 0 and 10000),
  commission_minor bigint not null check(commission_minor>=0), currency char(3) not null,
+ provider_payout_id text, paid_at timestamptz,
  status text not null check(status in ('pending_payment','earned','reversed','paid','settled')), idempotency_key text not null unique, created_at timestamptz not null default now(), unique(seller_id,source_order_id)
 );
 create table if not exists public.fresh_creator_earnings (
  id uuid primary key default gen_random_uuid(), creator_id uuid not null references auth.users(id), source_event_id text not null,
  gross_minor bigint not null check(gross_minor>=0), platform_fee_minor bigint not null check(platform_fee_minor>=0), net_minor bigint not null check(net_minor>=0),
- currency char(3) not null, status text not null check(status in ('pending_verification','earned','reversed','paid','settled')), idempotency_key text not null unique, created_at timestamptz not null default now(), unique(creator_id,source_event_id)
+ currency char(3) not null, status text not null check(status in ('pending_verification','earned','reversed','paid','settled')), idempotency_key text not null unique, provider_payout_id text, paid_at timestamptz, created_at timestamptz not null default now(), unique(creator_id,source_event_id)
 );
 create table if not exists public.fresh_partner_connections (
  id uuid primary key default gen_random_uuid(), owner_id uuid not null references auth.users(id) on delete restrict,
