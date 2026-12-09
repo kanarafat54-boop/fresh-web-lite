@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { createVercelNodeHandler } from "../src/server/vercelNodeAdapter.js";
 import { classifyFreshReconciliation } from "../src/core/revenue/freshCommerceEngine.mjs";
-import { quoteFreshSellerCommission,createFreshCreatorEarning } from "../src/core/business/freshCommerceEngine.mjs";
+import { quoteFreshSellerCommission,createFreshCreatorEarning,activateFreshSubscription,reconcileFreshPayment } from "../src/core/business/freshCommerceEngine.mjs";
 import { verifyFreshCommerceEventSignature } from "../src/core/revenue/freshCommerceEventSecurity.mjs";
 import { validateFreshBandwidthRelayUsage, calculateFreshBandwidthContributorShare } from "../src/core/revenue/freshBandwidthNetwork.mjs";
 const json=(v:unknown,s=200)=>Response.json(v,{status:s,headers:{"cache-control":"no-store"}});
@@ -32,27 +32,39 @@ export async function POST(req:Request):Promise<Response>{
    if(r.error)throw r.error;return json({ok:true,allocation:split,earning:r.data});
   }
   if(event.type==="payment.paid"){
-   if(!event.ownerId||!event.provider||!event.providerPaymentId||!Number.isSafeInteger(event.amountMinor)||event.amountMinor<0||typeof event.currency!=="string"||!/^[A-Z]{3}$/.test(event.currency)||!event.paidAt)return json({error:"Owner, provider, providerPaymentId, non-negative amount, currency and paidAt are required."},400);
-   const r=await db.from("fresh_commerce_payments").insert({owner_id:event.ownerId,provider:event.provider,provider_payment_id:event.providerPaymentId,amount_minor:event.amountMinor,currency:event.currency,status:"paid",paid_at:event.paidAt,idempotency_key:event.eventId,metadata:event.metadata??{}});
-   if(r.error&&r.error.code!=="23505")throw r.error;return json({ok:true,recorded:!r.error,kind:event.type,status:"paid"});
+   if(!event.ownerId||!event.invoiceId||!event.provider||!event.providerPaymentId||!Number.isSafeInteger(event.amountMinor)||event.amountMinor<=0||typeof event.currency!=="string"||!/^[A-Z]{3}$/.test(event.currency)||!event.paidAt)return json({error:"Owner, invoice, provider, payment reference, positive amount, currency and paidAt are required."},400);
+   const invoice=await db.from("fresh_commerce_invoices").select("id,buyer_id,amount_minor,currency,status,verified").eq("id",event.invoiceId).eq("buyer_id",event.ownerId).maybeSingle();
+   if(invoice.error)throw invoice.error;if(!invoice.data||invoice.data.status!=="issued"||invoice.data.verified!==false||Number(invoice.data.amount_minor)!==event.amountMinor||invoice.data.currency!==event.currency)return json({error:"Payment must exactly match an issued invoice owned by this buyer."},403);
+   const r=await db.from("fresh_commerce_payments").insert({owner_id:event.ownerId,provider:event.provider,provider_payment_id:event.providerPaymentId,invoice_id:event.invoiceId,amount_minor:event.amountMinor,currency:event.currency,status:"paid",verified:true,paid_at:event.paidAt,idempotency_key:event.eventId,metadata:event.metadata??{}});
+   if(r.error&&r.error.code!=="23505")throw r.error;
+   const updated=await db.from("fresh_commerce_invoices").update({status:"paid",verified:true,paid_at:event.paidAt,updated_at:new Date().toISOString()}).eq("id",event.invoiceId).eq("status","issued").select("id").maybeSingle();
+   if(updated.error)throw updated.error;if(!updated.data)return json({error:"Invoice state changed before payment confirmation."},409);
+   return json({ok:true,recorded:!r.error,kind:event.type,status:"paid",invoiceId:event.invoiceId});
   }
   if(event.type==="payment.settled"){
-   if(!event.provider||!event.providerPaymentId||!event.settledAt)return json({error:"Provider, providerPaymentId and settledAt are required."},400);
-   const r=await db.from("fresh_commerce_payments").update({status:"settled",settled_at:event.settledAt}).eq("provider",event.provider).eq("provider_payment_id",event.providerPaymentId).eq("status","paid").select("id").maybeSingle();
-   if(r.error)throw r.error;if(!r.data)return json({error:"No matching paid payment was found; nothing was marked settled."},404);return json({ok:true,status:"settled"});
+   if(!event.provider||!event.providerPaymentId||!event.settledAt||!Number.isFinite(Date.parse(event.settledAt)))return json({error:"Provider, payment reference and valid settledAt are required."},400);
+   const r=await db.from("fresh_commerce_payments").update({status:"settled",verified:true,settled_at:event.settledAt}).eq("provider",event.provider).eq("provider_payment_id",event.providerPaymentId).eq("status","paid").select("id,invoice_id").maybeSingle();
+   if(r.error)throw r.error;if(!r.data)return json({error:"No matching paid payment was found; nothing was marked settled."},404);return json({ok:true,status:"settled",invoiceId:r.data.invoice_id});
   }
   if(event.type==="subscription.payment.settled"){
-   if(!validEventId(event.subscriptionId)||!event.provider||!event.providerPaymentId||!event.periodStart||!event.periodEnd||!Number.isFinite(Date.parse(event.periodStart))||!Number.isFinite(Date.parse(event.periodEnd))||Date.parse(event.periodEnd)<=Date.parse(event.periodStart)||!event.providerSubscriptionId)return json({error:"Subscription ID, provider, settled payment, valid period and provider subscription ID are required."},400);
-   const subscription=await db.from("fresh_commerce_subscriptions").select("id,owner_id,plan_id,status").eq("id",event.subscriptionId).eq("status","pending_payment").maybeSingle();
-   if(subscription.error)throw subscription.error;if(!subscription.data)return json({error:"Pending subscription not found."},404);
-   const [plan,payment]=await Promise.all([
-    db.from("fresh_commerce_plans").select("price_minor,currency").eq("id",subscription.data.plan_id).maybeSingle(),
-    db.from("fresh_commerce_payments").select("amount_minor,currency,status,owner_id,provider").eq("provider_payment_id",event.providerPaymentId).maybeSingle()
+   if(!validEventId(event.subscriptionId)||!event.provider||!event.providerPaymentId)return json({error:"Subscription ID, provider and settled payment reference are required."},400);
+   const subscription=await db.from("fresh_commerce_subscriptions").select("id,owner_id,plan_id,invoice_id,status").eq("id",event.subscriptionId).eq("status","pending_payment").maybeSingle();
+   if(subscription.error)throw subscription.error;if(!subscription.data||!subscription.data.invoice_id)return json({error:"Pending subscription with an issued invoice not found."},404);
+   const [plan,payment,invoice]=await Promise.all([
+    db.from("fresh_commerce_plans").select("price_minor,currency,interval_unit,metadata").eq("id",subscription.data.plan_id).maybeSingle(),
+    db.from("fresh_commerce_payments").select("id,invoice_id,amount_minor,currency,status,verified,owner_id,provider,settled_at").eq("provider_payment_id",event.providerPaymentId).maybeSingle(),
+    db.from("fresh_commerce_invoices").select("id,buyer_id,amount_minor,currency,status,verified").eq("id",subscription.data.invoice_id).maybeSingle()
    ]);
-   if(plan.error)throw plan.error;if(payment.error)throw payment.error;
-   if(!plan.data||!payment.data||payment.data.owner_id!==subscription.data.owner_id||payment.data.provider!==event.provider||payment.data.status!=="settled"||Number(payment.data.amount_minor)!==Number(plan.data.price_minor)||payment.data.currency!==plan.data.currency)return json({error:"Subscription activation requires a matching, verified settled payment."},403);
-   const r=await db.from("fresh_commerce_subscriptions").update({status:"active",period_start:event.periodStart,period_end:event.periodEnd,provider_subscription_id:event.providerSubscriptionId,updated_at:new Date().toISOString()}).eq("id",event.subscriptionId).eq("status","pending_payment").select("id").maybeSingle();
-   if(r.error)throw r.error;if(!r.data)return json({error:"Subscription state changed before activation."},409);return json({ok:true,status:"active"});
+   if(plan.error)throw plan.error;if(payment.error)throw payment.error;if(invoice.error)throw invoice.error;
+   if(!plan.data||!payment.data||!invoice.data||payment.data.owner_id!==subscription.data.owner_id||payment.data.provider!==event.provider||payment.data.invoice_id!==invoice.data.id||payment.data.status!=="settled"||payment.data.verified!==true)return json({error:"Subscription activation requires a matching verified settled payment and invoice."},403);
+   const metadata=(plan.data as any).metadata??{};
+   const activation=activateFreshSubscription(
+    {id:subscription.data.id,userId:subscription.data.owner_id,amountMinor:Number(plan.data.price_minor),currency:plan.data.currency,interval:plan.data.interval_unit??metadata.intervalUnit,status:"pending_payment"},
+    {id:invoice.data.id,userId:invoice.data.buyer_id,amountMinor:Number(invoice.data.amount_minor),currency:invoice.data.currency,status:invoice.data.status,verified:invoice.data.verified},
+    {id:payment.data.id,invoiceId:payment.data.invoice_id,amountMinor:Number(payment.data.amount_minor),currency:payment.data.currency,status:payment.data.status,verified:payment.data.verified,settledAt:payment.data.settled_at}
+   );
+   const r=await db.from("fresh_commerce_subscriptions").update({status:"active",period_start:activation.currentPeriodStart,period_end:activation.currentPeriodEnd,last_paid_invoice_id:invoice.data.id,provider_subscription_id:event.providerSubscriptionId??null,updated_at:new Date().toISOString()}).eq("id",event.subscriptionId).eq("status","pending_payment").select("id").maybeSingle();
+   if(r.error)throw r.error;if(!r.data)return json({error:"Subscription state changed before activation."},409);return json({ok:true,status:"active",periodStart:activation.currentPeriodStart,periodEnd:activation.currentPeriodEnd});
   }
   if(event.type==="marketplace_order.paid"){
    if(!event.sellerId||!event.orderId||!event.paymentReference||!event.buyerId||!Number.isSafeInteger(event.grossMinor)||!Number.isSafeInteger(event.commissionBps)||!event.currency)return json({error:"Seller, buyer, paid payment reference, order, gross amount, commission and currency are required."},400);
