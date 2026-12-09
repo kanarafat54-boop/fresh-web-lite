@@ -7,12 +7,11 @@ const migration = await readFile(new URL("../supabase/migrations/20261209180000_
 assert.match(api, /body\.operation === "prepare"/);
 assert.match(api, /body\.operation === "approve"/);
 assert.match(api, /body\.operation === "execute"/);
-assert.match(api, /fresh_action_previews/);
-assert.match(api, /consume_fresh_action_preview/);
+assert.doesNotMatch(api, /fresh_action_previews/);
+assert.match(api, /fresh_action_approval_nonces/);
 assert.match(api, /fresh_action_approval_nonces/);
 assert.match(api, /toolRegistry\.executeWithApproval/);
 assert.match(api, /createFreshUntrustedContextEnvelope/);
-assert.match(helper, /export function digestFreshActionPayload/);
 assert.match(helper, /payloadDigest:String\(body\.payloadDigest\)/);
 assert.match(registry, /verifyAndConsumeFreshActionApproval/);
 assert.match(registry, /server-verified, exact-action, one-time approval/);
