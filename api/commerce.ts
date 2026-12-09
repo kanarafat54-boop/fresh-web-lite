@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { createVercelNodeHandler } from "../src/server/vercelNodeAdapter.js";
 import { summarizeFreshEarnings } from "../src/core/revenue/freshCommerceEngine.mjs";
 import { createFreshSubscriptionPlan,createFreshApiUsagePlan,createFreshBandwidthPackage,startFreshSubscription,evaluateFreshPayoutEligibility,buildFreshEarningsReport } from "../src/core/business/freshCommerceEngine.mjs";
-import { hashFreshApprovalNonce,issueFreshActionApproval,verifyAndConsumeFreshActionApproval } from "../src/core/ara6/freshActionApproval.mjs";
+import { digestFreshActionPayload,hashFreshApprovalNonce,issueFreshActionApproval,verifyAndConsumeFreshActionApproval } from "../src/core/ara6/freshActionApproval.mjs";
 import { createFreshBandwidthNodeConsent } from "../src/core/revenue/freshBandwidthNetwork.mjs";
 type Body={operation?:string;action?:string;actionInput?:Record<string,unknown>;requestId?:string;taskId?:string;approval?:Record<string,unknown>};
 const json=(v:unknown,s=200)=>Response.json(v,{status:s,headers:{"cache-control":"no-store"}});
@@ -130,13 +130,20 @@ export async function POST(req:Request):Promise<Response>{
  const secret=process.env.FRESH_ACTION_APPROVAL_SECRET;if(!secret||Buffer.byteLength(secret,"utf8")<32)return json({error:"Action approval signing secret is not configured."},503);
  try{
   if(body.operation==="prepare_action"){
-   if(!body.action||!MUTATIONS.includes(body.action)||!body.actionInput||typeof body.actionInput!=="object"||Array.isArray(body.actionInput)||!id(body.requestId)||!id(body.taskId))return json({error:"A supported action, exact actionInput, requestId and taskId are required."},400);
+   if(!body.action||!MUTATIONS.includes(body.action)||!body.actionInput||typeof body.actionInput!=="object"||Array.isArray(body.actionInput))return json({error:"A supported action and exact actionInput are required."},400);
    if(Buffer.byteLength(JSON.stringify(body.actionInput),"utf8")>16*1024)return json({error:"Action payload exceeds 16 KB."},413);
-   return json({ok:true,requiresExplicitConfirmation:true,exactAction:{toolId:"commerce",action:body.action,input:body.actionInput,requestId:body.requestId,taskId:body.taskId},approvalWindowSeconds:300,note:"Display this exact action and its consequences to the signed-in user. Do not call approve_action until the user explicitly confirms it."});
+   const requestId=randomUUID(),taskId=randomUUID(),expiresAt=new Date(Date.now()+5*60*1000).toISOString();
+   const payloadDigest=digestFreshActionPayload({userId:user.id,toolId:"commerce",action:body.action,input:body.actionInput,requestId,taskId});
+   const preview=await db.from("fresh_action_previews").insert({request_id:requestId,task_id:taskId,user_id:user.id,tool_id:"commerce",action_name:body.action,payload_digest:payloadDigest,expires_at:expiresAt});
+   if(preview.error)return json({error:"Could not persist the exact preview. Apply the reviewed feature-branch migration before approving commerce actions."},503);
+   return json({ok:true,requiresExplicitConfirmation:true,exactAction:{toolId:"commerce",action:body.action,input:body.actionInput,requestId,taskId},requestId,taskId,expiresAt,approvalWindowSeconds:300,note:"Review this persisted exact action. Do not call approve_action until the signed-in user explicitly confirms it."});
   }
   if(body.operation==="approve_action"){
    if(!body.action||!MUTATIONS.includes(body.action)||!body.actionInput||typeof body.actionInput!=="object"||Array.isArray(body.actionInput)||!id(body.requestId)||!id(body.taskId))return json({error:"A supported action, exact actionInput, requestId and taskId are required."},400);
    if(Buffer.byteLength(JSON.stringify(body.actionInput),"utf8")>16*1024)return json({error:"Action payload exceeds 16 KB."},413);
+   const payloadDigest=digestFreshActionPayload({userId:user.id,toolId:"commerce",action:body.action,input:body.actionInput,requestId:body.requestId,taskId:body.taskId});
+   const preview=await db.rpc("consume_fresh_action_preview",{p_request_id:body.requestId,p_task_id:body.taskId,p_user_id:user.id,p_tool_id:"commerce",p_action_name:body.action,p_payload_digest:payloadDigest});
+   if(preview.error||preview.data!==true)return json({error:"The exact preview is missing, expired, already approved or does not match this action."},403);
    const nonce=randomBytes(32).toString("hex"),approval=issueFreshActionApproval({secret,userId:user.id,toolId:"commerce",action:body.action,input:body.actionInput,requestId:body.requestId,taskId:body.taskId,nonce});
    const stored=await db.from("fresh_action_approval_nonces").insert({nonce_hash:hashFreshApprovalNonce(nonce),user_id:user.id,expires_at:new Date(approval.expiresAt).toISOString()});
    if(stored.error)return json({error:"Durable approval store is not available. Apply the reviewed feature-branch migration before enabling commerce writes."},503);
