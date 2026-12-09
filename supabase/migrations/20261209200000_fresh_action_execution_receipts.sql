@@ -77,7 +77,7 @@ begin
       raise exception 'authorization receipt requires a matching consumed approval nonce';
     end if;
   else
-    if p_outcome not in ('completed', 'rejected', 'unavailable', 'failed', 'timed-out')
+    if p_outcome not in ('completed', 'rejected', 'unavailable', 'failed', 'timed-out', 'reconciliation-required')
        or p_output_digest !~ '^[0-9a-f]{64}$'
        or not exists (
          select 1 from public.fresh_action_execution_receipts a
