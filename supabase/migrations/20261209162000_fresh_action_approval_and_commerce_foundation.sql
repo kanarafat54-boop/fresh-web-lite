@@ -91,7 +91,7 @@ create table if not exists public.fresh_bandwidth_usage_events (
 );
 create or replace function public.fresh_record_bandwidth_usage(
  p_event_id text,p_owner_id uuid,p_node_id text,p_provider_id text,p_region_code text,p_bytes bigint,p_service_class text,p_occurred_at timestamptz
-) returns jsonb language plpgsql security definer set search_path=public,pg_temp as $
+) returns jsonb language plpgsql security definer set search_path=public,pg_temp as $fresh_bandwidth$
 declare v_node public.fresh_bandwidth_node_consents%rowtype; v_used bigint; v_existing public.fresh_bandwidth_usage_events%rowtype; v_start timestamptz; v_end timestamptz;
 begin
  if p_bytes<=0 then raise exception 'bytes must be positive'; end if;
@@ -109,7 +109,7 @@ begin
  insert into public.fresh_bandwidth_usage_events(event_id,owner_id,node_id,provider_id,region_code,bytes,service_class,occurred_at,status)
  values(p_event_id,p_owner_id,p_node_id,p_provider_id,p_region_code,p_bytes,p_service_class,p_occurred_at,'measured') returning * into v_existing;
  return to_jsonb(v_existing);
-end; $;
+end; $fresh_bandwidth$;
 revoke all on function public.fresh_record_bandwidth_usage(text,uuid,text,text,text,bigint,text,timestamptz) from public,anon,authenticated;
 grant execute on function public.fresh_record_bandwidth_usage(text,uuid,text,text,text,bigint,text,timestamptz) to service_role;
 
@@ -121,4 +121,4 @@ do $commerce_rls$ declare t text; begin
   execute format('create policy %I on public.%I for select to authenticated using (owner_id=auth.uid())',t||'_owner_select',t);
   execute format('grant select on public.%I to authenticated',t);
  end loop;
-end $commerce_rls$;\n
+end $commerce_rls$;
