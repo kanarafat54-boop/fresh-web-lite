@@ -55,7 +55,7 @@ const executionContext = {
   agentId: "test", userId: toolExpected.userId, requestId: toolExpected.requestId,
   taskId: toolExpected.taskId, approved: true, idempotencyKey: "idempotency-test-0001",
 };
-const approvalStore = { secret, consumeNonce: consumeToolNonce };
+const approvalStore = { secret, consumeNonce: consumeToolNonce, recordAuthorized: async () => true, recordResult: async () => true };
 const executed = await toolRegistry.executeWithApproval(
   toolExpected.toolId,
   { action: toolExpected.action, input: toolExpected.input },
@@ -74,7 +74,7 @@ assert.equal(replayed.status, "rejected");
 assert.equal(sideEffectCount, 1, "replayed approval must not invoke the handler");
 const mismatched = await toolRegistry.executeWithApproval(
   toolExpected.toolId, { action: "transfer", input: { amountMinor: 501, currency: "UGX" } },
-  executionContext, toolApproval, { secret, consumeNonce: async () => true },
+  executionContext, toolApproval, { secret, consumeNonce: async () => true, recordAuthorized: async () => true, recordResult: async () => true },
 );
 assert.equal(mismatched.status, "rejected");
 assert.equal(sideEffectCount, 1, "payload mismatch must not invoke the handler");
