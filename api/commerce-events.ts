@@ -65,8 +65,8 @@ export async function POST(req:Request):Promise<Response>{
   if(event.type==="revenue.settled"){
    if(!["commission","creator","bandwidth_contributor"].includes(event.sourceKind)||!validEventId(event.sourceEventId))return json({error:"A commission or creator sourceEventId is required."},400);
    const table=event.sourceKind==="commission"?"fresh_commission_entries":event.sourceKind==="creator"?"fresh_creator_earnings":"fresh_bandwidth_contributor_earnings",column="idempotency_key";
-   const r=await db.from(table).update({status:"settled"}).eq(column,event.sourceEventId).eq("status","paid").select("id").maybeSingle();
-   if(r.error)throw r.error;if(!r.data)return json({error:"No matching paid revenue event was found; nothing was marked settled."},404);
+   const r=await db.from(table).update({status:"settled"}).eq(column,event.sourceEventId).in("status",["earned","paid"]).select("id").maybeSingle();
+   if(r.error)throw r.error;if(!r.data)return json({error:"No matching eligible revenue event was found; nothing was marked settled."},404);
    return json({ok:true,kind:event.type,status:"settled"});
   }
   if(event.type==="usage.invoice.paid"||event.type==="usage.settled"){
@@ -77,7 +77,7 @@ export async function POST(req:Request):Promise<Response>{
   if(event.type==="revenue.reversed"){
    if(!["commission","creator","bandwidth_contributor"].includes(event.sourceKind)||!validEventId(event.sourceEventId))return json({error:"Revenue source kind and source event ID are required."},400);
    const table=event.sourceKind==="commission"?"fresh_commission_entries":event.sourceKind==="creator"?"fresh_creator_earnings":"fresh_bandwidth_contributor_earnings";
-   const r=await db.from(table).update({status:"reversed"}).eq("idempotency_key",event.sourceEventId).in("status",["paid","settled"]).select("id").maybeSingle();
+   const r=await db.from(table).update({status:"reversed"}).eq("idempotency_key",event.sourceEventId).in("status",["earned","paid","settled"]).select("id").maybeSingle();
    if(r.error)throw r.error;if(!r.data)return json({error:"No paid or settled revenue event was available to reverse."},404);return json({ok:true,status:"reversed"});
   }
   if(event.type==="refund.settled"){
