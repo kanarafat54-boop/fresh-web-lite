@@ -6,7 +6,7 @@ import { agentRuntime } from "../../src/core/ara6/agents/agentRuntime.js";
 import { authorizeAgentAction } from "../../src/core/ara6/agents/agentRoles.js";
 import { resolveFreshAgentTool } from "../../src/core/ara6/agents/freshAgentToolPolicy.mjs";
 import { validateFreshToolBoundaryInput } from "../../src/core/ara6/freshToolBoundary.mjs";
-import { hashFreshApprovalNonce, issueFreshActionApproval, verifyAndConsumeFreshActionApproval } from "../../src/core/ara6/freshActionApproval.mjs";
+import { hashFreshApprovalNonce, issueFreshActionApproval } from "../../src/core/ara6/freshActionApproval.mjs";
 import "../../src/core/ara6/agents/defaultAgents.js";
 type Body = { operation?: "prepare" | "approve" | "execute"; agentId?: string; toolId?: string; action?: string; input?: unknown; requestId?: string; taskId?: string; approval?: Record<string, unknown> };
 const json = (v: unknown, s=200) => Response.json(v,{status:s,headers:{"cache-control":"no-store"}});
