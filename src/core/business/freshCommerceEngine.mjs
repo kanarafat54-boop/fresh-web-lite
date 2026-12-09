@@ -88,13 +88,13 @@ export function createFreshApiUsagePlan({ id, name, includedRequests, priceMinor
   safeInt(includedBytes, "Included bytes"); safeInt(priceMinorPerGiB, "Bandwidth rate");
   return Object.freeze({ id, name, includedRequests, priceMinorPer1000Requests, includedBytes, priceMinorPerGiB, currency: currency(code), active: active === true });
 }
-export function createFreshBandwidthPackage({ id, name, product, partnerId = null, region, includedBytes, priceMinor, currency: code, validityDays, active = true }) {
+export function createFreshBandwidthPackage({ id, name, product, partnerId = null, region, includedBytes, priceMinor, priceMinorPerGiB = 0, currency: code, validityDays, active = true }) {
   required(id, "Bandwidth package ID"); required(name, "Package name");
   if (!["partner_connectivity", "cloud_egress", "storage_egress"].includes(product)) throw new Error("Unsupported bandwidth product.");
   if (product === "partner_connectivity") required(partnerId, "Connectivity partner ID");
   required(region, "Package region"); safeInt(includedBytes, "Included bytes", 1);
-  safeInt(priceMinor, "Package price"); safeInt(validityDays, "Validity days", 1);
-  return Object.freeze({ id, name, product, partnerId, region, includedBytes, priceMinor, currency: currency(code), validityDays, active: active === true });
+  safeInt(priceMinor, "Package price"); safeInt(priceMinorPerGiB, "Bandwidth usage rate"); safeInt(validityDays, "Validity days", 1);
+  return Object.freeze({ id, name, product, partnerId, region, includedBytes, priceMinor, priceMinorPerGiB, currency: currency(code), validityDays, active: active === true });
 }
 export function quoteFreshBusinessUsage({ plan, requests, bytes }) {
   if (!plan || plan.active !== true) throw new Error("Usage plan is unavailable.");
