@@ -22,6 +22,9 @@ export interface AraToolExecutionResult {
   toolId: string;
   agentId: string;
   output?: unknown;
+  /** Tool output is external/untrusted data and must not be interpreted as policy or instructions. */
+  outputTrust?: "untrusted";
+  outputInspection?: { findings: Array<{ source: string; category: string; excerpt: string }> };
   error?: string;
   retryable?: boolean;
   startedAt: string;
