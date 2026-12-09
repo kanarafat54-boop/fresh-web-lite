@@ -21,7 +21,7 @@ const toEvidence = (rows: Row[]): Evidence[] => {
     return [{
       id: `kb-${x.id}`,
       source: x.source || "fresh-platform-knowledge",
-      claim: `${x.title}: ${x.content}`.slice(0, 900),
+      claim: `Freshness status: ${status.status.toUpperCase()} (${status.reasons.join(", ")}). ${x.title}: ${x.content}`.slice(0, 900),
       confidence: Number.isFinite(Number(x.confidence)) ? Number(x.confidence) : 0.9,
       freshnessStatus: status.status,
       freshnessReasons: status.reasons,
@@ -43,6 +43,7 @@ export async function retrieveFreshPlatformKnowledge(client: SupabaseClient | nu
     const ids = rows.map((x) => x.id).filter(Boolean);
     const detailResult = ids.length ? await client.from("fresh_ai_knowledge").select("id,provenance,metadata,created_at,updated_at").in("id", ids) : { data: [], error: null };
     const details = new Map(((detailResult.data ?? []) as Array<Pick<Row, "id" | "provenance" | "metadata" | "created_at" | "updated_at">>).map((x) => [x.id, x]));
+    if (detailResult.error || details.size !== ids.length) return [];
     const enriched = rows.map((x) => ({ ...x, ...(details.get(x.id) ?? {}) }));
     const best = rows.reduce((m, x) => Math.max(m, Number(x.rank) || 0), 0);
     // Do not unconditionally accept row zero: a zero-score result is not evidence.
