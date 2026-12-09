@@ -91,7 +91,7 @@ async function perform(db:any,userId:string,action:string,x:Record<string,unknow
    const [creator,seller,bandwidth,payouts]=await Promise.all([
     db.from("fresh_creator_earnings").select("id,net_minor,currency,status").eq("creator_id",userId).in("status",["settled","paid","earned","pending_verification"]),
     db.from("fresh_commission_entries").select("id,commission_minor,currency,status").eq("seller_id",userId).in("status",["settled","paid","earned","pending_payment"]),
-    db.from("fresh_bandwidth_contributor_earnings").select("id,contributor_minor,currency,status").eq("owner_id",userId).in("status",["settled","paid"]),
+    db.from("fresh_bandwidth_contributor_earnings").select("id,contributor_minor,currency,status").eq("owner_id",userId).in("status",["settled","paid","earned"]),
     db.from("fresh_payout_requests").select("amount_minor,currency,status").eq("payee_id",userId).in("status",["requested","eligible","held","submitted","paid"]),
    ]);
    if(creator.error)throw creator.error;if(seller.error)throw seller.error;if(bandwidth.error)throw bandwidth.error;if(payouts.error)throw payouts.error;
