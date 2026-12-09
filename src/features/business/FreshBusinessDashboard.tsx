@@ -67,6 +67,10 @@ export default function FreshBusinessDashboard() {
   const [provider, setProvider] = useState("");
   const [partnerService, setPartnerService] = useState("connectivity");
   const [partnerRegion, setPartnerRegion] = useState("UG");
+  const [bundleCode, setBundleCode] = useState("");
+  const [subscriberReference, setSubscriberReference] = useState("");
+  const [quoteCurrency, setQuoteCurrency] = useState("UGX");
+  const [partnerResult, setPartnerResult] = useState<Row | null>(null);
 
   const [usagePlanId, setUsagePlanId] = useState("");
   const [usageKind, setUsageKind] = useState("api");
@@ -161,6 +165,26 @@ export default function FreshBusinessDashboard() {
     } catch (validationError) { setError(validationError instanceof Error ? validationError.message : "Check the plan values."); }
   }
 
+  async function runPartnerRead(operation: "quote_bundle" | "read_usage", input: Row) {
+    setBusy(true); setError(""); setPartnerResult(null); setNotice("");
+    try {
+      const { data, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw new Error(sessionError.message);
+      const token = data.session?.access_token;
+      if (!token) throw new Error("Sign in with Fresh ID to access partner services.");
+      const response = await fetch("/api/commerce/partner", {
+        method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + token },
+        body: JSON.stringify({ operation, input }),
+      });
+      const payload = await response.json() as Row;
+      if (!response.ok) throw new Error(payload.error ?? ("Partner request failed (" + response.status + ")."));
+      setPartnerResult(payload.result ?? payload);
+      setNotice(operation === "quote_bundle" ? "Partner quote received. This is a quote only, not a purchase or income." : "Partner usage response received. External provider data remains untrusted until reconciled.");
+    } catch (partnerError) {
+      setError(partnerError instanceof Error ? partnerError.message : "Partner service unavailable.");
+    } finally { setBusy(false); }
+  }
+
   function requestPartner(event: FormEvent) {
     event.preventDefault();
     void prepareAction("request_partner_connection", { provider: provider.trim(), serviceKind: partnerService, regionCode: partnerRegion.toUpperCase() }, "Request partner connection");
@@ -234,6 +258,7 @@ export default function FreshBusinessDashboard() {
             <h3>{row.currency}</h3><dl><div><dt>Quoted</dt><dd>{amountLabel(row.quotedMinor, row.currency)}</dd></div><div><dt>Measured</dt><dd>{amountLabel(row.measuredMinor, row.currency)}</dd></div><div><dt>Earned</dt><dd>{amountLabel(row.earnedMinor, row.currency)}</dd></div><div><dt>Paid</dt><dd>{amountLabel(row.paidMinor, row.currency)}</dd></div><div><dt>Settled</dt><dd>{amountLabel(row.settledMinor, row.currency)}</dd></div></dl>
           </article>)}</div> : <div className="fb-empty">No earnings entries are recorded yet. This is not evidence of revenue.</div>}
         </section>
+        <section className="fb-section"><h2>Revenue streams</h2><div className="fb-grid">{Object.entries(earningBreakdown).map(([source, rows]) => <article className="fb-card" key={source}><h3>{pretty(source)}</h3>{(rows as Row[]).length ? (rows as Row[]).map((row,index) => <p className="fb-footnote" key={row.currency ?? index}>{row.currency}: earned {amountLabel(row.earnedMinor,row.currency)} · paid {amountLabel(row.paidMinor,row.currency)} · settled {amountLabel(row.settledMinor,row.currency)}</p>) : <small>No entries yet.</small>}</article>)}</div></section>
         <section className="fb-section"><h2>Income evidence</h2><div className="fb-grid">
           <article className="fb-card"><span>Verified paid invoices</span><strong>{report.paidInvoiceCount ?? 0}</strong><small>Totals: {JSON.stringify(report.paidInvoiceTotalsByCurrency ?? {})}</small></article>
           <article className="fb-card"><span>Verified settled payments</span><strong>{report.settledPaymentCount ?? 0}</strong><small>Net settled cash: {JSON.stringify(report.netSettledCashTotalsByCurrency ?? {})}</small></article>
@@ -263,6 +288,7 @@ export default function FreshBusinessDashboard() {
           <form className="fb-form" onSubmit={requestPartner}><label>Provider / partner name<input required value={provider} onChange={e => setProvider(e.target.value)} placeholder="Telecom or cloud provider" /></label><label>Service<select value={partnerService} onChange={e => setPartnerService(e.target.value)}><option value="connectivity">Data bundles / connectivity</option><option value="bandwidth">Bandwidth</option><option value="api">API</option><option value="storage">Storage</option></select></label><label>Region code<input required minLength={2} maxLength={2} value={partnerRegion} onChange={e => setPartnerRegion(e.target.value.toUpperCase())} /></label><button className="fb-primary" type="submit" disabled={busy}>Prepare partner request</button></form>
         </section>
         <section className="fb-section"><h2>Partner requests</h2>{partners.length ? partners.map(row => <article className="fb-row-card" key={row.id}><div><strong>{row.provider}</strong><small>{pretty(row.service_kind)} · {row.region_code} · {pretty(row.status)}</small></div><span className="fb-status">{pretty(row.status)}</span></article>) : <div className="fb-empty">No partner requests yet.</div>}</section>
+        <section className="fb-section"><h2>Data bundle quote</h2><p>Read-only provider quote. No bundle is purchased or provisioned by this request.</p><form className="fb-form" onSubmit={e => { e.preventDefault(); void runPartnerRead("quote_bundle", { countryCode: partnerRegion.toUpperCase(), bundleCode: bundleCode.trim(), subscriberReference: subscriberReference.trim(), currency: quoteCurrency }); }}><label>Bundle code<input required value={bundleCode} onChange={e => setBundleCode(e.target.value)} /></label><label>Subscriber reference<input required value={subscriberReference} onChange={e => setSubscriberReference(e.target.value)} /></label><label>Currency<input required minLength={3} maxLength={3} value={quoteCurrency} onChange={e => setQuoteCurrency(e.target.value.toUpperCase())} /></label><button className="fb-secondary" type="submit" disabled={busy}>Get provider quote</button></form>{partnerResult && <pre className="fb-provider-result">{JSON.stringify(partnerResult,null,2)}</pre>}</section>
       </>}
 
       {tab === "billing" && <>
