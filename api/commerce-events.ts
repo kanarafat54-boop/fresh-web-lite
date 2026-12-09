@@ -36,14 +36,23 @@ export async function POST(req:Request):Promise<Response>{
    if(invoice.error)throw invoice.error;if(!invoice.data||invoice.data.status!=="issued"||invoice.data.verified!==false||Number(invoice.data.amount_minor)!==event.amountMinor||invoice.data.currency!==event.currency)return json({error:"Payment must exactly match an issued invoice owned by this buyer."},403);
    const r=await db.from("fresh_commerce_payments").insert({owner_id:event.ownerId,provider:event.provider,provider_payment_id:event.providerPaymentId,invoice_id:event.invoiceId,amount_minor:event.amountMinor,currency:event.currency,status:"paid",verified:true,paid_at:event.paidAt,idempotency_key:event.eventId,metadata:event.metadata??{}});
    if(r.error&&r.error.code!=="23505")throw r.error;
+   if(r.error?.code==="23505"){
+    const existing=await db.from("fresh_commerce_payments").select("owner_id,provider,invoice_id,amount_minor,currency,status").eq("provider_payment_id",event.providerPaymentId).maybeSingle();
+    if(existing.error)throw existing.error;
+    if(!existing.data||existing.data.owner_id!==event.ownerId||existing.data.provider!==event.provider||existing.data.invoice_id!==event.invoiceId||Number(existing.data.amount_minor)!==event.amountMinor||existing.data.currency!==event.currency)return json({error:"Duplicate payment event conflicts with the original payment record."},409);
+   }
    const updated=await db.from("fresh_commerce_invoices").update({status:"paid",verified:true,paid_at:event.paidAt,updated_at:new Date().toISOString()}).eq("id",event.invoiceId).eq("status","issued").select("id").maybeSingle();
-   if(updated.error)throw updated.error;if(!updated.data)return json({error:"Invoice state changed before payment confirmation."},409);
+   if(updated.error)throw updated.error;
+   if(!updated.data){const current=await db.from("fresh_commerce_invoices").select("status,verified").eq("id",event.invoiceId).maybeSingle();if(current.error)throw current.error;if(current.data?.status!=="paid"||current.data?.verified!==true)return json({error:"Invoice state changed before payment confirmation."},409);}
    return json({ok:true,recorded:!r.error,kind:event.type,status:"paid",invoiceId:event.invoiceId});
   }
   if(event.type==="payment.settled"){
    if(!event.provider||!event.providerPaymentId||!event.settledAt||!Number.isFinite(Date.parse(event.settledAt)))return json({error:"Provider, payment reference and valid settledAt are required."},400);
    const r=await db.from("fresh_commerce_payments").update({status:"settled",verified:true,settled_at:event.settledAt}).eq("provider",event.provider).eq("provider_payment_id",event.providerPaymentId).eq("status","paid").select("id,invoice_id").maybeSingle();
-   if(r.error)throw r.error;if(!r.data)return json({error:"No matching paid payment was found; nothing was marked settled."},404);return json({ok:true,status:"settled",invoiceId:r.data.invoice_id});
+   if(r.error)throw r.error;if(r.data)return json({ok:true,status:"settled",invoiceId:r.data.invoice_id});
+   const existing=await db.from("fresh_commerce_payments").select("status,verified,invoice_id").eq("provider",event.provider).eq("provider_payment_id",event.providerPaymentId).maybeSingle();
+   if(existing.error)throw existing.error;if(existing.data?.status==="settled"&&existing.data?.verified===true)return json({ok:true,status:"settled",invoiceId:existing.data.invoice_id,replayed:true});
+   return json({error:"No matching paid payment was found; nothing was marked settled."},404);
   }
   if(event.type==="subscription.payment.settled"){
    if(!validEventId(event.subscriptionId)||!event.provider||!event.providerPaymentId)return json({error:"Subscription ID, provider and settled payment reference are required."},400);
