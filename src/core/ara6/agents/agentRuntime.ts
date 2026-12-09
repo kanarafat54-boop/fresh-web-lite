@@ -85,11 +85,11 @@ class AgentRuntime {
       ],
     });
 
-    const incomingTrust = task.metadata?.untrustedContext as { sources?: Array<{ source?: string; text?: string }> } | undefined;
+    const incomingTrust = task.metadata?.untrustedContext as { sources?: Array<{ source?: string; text?: string; excerpt?: string }> } | undefined;
     const taskTrustEnvelope = createFreshUntrustedContextEnvelope({
       stage: "agent-task-input",
       value: { action: task.action, input: task.input },
-      sources: Array.isArray(incomingTrust?.sources) ? incomingTrust.sources.map(source => ({ source: source.source ?? "upstream-untrusted", text: source.text ?? "" })) : [{ source: "agent-task", text: task.action + " " + (typeof task.input === "string" ? task.input : JSON.stringify(task.input ?? null)) }],
+      sources: Array.isArray(incomingTrust?.sources) ? incomingTrust.sources.map(source => ({ source: source.source ?? "upstream-untrusted", text: source.text ?? source.excerpt ?? "" })) : [{ source: "agent-task", text: task.action + " " + (typeof task.input === "string" ? task.input : JSON.stringify(task.input ?? null)) }],
     });
 
     agent.status = "working";
