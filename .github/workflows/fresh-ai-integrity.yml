@@ -60,6 +60,8 @@ jobs:
         run: npm run test:fresh-action-approval
       - name: Fresh commerce explicit approval route tests
         run: npm run test:fresh-commerce-approval-route
+      - name: Fresh ARA6 explicit approval route tests
+        run: npm run test:fresh-ara6-approval-route
       - name: Fresh ARA6 server approval route contract tests
         run: npm run test:fresh-ara6-approval-route
       - name: Fresh action approval confirmation UI tests
