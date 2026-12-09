@@ -6,7 +6,7 @@ import { authorizeAgentAction } from "../../src/core/ara6/agents/agentRoles.js";
 import { hashFreshApprovalNonce, issueFreshActionApproval } from "../../src/core/ara6/freshActionApproval.mjs";
 import "../../src/core/ara6/defaultTools.js";
 
-type Body = { operation?: "prepare" | "execute"; agentId?: string; toolId?: string; action?: string; input?: unknown; requestId?: string; taskId?: string; approval?: Record<string, unknown>; idempotencyKey?: string };
+type Body = { operation?: "prepare" | "approve" | "execute"; agentId?: string; toolId?: string; action?: string; input?: unknown; requestId?: string; taskId?: string; approval?: Record<string, unknown>; idempotencyKey?: string };
 const json = (value: unknown, status = 200) => Response.json(value, { status, headers: { "cache-control": "no-store" } });
 function env(name: string): string { const value = process.env[name]; if (!value) throw new Error("Missing server environment variable: " + name); return value; }
 function isObject(value: unknown): value is Record<string, unknown> { return !!value && typeof value === "object" && !Array.isArray(value); }
@@ -34,7 +34,7 @@ export async function POST(req: Request): Promise<Response> {
   let body: Body;
   try { const raw = await req.json(); if (!isObject(raw)) return json({ error: "A JSON object is required." }, 400); body = raw as Body; }
   catch { return json({ error: "Invalid JSON body." }, 400); }
-  if (body.operation !== "prepare" && body.operation !== "execute") return json({ error: "operation must be prepare or execute." }, 400);
+  if (body.operation !== "prepare" && body.operation !== "approve" && body.operation !== "execute") return json({ error: "operation must be prepare, approve or execute." }, 400);
   const user = await authenticatedUser(req);
   if (!user) return json({ error: "A valid authenticated session is required." }, 401);
   const eligible = eligibleTool(body);
@@ -47,11 +47,21 @@ export async function POST(req: Request): Promise<Response> {
   if (!secret || Buffer.byteLength(secret, "utf8") < 32) return json({ error: "Server action-approval signing secret is not configured." }, 503);
 
   if (body.operation === "prepare") {
+    return json({
+      ok: true,
+      requiresExplicitConfirmation: true,
+      exactAction: { toolId: eligible.tool.id, action: body.action, input, requestId: body.requestId, taskId: body.taskId },
+      approvalWindowSeconds: 300,
+      note: "Display this exact action and its consequences to the signed-in user. Do not call approve until the user explicitly confirms it.",
+    });
+  }
+
+  if (body.operation === "approve") {
     const nonce = randomBytes(32).toString("hex");
     let approval: ReturnType<typeof issueFreshActionApproval>;
     try {
       approval = issueFreshActionApproval({ secret, userId: user.id, toolId: eligible.tool.id, action: body.action!, input, requestId: body.requestId!, taskId: body.taskId!, nonce });
-    } catch (error) { return json({ error: error instanceof Error ? error.message : "Could not prepare approval." }, 400); }
+    } catch (error) { return json({ error: error instanceof Error ? error.message : "Could not issue action approval." }, 400); }
     const inserted = await admin.from("fresh_action_approval_nonces").insert({ nonce_hash: hashFreshApprovalNonce(nonce), user_id: user.id, expires_at: new Date(approval.expiresAt).toISOString() });
     if (inserted.error) return json({ error: "Durable approval store unavailable. Apply the reviewed feature-branch migration before enabling action approvals." }, 503);
     return json({ ok: true, approval, expiresAt: new Date(approval.expiresAt).toISOString(), exactAction: { toolId: eligible.tool.id, action: body.action, input, requestId: body.requestId, taskId: body.taskId } });
