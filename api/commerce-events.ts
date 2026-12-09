@@ -47,6 +47,8 @@ export async function POST(req:Request):Promise<Response>{
     const existing=await db.from("fresh_commerce_payments").select("owner_id,invoice_id,amount_minor,currency,status").eq("provider",event.provider).eq("provider_payment_id",event.providerPaymentId).maybeSingle();
     if(existing.error)throw existing.error;
     if(existing.data&&existing.data.owner_id===event.ownerId&&existing.data.invoice_id===event.invoiceId&&Number(existing.data.amount_minor)===event.amountMinor&&existing.data.currency===event.currency&&["paid","settled","partially_refunded","refunded","disputed"].includes(existing.data.status)){
+     const usagePaid=await db.from("fresh_commerce_usage_events").update({status:"paid"}).eq("invoice_id",event.invoiceId).eq("status","invoiced");
+     if(usagePaid.error)throw usagePaid.error;
      return json({ok:true,recorded:false,replayed:true,kind:event.type,status:"paid",invoiceId:event.invoiceId});
     }
     return json({error:"Invoice already has a verified payment; a different payment reference cannot be accepted."},409);
