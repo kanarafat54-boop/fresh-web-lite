@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+import { issueFreshActionApproval, verifyAndConsumeFreshActionApproval } from "../src/core/ara6/freshActionApproval.mjs";
+const secret = "test-only-secret-with-more-than-32-bytes";
+const expected = { userId: "user-1", toolId: "wallet", action: "create-payment", input: { amountMinor: 2500, currency: "UGX" }, requestId: "req-1", taskId: "task-1" };
+const approval = issueFreshActionApproval({ secret, ...expected, nonce: "nonce-1", now: 1_000_000 });
+const used = new Set();
+const consumeNonce = async ({ nonce }) => { if (used.has(nonce)) return false; used.add(nonce); return true; };
+const accepted = await verifyAndConsumeFreshActionApproval({ secret, approval, expected, now: 1_001_000, consumeNonce });
+assert.equal(accepted.allowed, true);
+assert.equal((await verifyAndConsumeFreshActionApproval({ secret, approval, expected, now: 1_001_000, consumeNonce })).allowed, false);
+const altered = { ...approval, input: { amountMinor: 2501, currency: "UGX" } };
+assert.equal((await verifyAndConsumeFreshActionApproval({ secret, approval: altered, expected, now: 1_001_000, consumeNonce })).allowed, false);
+assert.equal((await verifyAndConsumeFreshActionApproval({ secret, approval, expected: { ...expected, action: "delete-account" }, now: 1_001_000, consumeNonce: async () => true })).allowed, false);
+assert.equal((await verifyAndConsumeFreshActionApproval({ secret, approval, expected, now: 1_400_000, consumeNonce: async () => true })).allowed, false);
+assert.equal((await verifyAndConsumeFreshActionApproval({ secret, approval, expected, now: 1_001_000 })).allowed, false);
+console.log("Fresh action-bound approval contract tests: PASS");
