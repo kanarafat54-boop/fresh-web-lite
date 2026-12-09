@@ -71,7 +71,7 @@ create table if not exists public.fresh_bandwidth_contributor_earnings (
  node_id text not null references public.fresh_bandwidth_nodes(node_id), usage_event_id uuid not null references public.fresh_commerce_usage_events(id),
  gross_minor bigint not null check(gross_minor>=0), contributor_bps integer not null check(contributor_bps between 0 and 10000),
  contributor_minor bigint not null check(contributor_minor>=0), currency char(3) not null,
- status text not null check(status in ('paid','settled','reversed')), idempotency_key text not null unique,
+ status text not null check(status in ('pending_verification','earned','reversed','paid','settled')), idempotency_key text not null unique,
  created_at timestamptz not null default now(), unique(usage_event_id)
 );
 create index if not exists fresh_bandwidth_nodes_owner_status_idx on public.fresh_bandwidth_nodes(owner_id,status);
@@ -193,10 +193,10 @@ begin
  partner_minor := floor(p_gross_minor::numeric*p_partner_bps/10000);
  remainder_minor := p_gross_minor-contributor_minor-platform_minor-partner_minor;
  insert into public.fresh_bandwidth_contributor_earnings(owner_id,node_id,usage_event_id,gross_minor,contributor_bps,contributor_minor,currency,status,idempotency_key)
- values(usage_row.owner_id,node_id_value,usage_row.id,p_gross_minor,p_contributor_bps,contributor_minor,p_currency,'paid',p_event_id)
+ values(usage_row.owner_id,node_id_value,usage_row.id,p_gross_minor,p_contributor_bps,contributor_minor,p_currency,'earned',p_event_id)
  returning id into earning_id;
- update public.fresh_commerce_usage_events set amount_minor=p_gross_minor,currency=p_currency,status='paid' where id=usage_row.id;
- return jsonb_build_object('earningId',earning_id,'contributorMinor',contributor_minor,'platformMinor',platform_minor,'partnerMinor',partner_minor,'remainderMinor',remainder_minor,'currency',p_currency,'status','paid');
+ update public.fresh_commerce_usage_events set amount_minor=p_gross_minor,currency=p_currency,status='rated' where id=usage_row.id;
+ return jsonb_build_object('earningId',earning_id,'contributorMinor',contributor_minor,'platformMinor',platform_minor,'partnerMinor',partner_minor,'remainderMinor',remainder_minor,'currency',p_currency,'status','earned');
 end; $$;
 revoke all on function public.record_fresh_bandwidth_revenue(uuid,text,bigint,integer,integer,integer,text) from public,anon,authenticated;
 grant execute on function public.record_fresh_bandwidth_revenue(uuid,text,bigint,integer,integer,integer,text) to service_role;
