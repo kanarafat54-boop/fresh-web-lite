@@ -1,77 +1,91 @@
 import { createClient } from "@supabase/supabase-js";
+import { randomBytes } from "node:crypto";
 import { createVercelNodeHandler } from "../src/server/vercelNodeAdapter.js";
-import { createFreshSubscriptionPlan, createFreshApiUsagePlan, createFreshBandwidthPackage, startFreshSubscription, evaluateFreshRefund, evaluateFreshPayoutEligibility, summarizeFreshEarnings } from "../src/core/revenue/freshCommerceEngine.mjs";
-type Body = { operation?: string; planId?: string; planKind?: "subscription"|"api_usage"|"bandwidth"; name?: string; currency?: string; priceMinor?: number; intervalUnit?: "day"|"week"|"month"|"year"; includedRequests?: number; includedBytes?: number; priceMinorPer1000Requests?: number; validityDays?: number; serviceKind?: "bandwidth"|"connectivity"|"storage"; idempotencyKey?: string; paymentReference?: string; amountMinor?: number; reason?: string };
-const json=(value:unknown,status=200)=>Response.json(value,{status,headers:{"cache-control":"no-store"}});
-function env(name:string){const value=process.env[name];if(!value)throw new Error("Missing server environment variable: "+name);return value;}
-async function userFor(req:Request){const header=req.headers.get("authorization")??"",token=header.startsWith("Bearer ")?header.slice(7).trim():"";if(!token)return null;const c=createClient(env("VITE_SUPABASE_URL"),env("VITE_SUPABASE_ANON_KEY"),{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});const r=await c.auth.getUser(token);return r.error?null:r.data.user??null;}
+import { createFreshSubscriptionPlan,createFreshApiUsagePlan,createFreshBandwidthPackage,startFreshSubscription,evaluateFreshRefund,evaluateFreshPayoutEligibility,summarizeFreshEarnings } from "../src/core/revenue/freshCommerceEngine.mjs";
+import { hashFreshApprovalNonce,issueFreshActionApproval,verifyAndConsumeFreshActionApproval } from "../src/core/ara6/freshActionApproval.mjs";
+type Body={operation?:string;action?:string;actionInput?:Record<string,unknown>;requestId?:string;taskId?:string;approval?:Record<string,unknown>};
+const json=(v:unknown,s=200)=>Response.json(v,{status:s,headers:{"cache-control":"no-store"}});
+function env(n:string){const v=process.env[n];if(!v)throw new Error("Missing server environment variable: "+n);return v;}
+async function userFor(req:Request){const h=req.headers.get("authorization")??"",t=h.startsWith("Bearer ")?h.slice(7).trim():"";if(!t)return null;const c=createClient(env("VITE_SUPABASE_URL"),env("VITE_SUPABASE_ANON_KEY"),{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});const r=await c.auth.getUser(t);return r.error?null:r.data.user??null;}
 function admin(){return createClient(env("VITE_SUPABASE_URL"),process.env.SUPABASE_SECRET_KEY_FRESHWEBLITE||env("SUPABASE_SECRET_KEY"),{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});}
-function idempotency(value:unknown):value is string{return typeof value==="string"&&value.length>=8&&value.length<=128&&/^[A-Za-z0-9._:-]+$/.test(value);}
+const id=(v:unknown):v is string=>typeof v==="string"&&v.length>=8&&v.length<=128&&/^[A-Za-z0-9._:-]+$/.test(v);
+const MUTATIONS=["create_plan","subscribe","purchase_bandwidth","request_refund","request_payout"];
+async function perform(db:any,userId:string,action:string,x:Record<string,unknown>){
+ switch(action){
+  case "create_plan":{
+   if(!["subscription","api_usage","bandwidth"].includes(String(x.planKind)))throw new Error("Unsupported plan kind.");
+   const planId=crypto.randomUUID();let plan:any;
+   if(x.planKind==="subscription")plan=createFreshSubscriptionPlan({id:planId,name:x.name,currency:x.currency,priceMinor:x.priceMinor,intervalUnit:x.intervalUnit,includedRequests:x.includedRequests,includedBytes:x.includedBytes});
+   else if(x.planKind==="api_usage")plan=createFreshApiUsagePlan({id:planId,name:x.name,currency:x.currency,priceMinorPer1000Requests:x.priceMinorPer1000Requests,includedRequests:x.includedRequests});
+   else plan=createFreshBandwidthPackage({id:planId,name:x.name,currency:x.currency,priceMinor:x.priceMinor,includedBytes:x.includedBytes,validityDays:x.validityDays,serviceKind:x.serviceKind});
+   const row={owner_id:userId,plan_kind:x.planKind,name:plan.name,currency:plan.currency,price_minor:x.planKind==="api_usage"?plan.priceMinorPer1000Requests:plan.priceMinor,interval_unit:plan.intervalUnit??null,included_requests:plan.includedRequests??0,included_bytes:plan.includedBytes??0,active:false,metadata:{validityDays:plan.validityDays??null,serviceKind:plan.serviceKind??null,pricingModel:x.planKind==="api_usage"?"per_1000_requests":"fixed_allowance"}};
+   const r=await db.from("fresh_commerce_plans").insert(row).select("id,plan_kind,name,currency,price_minor,interval_unit,included_requests,included_bytes,active").single();if(r.error)throw r.error;
+   return{plan:r.data,status:"draft",note:"Draft only. Publishing and collecting payments require a separate owner-authorized action."};
+  }
+  case "subscribe":case "purchase_bandwidth":{
+   if(!id(x.planId)||!id(x.idempotencyKey))throw new Error("planId and a strong idempotencyKey are required.");
+   const found=await db.from("fresh_commerce_plans").select("id,plan_kind,price_minor,currency,interval_unit,active").eq("id",x.planId).eq("active",true).maybeSingle();if(found.error)throw found.error;if(!found.data)throw new Error("Plan is unavailable or unpublished.");
+   if(action==="subscribe"&&found.data.plan_kind!=="subscription")throw new Error("Selected plan is not a subscription.");
+   if(action==="purchase_bandwidth"&&found.data.plan_kind!=="bandwidth")throw new Error("Selected plan is not a bandwidth package.");
+   const plan={id:found.data.id,status:"active",priceMinor:Number(found.data.price_minor),currency:found.data.currency,intervalUnit:found.data.interval_unit};
+   const draft=startFreshSubscription({userId,plan,idempotencyKey:String(x.idempotencyKey)});
+   const r=await db.from("fresh_commerce_subscriptions").insert({owner_id:userId,plan_id:plan.id,status:"pending_payment",idempotency_key:x.idempotencyKey});if(r.error&&r.error.code!=="23505")throw r.error;
+   return{subscription:draft,note:"Payment has not been collected; status remains pending_payment until a verified provider event."};
+  }
+  case "request_refund":{
+   if(!id(x.paymentReference)||!id(x.idempotencyKey)||!Number.isSafeInteger(x.amountMinor)||Number(x.amountMinor)<=0||typeof x.currency!=="string"||typeof x.reason!=="string"||!x.reason.trim())throw new Error("Payment reference, positive amount, currency, reason and idempotency key are required.");
+   const r=await db.from("fresh_refund_requests").insert({requester_id:userId,payment_reference:x.paymentReference,amount_minor:x.amountMinor,currency:x.currency,reason:x.reason.slice(0,1000),status:"requested",idempotency_key:x.idempotencyKey});if(r.error)throw r.error;
+   return{status:"requested",note:"Request recorded only. No refund was submitted to a payment provider."};
+  }
+  case "request_payout":{
+   if(!id(x.idempotencyKey)||!Number.isSafeInteger(x.amountMinor)||Number(x.amountMinor)<=0||typeof x.currency!=="string")throw new Error("Positive amount, currency and idempotency key are required.");
+   const minimum=Number(process.env.FRESH_MINIMUM_PAYOUT_MINOR);if(!Number.isSafeInteger(minimum)||minimum<1)throw new Error("Minimum payout policy is not configured.");
+   const [creator,seller]=await Promise.all([
+    db.from("fresh_creator_earnings").select("net_minor,currency,status").eq("creator_id",userId).in("status",["earned","pending_verification"]),
+    db.from("fresh_commission_entries").select("commission_minor,currency,status").eq("seller_id",userId).in("status",["earned","pending_payment"]),
+   ]);
+   if(creator.error)throw creator.error;if(seller.error)throw seller.error;
+   const rows=[...(creator.data??[]).map((z:any)=>({amount:Number(z.net_minor),currency:z.currency,status:z.status})),...(seller.data??[]).map((z:any)=>({amount:Number(z.commission_minor),currency:z.currency,status:z.status}))].filter(z=>z.currency===x.currency);
+   const balance=rows.filter(z=>z.status==="earned").reduce((n,z)=>n+z.amount,0),pending=rows.filter(z=>z.status!=="earned").reduce((n,z)=>n+z.amount,0);
+   const eligibility=evaluateFreshPayoutEligibility({balanceMinor:balance,pendingMinor:pending,minimumPayoutMinor:minimum,identityVerified:false,sanctionsCleared:false,currency:String(x.currency)});
+   const status=eligibility.eligible&&Number(x.amountMinor)<=eligibility.availableMinor?"eligible":"held";
+   const r=await db.from("fresh_payout_requests").insert({payee_id:userId,amount_minor:x.amountMinor,currency:x.currency,status,eligibility_snapshot:{...eligibility,requestedAmountMinor:x.amountMinor,identityVerification:"not_connected",sanctionsScreening:"not_connected"},idempotency_key:x.idempotencyKey});if(r.error)throw r.error;
+   return{status,eligibility,note:"A payout request is not a payout. It remains held until identity, compliance, ledger and provider settlement checks are connected."};
+  }
+  default:throw new Error("Unsupported commerce mutation.");
+ }
+}
 export async function POST(req:Request):Promise<Response>{
  let body:Body;try{body=await req.json() as Body;}catch{return json({error:"Invalid JSON body."},400);}
  const user=await userFor(req);if(!user)return json({error:"Authentication required."},401);
  let db;try{db=admin();}catch{return json({error:"Commerce persistence is not configured."},503);}
+ const secret=process.env.FRESH_ACTION_APPROVAL_SECRET;if(!secret||Buffer.byteLength(secret,"utf8")<32)return json({error:"Action approval signing secret is not configured."},503);
  try{
-  switch(body.operation){
-   case "list_plans": {
-    const r=await db.from("fresh_commerce_plans").select("id,plan_kind,name,currency,price_minor,interval_unit,included_requests,included_bytes,active").eq("active",true).order("created_at",{ascending:false}).limit(100);
-    if(r.error)throw r.error;return json({ok:true,plans:r.data??[]});
-   }
-   case "create_plan": {
-    if(!["subscription","api_usage","bandwidth"].includes(body.planKind??""))return json({error:"Unsupported plan kind."},400);
-    const id=crypto.randomUUID();
-    let plan:any;
-    if(body.planKind==="subscription")plan=createFreshSubscriptionPlan({id,name:body.name,currency:body.currency,priceMinor:body.priceMinor,intervalUnit:body.intervalUnit,includedRequests:body.includedRequests,includedBytes:body.includedBytes});
-    else if(body.planKind==="api_usage")plan=createFreshApiUsagePlan({id,name:body.name,currency:body.currency,priceMinorPer1000Requests:body.priceMinorPer1000Requests,includedRequests:body.includedRequests});
-    else plan=createFreshBandwidthPackage({id,name:body.name,currency:body.currency,priceMinor:body.priceMinor,includedBytes:body.includedBytes,validityDays:body.validityDays,serviceKind:body.serviceKind});
-    const row={owner_id:user.id,plan_kind:body.planKind,name:plan.name,currency:plan.currency,price_minor:body.planKind==="api_usage"?plan.priceMinorPer1000Requests:plan.priceMinor,interval_unit:plan.intervalUnit??null,included_requests:plan.includedRequests??0,included_bytes:plan.includedBytes??0,active:false,metadata:{validityDays:plan.validityDays??null,serviceKind:plan.serviceKind??null,pricingModel:body.planKind==="api_usage"?"per_1000_requests":"fixed_allowance"}};
-    const r=await db.from("fresh_commerce_plans").insert(row).select("id,plan_kind,name,currency,price_minor,interval_unit,included_requests,included_bytes,active").single();
-    if(r.error)throw r.error;return json({ok:true,plan:r.data,status:"draft",note:"Draft only. Publishing and payment collection require a separately approved owner action."},201);
-   }
-   case "subscribe":
-   case "purchase_bandwidth": {
-    if(!body.planId||!idempotency(body.idempotencyKey))return json({error:"planId and a strong idempotencyKey are required."},400);
-    const planResult=await db.from("fresh_commerce_plans").select("id,plan_kind,name,currency,price_minor,interval_unit,included_requests,included_bytes,active").eq("id",body.planId).eq("active",true).maybeSingle();
-    if(planResult.error)throw planResult.error;if(!planResult.data)return json({error:"Plan is unavailable or unpublished."},404);
-    if(body.operation==="purchase_bandwidth"&&planResult.data.plan_kind!=="bandwidth")return json({error:"Selected plan is not a bandwidth package."},400);
-    if(body.operation==="subscribe"&&planResult.data.plan_kind!=="subscription")return json({error:"Selected plan is not a subscription."},400);
-    const plan={id:planResult.data.id,status:"active",priceMinor:Number(planResult.data.price_minor),currency:planResult.data.currency,intervalUnit:planResult.data.interval_unit};
-    const draft=startFreshSubscription({userId:user.id,plan,idempotencyKey:body.idempotencyKey});
-    const r=await db.from("fresh_commerce_subscriptions").insert({owner_id:user.id,plan_id:plan.id,status:"pending_payment",idempotency_key:body.idempotencyKey});
-    if(r.error&&r.error.code!=="23505")throw r.error;
-    return json({ok:true,subscription:draft,note:"Payment has not been collected. Subscription remains pending_payment until a verified provider payment event."},201);
-   }
-   case "request_refund": {
-    if(!body.paymentReference||!idempotency(body.idempotencyKey)||!Number.isSafeInteger(body.amountMinor)||!body.reason?.trim())return json({error:"paymentReference, positive amountMinor, reason and idempotencyKey are required."},400);
-    const eligibility=evaluateFreshRefund({paidAmountMinor:0,requestedAmountMinor:body.amountMinor!,paymentStatus:"unknown",withinPolicyWindow:false});
-    const r=await db.from("fresh_refund_requests").insert({requester_id:user.id,payment_reference:body.paymentReference,amount_minor:body.amountMinor,currency:body.currency??"USD",reason:body.reason.slice(0,1000),status:"requested",idempotency_key:body.idempotencyKey});
-    if(r.error)throw r.error;return json({ok:true,status:"requested",eligibility,note:"This records a request only; no provider refund has been initiated."},201);
-   }
-   case "request_payout": {
-    if(!idempotency(body.idempotencyKey)||!Number.isSafeInteger(body.amountMinor)||body.amountMinor!<=0||!body.currency)return json({error:"Positive amountMinor, currency and idempotencyKey are required."},400);
-    const minimum=Number(process.env.FRESH_MINIMUM_PAYOUT_MINOR);
-    if(!Number.isSafeInteger(minimum)||minimum<1)return json({error:"Minimum payout policy is not configured; request cannot be evaluated."},503);
-    const earned=await db.from("fresh_creator_earnings").select("net_minor,currency,status").eq("creator_id",user.id).in("status",["earned","pending_verification"]);
-    if(earned.error)throw earned.error;
-    const balance=(earned.data??[]).filter(x=>x.status==="earned"&&x.currency===body.currency).reduce((sum,x)=>sum+Number(x.net_minor),0);
-    const pending=(earned.data??[]).filter(x=>x.status==="pending_verification"&&x.currency===body.currency).reduce((sum,x)=>sum+Number(x.net_minor),0);
-    const eligibility=evaluateFreshPayoutEligibility({balanceMinor:balance,pendingMinor:pending,minimumPayoutMinor:minimum,identityVerified:false,sanctionsCleared:false,currency:body.currency});
-    const status=eligibility.eligible&&body.amountMinor!<=eligibility.availableMinor?"eligible":"held";
-    const r=await db.from("fresh_payout_requests").insert({payee_id:user.id,amount_minor:body.amountMinor,currency:body.currency,status,eligibility_snapshot:{...eligibility,requestedAmountMinor:body.amountMinor,identityVerification:"not_connected",sanctionsScreening:"not_connected"},idempotency_key:body.idempotencyKey});
-    if(r.error)throw r.error;return json({ok:true,status,eligibility,note:"A payout request is not a payout. It remains held until identity, compliance, ledger and provider settlement checks are connected."},201);
-   }
-   case "earnings": {
-    const [commissions,creators,usage]=await Promise.all([
-     db.from("fresh_commission_entries").select("commission_minor,currency,status").eq("seller_id",user.id).limit(500),
-     db.from("fresh_creator_earnings").select("net_minor,currency,status").eq("creator_id",user.id).limit(500),
-     db.from("fresh_commerce_usage_events").select("amount_minor,currency,status").eq("owner_id",user.id).limit(500),
-    ]);
-    if(commissions.error)throw commissions.error;if(creators.error)throw creators.error;if(usage.error)throw usage.error;
-    const rows=[...(commissions.data??[]).map(x=>({amountMinor:Number(x.commission_minor),currency:x.currency,status:x.status==="paid"?"paid":x.status==="settled"?"settled":x.status==="earned"?"measured":"quoted"})),...(creators.data??[]).map(x=>({amountMinor:Number(x.net_minor),currency:x.currency,status:x.status==="paid"?"paid":x.status==="settled"?"settled":x.status==="earned"?"measured":"quoted"})),...(usage.data??[]).filter(x=>x.amount_minor!==null&&x.currency).map(x=>({amountMinor:Number(x.amount_minor),currency:x.currency,status:x.status==="paid"?"paid":x.status==="settled"?"settled":"measured"}))];
-    return json({ok:true,earnings:summarizeFreshEarnings(rows),rule:"Paid invoices and settled money are shown separately from quoted and measured values."});
-   }
-   default:return json({error:"Unsupported commerce operation."},400);
+  if(body.operation==="prepare_action"){
+   if(!body.action||!MUTATIONS.includes(body.action)||!body.actionInput||typeof body.actionInput!=="object"||Array.isArray(body.actionInput)||!id(body.requestId)||!id(body.taskId))return json({error:"A supported action, exact actionInput, requestId and taskId are required."},400);
+   if(JSON.stringify(body.actionInput).length>16*1024)return json({error:"Action payload exceeds 16 KB."},413);
+   const nonce=randomBytes(32).toString("hex"),approval=issueFreshActionApproval({secret,userId:user.id,toolId:"commerce",action:body.action,input:body.actionInput,requestId:body.requestId,taskId:body.taskId,nonce});
+   const stored=await db.from("fresh_action_approval_nonces").insert({nonce_hash:hashFreshApprovalNonce(nonce),user_id:user.id,expires_at:new Date(approval.expiresAt).toISOString()});
+   if(stored.error)return json({error:"Durable approval store is not available. Apply the reviewed feature-branch migration before enabling commerce writes."},503);
+   return json({ok:true,approval,exactAction:{toolId:"commerce",action:body.action,input:body.actionInput,requestId:body.requestId,taskId:body.taskId},expiresAt:new Date(approval.expiresAt).toISOString()});
   }
- }catch(error){const message=error instanceof Error?error.message:"Commerce operation failed.";if(/does not exist|schema cache/i.test(message))return json({error:"Commerce schema is prepared in the feature branch but has not been applied. No database changes were made."},503);return json({error:message},400);}
+  if(body.operation==="execute_action"){
+   if(!body.action||!MUTATIONS.includes(body.action)||!body.actionInput||typeof body.actionInput!=="object"||Array.isArray(body.actionInput)||!id(body.requestId)||!id(body.taskId)||!body.approval)return json({error:"Action, exact payload, signed approval, requestId and taskId are required."},400);
+   const verified=await verifyAndConsumeFreshActionApproval({secret,approval:body.approval,expected:{userId:user.id,toolId:"commerce",action:body.action,input:body.actionInput,requestId:body.requestId,taskId:body.taskId},consumeNonce:async({nonceHash,userId,expiresAt})=>{const r=await db.rpc("consume_fresh_action_approval_nonce",{p_nonce_hash:nonceHash,p_user_id:userId,p_expires_at:expiresAt});return !r.error&&r.data===true;}});
+   if(!verified.allowed)return json({error:verified.reason??"Approval refused."},403);
+   const result=await perform(db,user.id,body.action,body.actionInput);
+   return json({ok:true,result},201);
+  }
+  if(body.operation==="list_plans"){
+   const r=await db.from("fresh_commerce_plans").select("id,plan_kind,name,currency,price_minor,interval_unit,included_requests,included_bytes,active").eq("active",true).order("created_at",{ascending:false}).limit(100);if(r.error)throw r.error;return json({ok:true,plans:r.data??[]});
+  }
+  if(body.operation==="earnings"){
+   const [commissions,creators,usage]=await Promise.all([db.from("fresh_commission_entries").select("commission_minor,currency,status").eq("seller_id",user.id).limit(500),db.from("fresh_creator_earnings").select("net_minor,currency,status").eq("creator_id",user.id).limit(500),db.from("fresh_commerce_usage_events").select("amount_minor,currency,status").eq("owner_id",user.id).limit(500)]);
+   if(commissions.error)throw commissions.error;if(creators.error)throw creators.error;if(usage.error)throw usage.error;
+   const rows=[...(commissions.data??[]).map((x:any)=>({amountMinor:Number(x.commission_minor),currency:x.currency,status:x.status==="paid"?"paid":x.status==="settled"?"settled":x.status==="earned"?"measured":"quoted"})),...(creators.data??[]).map((x:any)=>({amountMinor:Number(x.net_minor),currency:x.currency,status:x.status==="paid"?"paid":x.status==="settled"?"settled":x.status==="earned"?"measured":"quoted"})),...(usage.data??[]).filter((x:any)=>x.amount_minor!==null&&x.currency).map((x:any)=>({amountMinor:Number(x.amount_minor),currency:x.currency,status:x.status==="paid"?"paid":x.status==="settled"?"settled":"measured"}))];
+   return json({ok:true,earnings:summarizeFreshEarnings(rows),rule:"Quoted and measured values are not income; paid invoices and settled money are tracked separately."});
+  }
+  return json({error:"Unsupported commerce operation."},400);
+ }catch(e){const message=e instanceof Error?e.message:"Commerce operation failed.";if(/does not exist|schema cache/i.test(message))return json({error:"Commerce schema is prepared in this feature branch but has not been applied. No database changes were made."},503);return json({error:message},400);}
 }
 export default createVercelNodeHandler({POST});
