@@ -444,6 +444,96 @@ create table if not exists public.fresh_payout_requests (
  unique(payee_id,idempotency_key)
 );
 
+create or replace function public.request_fresh_payout(
+ p_payee_id uuid,p_amount_minor bigint,p_currency text,p_minimum_minor bigint,p_idempotency_key text
+) returns jsonb
+language plpgsql security definer set search_path=pg_catalog,public
+as $request_payout$
+declare
+ existing public.fresh_payout_requests%rowtype;
+ verification public.fresh_commerce_payout_verifications%rowtype;
+ creator_total numeric:=0;
+ seller_total numeric:=0;
+ bandwidth_total numeric:=0;
+ reserved_total numeric:=0;
+ earned_total numeric:=0;
+ available_total numeric:=0;
+ v_identity boolean:=false;
+ v_sanctions boolean:=false;
+ v_disputes boolean:=true;
+ v_status text;
+ v_reasons jsonb:='[]'::jsonb;
+ payout_id uuid;
+begin
+ if p_payee_id is null or p_amount_minor is null or p_amount_minor<=0
+    or p_currency !~ '^[A-Z]{3}$' or p_minimum_minor is null or p_minimum_minor<=0
+    or p_idempotency_key is null or length(p_idempotency_key)<8 or length(p_idempotency_key)>128 then
+  raise exception 'Invalid payout owner, amount, currency, minimum or idempotency key';
+ end if;
+ select * into existing from public.fresh_payout_requests
+  where payee_id=p_payee_id and idempotency_key=p_idempotency_key;
+ if found then
+  return jsonb_build_object('status',existing.status,'payoutRequestId',existing.id,'amountMinor',existing.amount_minor,'currency',existing.currency,'replayed',true,'eligibility',existing.eligibility_snapshot);
+ end if;
+ perform 1 from public.fresh_creator_earnings
+  where creator_id=p_payee_id and currency=p_currency and status='earned' for update;
+ perform 1 from public.fresh_commission_entries
+  where seller_id=p_payee_id and currency=p_currency and status='earned' for update;
+ perform 1 from public.fresh_bandwidth_contributor_earnings
+  where owner_id=p_payee_id and currency=p_currency and status='earned' for update;
+ perform 1 from public.fresh_payout_requests
+  where payee_id=p_payee_id and currency=p_currency
+    and status in ('requested','eligible','held','submitted','paid') for update;
+ select * into existing from public.fresh_payout_requests
+  where payee_id=p_payee_id and idempotency_key=p_idempotency_key;
+ if found then
+  return jsonb_build_object('status',existing.status,'payoutRequestId',existing.id,'amountMinor',existing.amount_minor,'currency',existing.currency,'replayed',true,'eligibility',existing.eligibility_snapshot);
+ end if;
+ select coalesce(sum(net_minor),0) into creator_total from public.fresh_creator_earnings
+  where creator_id=p_payee_id and currency=p_currency and status='earned';
+ select coalesce(sum(seller_net_minor),0) into seller_total from public.fresh_commission_entries
+  where seller_id=p_payee_id and currency=p_currency and status='earned';
+ select coalesce(sum(contributor_minor),0) into bandwidth_total from public.fresh_bandwidth_contributor_earnings
+  where owner_id=p_payee_id and currency=p_currency and status='earned';
+ select coalesce(sum(amount_minor),0) into reserved_total from public.fresh_payout_requests
+  where payee_id=p_payee_id and currency=p_currency
+    and status in ('requested','eligible','held','submitted','paid');
+ earned_total:=creator_total+seller_total+bandwidth_total;
+ available_total:=greatest(earned_total-reserved_total,0);
+ select * into verification from public.fresh_commerce_payout_verifications where owner_id=p_payee_id for update;
+ if found then
+  v_identity:=verification.identity_verified;
+  v_sanctions:=verification.sanctions_cleared;
+  v_disputes:=verification.disputes_open;
+ end if;
+ if earned_total<=0 then v_reasons:=v_reasons||jsonb_build_array('no_verified_earned_balance'); end if;
+ if p_amount_minor<p_minimum_minor then v_reasons:=v_reasons||jsonb_build_array('below_minimum_payout'); end if;
+ if p_amount_minor>available_total then v_reasons:=v_reasons||jsonb_build_array('amount_exceeds_available_balance'); end if;
+ if not v_identity then v_reasons:=v_reasons||jsonb_build_array('identity_verification_required'); end if;
+ if not v_sanctions then v_reasons:=v_reasons||jsonb_build_array('sanctions_clearance_required'); end if;
+ if v_disputes then v_reasons:=v_reasons||jsonb_build_array('open_disputes'); end if;
+ if earned_total<=0 or p_amount_minor<p_minimum_minor or p_amount_minor>available_total then
+  v_status:='rejected';
+ elsif not v_identity or not v_sanctions or v_disputes then
+  v_status:='held';
+ else
+  v_status:='eligible';
+ end if;
+ insert into public.fresh_payout_requests(payee_id,amount_minor,currency,status,eligibility_snapshot,idempotency_key)
+ values(p_payee_id,p_amount_minor,p_currency,v_status,
+  jsonb_build_object('earnedMinor',earned_total,'reservedMinor',reserved_total,'availableMinor',available_total,
+   'minimumPayoutMinor',p_minimum_minor,'identityVerified',v_identity,'sanctionsCleared',v_sanctions,
+   'disputesOpen',v_disputes,'reasons',v_reasons),
+  p_idempotency_key) returning id into payout_id;
+ return jsonb_build_object('status',v_status,'payoutRequestId',payout_id,'amountMinor',p_amount_minor,
+  'currency',p_currency,'availableMinor',available_total,'eligibility',jsonb_build_object(
+   'eligible',v_status='eligible','earnedMinor',earned_total,'reservedMinor',reserved_total,
+   'availableMinor',available_total,'reasons',v_reasons));
+end;
+$request_payout$;
+revoke all on function public.request_fresh_payout(uuid,bigint,text,bigint,text) from public,anon,authenticated;
+grant execute on function public.request_fresh_payout(uuid,bigint,text,bigint,text) to service_role;
+
 create or replace function public.request_fresh_refund(
  p_user_id uuid,p_payment_reference text,p_amount_minor bigint,p_currency text,p_reason text,p_idempotency_key text,p_window_days integer
 ) returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $refund_request$
