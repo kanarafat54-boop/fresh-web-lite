@@ -58,6 +58,24 @@ create table if not exists public.fresh_commerce_usage_events (
  status text not null check(status in ('measured','rated','invoiced','paid','settled','disputed','reversed')),
  occurred_at timestamptz not null, idempotency_key text not null unique, metadata jsonb not null default '{}'::jsonb, created_at timestamptz not null default now(), unique(source_provider,source_event_id)
 );
+create table if not exists public.fresh_bandwidth_nodes (
+ id uuid primary key default gen_random_uuid(), owner_id uuid not null references auth.users(id) on delete restrict,
+ node_id text not null unique, provider_id text not null, region_code char(2) not null,
+ monthly_cap_bytes bigint not null check(monthly_cap_bytes>0), consent_version text not null,
+ consent_granted_at timestamptz not null, isp_sharing_permitted_at timestamptz not null,
+ device_permission_granted_at timestamptz not null, status text not null check(status in ('active','disabled','suspended')),
+ revoked_at timestamptz, created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+);
+create table if not exists public.fresh_bandwidth_contributor_earnings (
+ id uuid primary key default gen_random_uuid(), owner_id uuid not null references auth.users(id) on delete restrict,
+ node_id text not null references public.fresh_bandwidth_nodes(node_id), usage_event_id uuid not null references public.fresh_commerce_usage_events(id),
+ gross_minor bigint not null check(gross_minor>=0), contributor_bps integer not null check(contributor_bps between 0 and 10000),
+ contributor_minor bigint not null check(contributor_minor>=0), currency char(3) not null,
+ status text not null check(status in ('paid','settled','reversed')), idempotency_key text not null unique,
+ created_at timestamptz not null default now(), unique(usage_event_id)
+);
+create index if not exists fresh_bandwidth_nodes_owner_status_idx on public.fresh_bandwidth_nodes(owner_id,status);
+create index if not exists fresh_bandwidth_earnings_owner_status_idx on public.fresh_bandwidth_contributor_earnings(owner_id,status);
 create table if not exists public.fresh_commerce_payments (
  id uuid primary key default gen_random_uuid(), owner_id uuid not null references auth.users(id) on delete restrict,
  provider text not null, provider_payment_id text not null, amount_minor bigint not null check(amount_minor>=0), currency char(3) not null,
@@ -144,7 +162,7 @@ create index if not exists fresh_usage_owner_time_idx on public.fresh_commerce_u
 create index if not exists fresh_creator_earnings_status_idx on public.fresh_creator_earnings(creator_id,status);
 create index if not exists fresh_commissions_seller_status_idx on public.fresh_commission_entries(seller_id,status);
 do $$ declare t text; begin
- foreach t in array array['fresh_commerce_plans','fresh_commerce_subscriptions','fresh_commission_entries','fresh_creator_earnings','fresh_partner_connections','fresh_commerce_usage_events','fresh_commerce_payments','fresh_payment_reconciliation','fresh_refund_requests','fresh_payout_requests'] loop
+ foreach t in array array['fresh_commerce_plans','fresh_commerce_subscriptions','fresh_commission_entries','fresh_creator_earnings','fresh_partner_connections','fresh_commerce_usage_events','fresh_bandwidth_nodes','fresh_bandwidth_contributor_earnings','fresh_commerce_payments','fresh_payment_reconciliation','fresh_refund_requests','fresh_payout_requests'] loop
   execute format('alter table public.%I enable row level security',t);
   execute format('revoke all on public.%I from anon,authenticated,public',t);
   execute format('grant all on public.%I to service_role',t);
