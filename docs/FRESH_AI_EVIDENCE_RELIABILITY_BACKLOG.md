@@ -38,7 +38,7 @@ Scores from one surface must not be presented as proof of the other. A retrieval
 
 
 
-- [x] FA-R10 action-bound approval contract: added HMAC-SHA256 approvals bound to authenticated user ID, tool ID, exact canonical action/input payload, request/task IDs, expiry and one-time nonce. Verification requires a durable atomic nonce-consumption adapter; without one, verification denies. This contract is not yet wired to a trusted UI/API or persistent nonce store, so the registry-level side-effect block remains active.
+- [x] FA-R10 action-bound approval contract: HMAC-SHA256 approvals bind authenticated user ID, tool ID, exact canonical action/input payload, request/task IDs, expiry and one-time nonce. The generic ToolRegistry now performs cryptographic verification itself and requires a durable atomic nonce consumer before the eligible live handler can run. Both `/api/ara6/actions` and `/api/commerce` separate prepare (preview only), approve (token issuance after explicit client confirmation), and execute (server verification + nonce consumption). Ordinary registry calls remain blocked for side effects. ARA6 agent orchestration continues to fail closed for untrusted side-effect tasks until the trusted approval token is wired through that orchestration path.
 
 - [x] ARA6 server approval route: authenticated prepare/execute endpoint binds user, agent, eligible live side-effect tool, exact action/input, request/task IDs and a five-minute signed token. Execute delegates final verification and atomic one-time nonce consumption to ToolRegistry. It fails closed if signing secret, durable nonce store, eligible tool or migration is unavailable.
 
@@ -52,12 +52,12 @@ Scores from one surface must not be presented as proof of the other. A retrieval
 
 ## FA-R10 action-bound approval implementation
 
-- Added authenticated `POST /api/ara6/actions` prepare/execute boundary. Prepare requires a real Supabase Auth user, an enabled tool marked both `sideEffect` and `requiresApproval`, and a role-profile authorization.
-- Signed approval binds exact canonical JSON payload, authenticated user, tool ID, action, request ID, task ID, five-minute maximum expiry and random nonce.
+- Added authenticated `POST /api/ara6/actions` prepare/approve/execute boundary. Prepare returns an exact-action preview only; approve issues the token after explicit UI confirmation. All stages require a real Supabase Auth user, an enabled tool marked both `sideEffect` and `requiresApproval`, and role-profile authorization.
+- Signed approval binds exact canonical JSON payload, authenticated user, tool ID, action, request ID, task ID, five-minute maximum expiry and random nonce. The ToolRegistry uses its own verifier rather than accepting a caller-supplied arbitrary verifier callback.
 - Execution rechecks the exact action and atomically consumes the nonce through `consume_fresh_action_approval_nonce` before the registry may call the handler. Ordinary registry execution cannot set the internal verified path.
 - Added feature-branch migration `20261209180000_fresh_action_approval_and_commerce.sql`. It is **not applied**. Until the approval table/RPC and server secret `FRESH_ACTION_APPROVAL_SECRET` are configured, the endpoint fails closed and no side-effect handler can run.
 - The default wallet and feed handlers are explicitly marked simulation-only; no provider-backed live side-effect tool is currently registered. The action API refuses simulations. Side-effect retries are disabled to avoid duplicate external mutations.
-- This does not yet wire approval tokens through every Fresh AI prompt/agent orchestration path; those paths remain fail-closed for side effects.
+- This does not yet wire approval tokens through every Fresh AI prompt/agent orchestration path; those paths remain fail-closed for side effects. The API endpoints are action-confirmation boundaries, not evidence that every agent tool is now autonomously executable.
 
 ## Revenue and commerce domain foundations
 
@@ -65,8 +65,8 @@ Scores from one surface must not be presented as proof of the other. A retrieval
 - Added HTTPS-only partner and payment-provider adapter contracts. Provider-specific endpoint maps and webhook verification are mandatory; no carrier or payment API paths are assumed.
 - Added explicit opt-in bandwidth node consent, ISP/device permission checks, country and monthly cap metadata, revocation, allowlisted managed relay service classes, atomic monthly byte metering and contributor revenue allocation. No relay client/provider is configured, and open residential proxying is deliberately excluded.
 - Added feature-branch migration for commerce plans, subscriptions, commissions, creator earnings, partner connections, metered usage, reconciliation, refunds and payouts. It is not applied to production.
-- Added authenticated `/api/commerce` with approval-token-gated writes for plan creation/publication, subscription/bandwidth purchase/cancellation, refund requests and payout requests; read-only plan and earnings reporting; and signed server-to-server `/api/commerce-events` for paid marketplace/creator events, usage measurement, settlement and reconciliation. No payment, carrier or cloud provider is configured, and no production DB changes were made.
-- Business event statuses remain distinct: quote, measured, paid and settled. Only settled amounts count as verified business income in the summary helper.
+- Added authenticated `/api/commerce` with preview/approve/execute action gating for plan creation/publication, subscription/API-plan/bandwidth purchase, cancellation, partner-connection requests, bandwidth node consent/revocation, refund requests and payout requests; read-only plan, partner, subscription and earnings reporting; and signed server-to-server `/api/commerce-events` for payment, seller/creator earning, payout, usage, settlement and reconciliation events. No payment, carrier or cloud provider is configured, and no production DB changes were made.
+- Business event statuses remain distinct: quoted, measured, earned, paid and settled. Seller/creator amounts from a customer-paid order enter earned state; only a separate provider payout event with payout reference/time moves them to paid, and settlement remains a further transition. Only paid and settled amounts count as verified business income.
 
 ## Retrieval architecture audit (PR #335 head audit)
 
