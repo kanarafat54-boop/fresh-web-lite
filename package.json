@@ -25,6 +25,7 @@
     "test:fresh-partner-adapters": "node scripts/test-fresh-partner-adapters.mjs",
     "test:fresh-commerce-event-security": "node scripts/test-fresh-commerce-event-security.mjs",
     "test:fresh-bandwidth-network": "node scripts/test-fresh-bandwidth-network.mjs",
+    "test:fresh-payment-adapters": "node scripts/test-fresh-payment-adapters.mjs",
     "test:fresh-ai": "node scripts/verify-fresh-ai-unified-contract.mjs",
     "test:phase0-security": "node scripts/verify-phase0-messaging-security.mjs",
     "test:fresh-ai-capabilities": "node scripts/verify-fresh-ai-capability-contract.mjs",
