@@ -1,4 +1,4 @@
-export type AraToolExecutionStatus = "completed" | "rejected" | "unavailable" | "failed" | "timed-out";
+export type AraToolExecutionStatus = "completed" | "rejected" | "unavailable" | "failed" | "timed-out" | "reconciliation-required";
 
 export interface AraToolExecutionContext {
   agentId: string;
