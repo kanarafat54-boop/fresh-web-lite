@@ -37,7 +37,10 @@ try {
   check(goodShape.rows[0].status === "quarantined", "candidate must remain quarantined");
   check(goodShape.rows[0].promotionAllowed === false, "quarantine must disallow promotion");
   check(goodShape.rows[0].trainingAllowed === false, "quarantine must disallow training");
-  check(goodShape.rows[0].reasons.some((x) => x.code === "trusted-source-policy-unavailable"), "missing trusted-source registry must be explicit");
+  check(goodShape.rows[0].evidenceEligibility.eligible === false, "unregistered sources must not pass the evidence gate");
+  check(goodShape.rows[0].evidenceEligibility.registryId === "fresh-trusted-sources-v1", "the evaluated registry version must be recorded");
+  check(goodShape.rows[0].reasons.some((x) => x.code === "source-unregistered-or-unverified"), "empty registry must reject unregistered publishers explicitly");
+  check(goodShape.rows[0].trainingAllowed === false, "even eligible evidence must never authorize training from this validator");
   check(goodShape.manifest.modelWeightsModified === false, "validator must not change model weights");
 
   const missingEvidence = run([{ ...base, id: "candidate-002", evidence: [] }]);
