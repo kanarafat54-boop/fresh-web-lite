@@ -54,6 +54,7 @@ Scores from one surface must not be presented as proof of the other. A retrieval
 - Signed approval binds exact canonical JSON payload, authenticated user, tool ID, action, request ID, task ID, five-minute maximum expiry and random nonce.
 - Execution rechecks the exact action and atomically consumes the nonce through `consume_fresh_action_approval_nonce` before the registry may call the handler. Ordinary registry execution cannot set the internal verified path.
 - Added feature-branch migration `20261209180000_fresh_action_approval_and_commerce.sql`. It is **not applied**. Until the approval table/RPC and server secret `FRESH_ACTION_APPROVAL_SECRET` are configured, the endpoint fails closed and no side-effect handler can run.
+- The default wallet and feed handlers are explicitly marked simulation-only; no provider-backed live side-effect tool is currently registered. The action API refuses simulations. Side-effect retries are disabled to avoid duplicate external mutations.
 - This does not yet wire approval tokens through every Fresh AI prompt/agent orchestration path; those paths remain fail-closed for side effects.
 
 ## Revenue and commerce domain foundations
