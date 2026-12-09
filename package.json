@@ -218,7 +218,8 @@
     "eval:fresh-retrieval-baseline": "node scripts/fresh-retrieval-benchmark.mjs",
     "test:fresh-knowledge-retrieval-comparison": "node scripts/test-fresh-knowledge-retrieval-comparison.mjs",
     "test:fresh-injection-safety": "node scripts/test-fresh-injection-safety.mjs",
-    "test:fresh-business-dashboard": "node scripts/test-fresh-business-dashboard.mjs"
+    "test:fresh-business-dashboard": "node scripts/test-fresh-business-dashboard.mjs",
+    "test:fresh-memory-consent": "node scripts/test-fresh-memory-consent.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.13.0",
