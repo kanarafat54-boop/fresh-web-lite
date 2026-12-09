@@ -26,6 +26,7 @@
     "test:fresh-action-approval-ui": "node scripts/test-fresh-action-approval-ui.mjs",
     "test:fresh-revenue-engine": "node scripts/test-fresh-revenue-engine.mjs",
     "test:fresh-commerce-engine": "node scripts/test-fresh-commerce-engine.mjs",
+    "test:fresh-business-commerce-engine": "node scripts/test-fresh-business-commerce-engine.mjs",
     "test:fresh-partner-adapters": "node scripts/test-fresh-partner-adapters.mjs",
     "test:fresh-commerce-event-security": "node scripts/test-fresh-commerce-event-security.mjs",
     "test:fresh-bandwidth-network": "node scripts/test-fresh-bandwidth-network.mjs",
