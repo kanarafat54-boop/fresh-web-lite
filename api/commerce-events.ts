@@ -7,7 +7,7 @@ function env(n:string){const v=process.env[n];if(!v)throw new Error("Missing ser
 function admin(){return createClient(env("VITE_SUPABASE_URL"),process.env.SUPABASE_SECRET_KEY_FRESHWEBLITE||env("SUPABASE_SECRET_KEY"),{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});}
 function validEventId(v:unknown):v is string{return typeof v==="string"&&v.length>=8&&v.length<=128&&/^[A-Za-z0-9._:-]+$/.test(v);}
 export async function POST(req:Request):Promise<Response>{
- const raw=await req.text();if(raw.length>32*1024)return json({error:"Event payload exceeds 32 KB."},413);
+ const raw=await req.text();if(Buffer.byteLength(raw,"utf8")>32*1024)return json({error:"Event payload exceeds 32 KB."},413);
  const secret=process.env.FRESH_COMMERCE_EVENT_SECRET;if(!secret)return json({error:"Commerce event ingress is not configured."},503);
  if(!verifyFreshCommerceEventSignature({rawBody:raw,signature:req.headers.get("x-fresh-event-signature")??"",secret}))return json({error:"Invalid commerce event signature."},401);
  let event:any;try{event=JSON.parse(raw);}catch{return json({error:"Invalid event JSON."},400);}
