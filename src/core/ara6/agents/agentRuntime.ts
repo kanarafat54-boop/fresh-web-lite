@@ -85,6 +85,13 @@ class AgentRuntime {
       ],
     });
 
+    const incomingTrust = task.metadata?.untrustedContext as { sources?: Array<{ source?: string; text?: string }> } | undefined;
+    const taskTrustEnvelope = createFreshUntrustedContextEnvelope({
+      stage: "agent-task-input",
+      value: { action: task.action, input: task.input },
+      sources: Array.isArray(incomingTrust?.sources) ? incomingTrust.sources.map(source => ({ source: source.source ?? "upstream-untrusted", text: source.text ?? "" })) : [{ source: "agent-task", text: task.action + " " + (typeof task.input === "string" ? task.input : JSON.stringify(task.input ?? null)) }],
+    });
+
     agent.status = "working";
     try {
       const result = await toolRegistry.execute(toolId, { action: task.action, input: task.input }, {
@@ -92,7 +99,7 @@ class AgentRuntime {
         taskId: task.taskId,
         requestId: task.requestId,
         approved: task.approved,
-        metadata: task.metadata,
+        metadata: { ...(task.metadata ?? {}), untrustedInputTrust: "untrusted", untrustedContext: taskTrustEnvelope },
         untrustedContext,
       });
       return { accepted: result.status === "completed", result };
