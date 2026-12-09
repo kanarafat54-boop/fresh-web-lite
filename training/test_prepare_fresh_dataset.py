@@ -49,6 +49,11 @@ class FreshDatasetLineageTests(unittest.TestCase):
         self.assertEqual(manifest["lineageCount"], 10)
         self.assertEqual(sum(manifest["splitCounts"].values()), 10)
         self.assertEqual(manifest["transformationVersion"], "fresh-dataset-lineage-v1")
+        source_lines = {
+            json.loads(line)["id"]: line.strip()
+            for line in self.input_path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        }
         for split_name, rows in manifest["splits"].items():
             records = manifest["lineage"][split_name]
             self.assertEqual(len(rows), len(records))
@@ -57,8 +62,8 @@ class FreshDatasetLineageTests(unittest.TestCase):
                 self.assertEqual(record["sourceId"], "fwl-internal-synthetic-v1")
                 self.assertEqual(record["split"], split_name)
                 self.assertEqual(record["transformationVersion"], manifest["transformationVersion"])
-                self.assertEqual(len(record["sourceHash"]), 64)
-                self.assertEqual(len(record["exampleSha256"]), 64)
+                self.assertEqual(record["sourceHash"], prepare.digest_text(source_lines[row["id"]]))
+                self.assertEqual(record["exampleSha256"], prepare.digest_text(prepare.canonical_json(row)))
                 self.assertEqual(record["sourceDatasetSha256"], manifest["sourceSha256"])
 
     def test_missing_and_duplicate_ids_fail_closed(self):
