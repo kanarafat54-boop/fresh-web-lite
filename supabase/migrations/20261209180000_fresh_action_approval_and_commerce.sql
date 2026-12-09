@@ -170,6 +170,7 @@ create table if not exists public.fresh_commerce_payments (
  unique(provider,provider_payment_id),
  unique(provider,idempotency_key)
 );
+create unique index if not exists fresh_commerce_payments_one_success_per_invoice_uidx on public.fresh_commerce_payments(invoice_id) where invoice_id is not null and status in ('paid','settled','partially_refunded','refunded','disputed');
 
 create table if not exists public.fresh_commission_entries (
  id uuid primary key default gen_random_uuid(),
