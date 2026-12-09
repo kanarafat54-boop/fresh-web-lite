@@ -157,6 +157,7 @@ begin
  if p_amount_minor <= 0 or p_window_days < 1 then raise exception 'Invalid refund amount or policy window'; end if;
  select * into payment_row from public.fresh_commerce_payments where owner_id=p_user_id and provider_payment_id=p_payment_reference for update;
  if not found then raise exception 'Verified payment not found for this account'; end if;
+ if payment_row.verified is not true or payment_row.status not in ('paid','settled','partially_refunded') then raise exception 'Refund requires a verified paid payment'; end if;
  if payment_row.currency <> p_currency then raise exception 'Refund currency differs from original payment'; end if;
  select coalesce(sum(amount_minor),0) into pending_minor from public.fresh_refund_requests
   where requester_id=p_user_id and payment_reference=p_payment_reference and status in ('requested','eligible','submitted_to_provider');
@@ -183,6 +184,7 @@ begin
  if refund_row.amount_minor<>p_amount_minor or refund_row.currency<>p_currency then raise exception 'Provider refund amount or currency does not match the approved refund'; end if;
  select * into payment_row from public.fresh_commerce_payments where owner_id=refund_row.requester_id and provider_payment_id=refund_row.payment_reference for update;
  if not found then raise exception 'Original payment was not found'; end if;
+ if payment_row.verified is not true then raise exception 'Original payment is not verified'; end if;
  new_refunded := payment_row.refunded_minor + refund_row.amount_minor;
  if new_refunded > payment_row.amount_minor then raise exception 'Refund exceeds original payment'; end if;
  new_status := case when new_refunded=payment_row.amount_minor then 'refunded' else 'partially_refunded' end;
