@@ -29,8 +29,8 @@ type ApprovalReceiptRecord = { nonceHash: string; userId: string; toolId: string
 type ApprovalReceiptWriter = {
   secret: string;
   consumeNonce: ApprovalNonceConsumer;
-  recordAuthorized?: (record: ApprovalReceiptRecord) => Promise<boolean>;
-  recordResult?: (record: ApprovalReceiptRecord & { result: AraToolExecutionResult }) => Promise<boolean>;
+  recordAuthorized: (record: ApprovalReceiptRecord) => Promise<boolean>;
+  recordResult: (record: ApprovalReceiptRecord & { result: AraToolExecutionResult }) => Promise<boolean>;
 };
 
 class ToolRegistry {
@@ -59,7 +59,7 @@ class ToolRegistry {
     }
     const inputValidation = validateFreshToolBoundaryInput({ action: input?.action, input: input?.input, policy: tool.inputPolicy });
     if (!inputValidation.valid) return this.reject(toolId, context, "Tool input policy refused execution: " + inputValidation.reason);
-    if (!approval || typeof approval.secret !== "string" || typeof approval.consumeNonce !== "function") {
+    if (!approval || typeof approval.secret !== "string" || typeof approval.consumeNonce !== "function" || typeof approval.recordAuthorized !== "function" || typeof approval.recordResult !== "function") {
       return this.reject(toolId, context, "A server signing secret and durable one-time nonce consumer are required.");
     }
     const verification = await verifyAndConsumeFreshActionApproval({
@@ -79,16 +79,13 @@ class ToolRegistry {
       taskId: context.taskId,
       expiresAt: verification.expiresAt!,
     };
-    if (approval.recordAuthorized) {
-      let persisted = false;
-      try { persisted = await approval.recordAuthorized(receiptRecord); } catch { persisted = false; }
-      if (!persisted) return this.reject(toolId, context, "Durable authorization evidence could not be recorded; the side-effect handler was not invoked.");
-    }
+    let authorizationRecorded = false;
+    try { authorizationRecorded = await approval.recordAuthorized(receiptRecord); } catch { authorizationRecorded = false; }
+    if (!authorizationRecorded) return this.reject(toolId, context, "Durable authorization evidence could not be recorded; the side-effect handler was not invoked.");
     const result = await this.run(toolId, input, context, true);
-    if (approval.recordResult) {
-      let persisted = false;
-      try { persisted = await approval.recordResult({ ...receiptRecord, result }); } catch { persisted = false; }
-      if (!persisted) return {
+    let completionRecorded = false;
+    try { completionRecorded = await approval.recordResult({ ...receiptRecord, result }); } catch { completionRecorded = false; }
+    if (!completionRecorded) return {
         ...result,
         evidence: [...(result.evidence ?? []), {
           id: "execution-receipt-completion-unrecorded",
