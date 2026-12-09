@@ -22,7 +22,7 @@ const stream=await read("api/ai/stream.ts");
 assert.match(kernel,/markFreshEvidenceUntrusted/);
 assert.match(retrieval,/markFreshEvidenceUntrusted\(\{/);
 assert.match(agentRuntime,/untrustedContext,/);
-assert.match(agentRuntime,/stage: "agent-handoff"/);
+assert.match(agentRuntime,/stage: "agent-task-input"/);
 assert.match(kernel,/markFreshMemoryUntrusted/);
 assert.match(gateway,/stage:"prompt-context"/);
 assert.match(gateway,/stage:"agent-handoff"/);
