@@ -2,6 +2,8 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { createVercelNodeHandler } from "../../src/server/vercelNodeAdapter.js";
 import "../../src/core/ara6/defaultTools.js";
+import { registerFreshPartnerTools } from "../../src/server/freshPartnerTools.js";
+import { registerFreshCommerceTools } from "../../src/server/freshCommerceTools.js";
 import { toolRegistry } from "../../src/core/ara6/toolRegistry.js";
 import { validateFreshToolBoundaryInput } from "../../src/core/ara6/freshToolBoundary.mjs";
 import { hashFreshApprovalNonce, issueFreshActionApproval } from "../../src/core/ara6/freshActionApproval.mjs";
@@ -15,6 +17,8 @@ export async function POST(req:Request):Promise<Response>{
  let body:Body;try{body=await req.json() as Body;}catch{return json({error:"Invalid JSON body."},400);}
  try{
   const user=await authenticatedUser(req);if(!user)return json({error:"A valid authenticated user session is required."},401);
+  registerFreshCommerceTools();
+  registerFreshPartnerTools();
   const{admin}=clients(),secret=env("FRESH_ACTION_APPROVAL_SECRET");
   if(body.operation==="issue"){
    if(body.confirmed!==true)return json({error:"Explicit confirmation of the exact action is required."},400);
