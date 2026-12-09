@@ -26,6 +26,8 @@ def sha256(path: Path) -> str:
 
 
 def verify_manifest(manifest: dict) -> None:
+    if (manifest.get("contaminationAudit") or {}).get("status") != "pass":
+        raise ValueError("manifest contamination audit is missing or failed")
     split_names = ("train", "validation", "test")
     splits = manifest.get("splits") or {}
     lineage = manifest.get("lineage") or {}
@@ -176,7 +178,8 @@ def main() -> None:
         "exampleCount": len(rows),
         "selectedExamplesSha256": selected_hash,
         "authorizationPolicy": "fresh-corpus-authorization-registry-v1",
-        "splitPolicy": "deterministic-connected-input-target-groups-80-10-10-v1",\n        "contaminationAudit": contamination_audit,
+        "splitPolicy": "deterministic-connected-input-target-groups-80-10-10-v1",
+        "contaminationAudit": contamination_audit,
         "transformationVersion": TRANSFORMATION_VERSION,
         "splitCounts": split_counts,
         "splitSha256": split_hashes,
