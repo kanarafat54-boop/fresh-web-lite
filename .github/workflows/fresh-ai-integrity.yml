@@ -36,6 +36,10 @@ jobs:
         run: npm run test:fresh-system-awareness
       - name: Fresh AI trusted-source registry tests
         run: npm run test:fresh-trusted-source-registry
+      - name: Fresh AI learning evidence quarantine tests
+        run: npm run test:fresh-learning-evidence
+      - name: Fresh AI knowledge version ledger tests
+        run: npm run test:fresh-knowledge-version-ledger
       - name: Fresh AI shared specialist engine fabric
         run: npm run test:fresh-ai-engine-fabric
       - name: Fresh AI cognitive diversity routing
