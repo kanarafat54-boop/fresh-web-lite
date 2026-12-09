@@ -40,10 +40,10 @@ export function FreshActionApprovalPanel({
     setBusy(true); setError(null); setResult(null); setApproval(null); setPreview(null);
     try {
       const payload = await post({ operation: "prepare", agentId, toolId, action, input, requestId, taskId });
-      if (!payload.approval || !payload.exactAction || typeof payload.expiresAt !== "string") throw new Error("Server did not return a complete action preview.");
-      setApproval(payload.approval as ApprovalToken);
+      if (payload.confirmationRequired !== true || !payload.exactAction) throw new Error("Server did not return a complete action preview.");
       setPreview(payload.exactAction);
-      setExpiresAt(payload.expiresAt);
+      setApproval(null);
+      setExpiresAt(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not prepare action.");
     } finally { setBusy(false); }
@@ -53,7 +53,15 @@ export function FreshActionApprovalPanel({
     if (!approval) return;
     setBusy(true); setError(null);
     try {
-      const payload = await post({ operation: "execute", agentId, toolId, action, input, requestId, taskId, approval });
+      if (!preview || typeof preview !== "object") throw new Error("Review the exact action before confirming.");
+      const exact = preview as Record<string, unknown>;
+      const approved = await post({ operation: "approve", ...exact });
+      if (!approved.approval || !approved.exactAction || typeof approved.expiresAt !== "string") throw new Error("Server did not issue a complete, expiring approval.");
+      if (JSON.stringify(approved.exactAction) !== JSON.stringify(preview)) throw new Error("The action changed between review and approval. Prepare it again.");
+      const token = approved.approval as ApprovalToken;
+      setApproval(token);
+      setExpiresAt(approved.expiresAt);
+      const payload = await post({ operation: "execute", ...exact, approval: token });
       setResult(payload.result ?? payload);
       setApproval(null);
       onResult?.(payload.result ?? payload);
