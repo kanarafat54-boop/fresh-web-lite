@@ -58,6 +58,15 @@ create table if not exists public.fresh_commerce_usage_events (
  status text not null check(status in ('measured','rated','invoiced','paid','settled','disputed','reversed')),
  occurred_at timestamptz not null, idempotency_key text not null unique, metadata jsonb not null default '{}'::jsonb, created_at timestamptz not null default now()
 );
+create table if not exists public.fresh_commerce_payments (
+ id uuid primary key default gen_random_uuid(), owner_id uuid not null references auth.users(id) on delete restrict,
+ provider text not null, provider_payment_id text not null, amount_minor bigint not null check(amount_minor>=0), currency char(3) not null,
+ status text not null check(status in ('pending','paid','settled','partially_refunded','refunded','disputed')),
+ refunded_minor bigint not null default 0 check(refunded_minor>=0), paid_at timestamptz, settled_at timestamptz,
+ idempotency_key text not null unique, metadata jsonb not null default '{}'::jsonb, created_at timestamptz not null default now(),
+ unique(provider,provider_payment_id)
+);
+create index if not exists fresh_payments_owner_status_idx on public.fresh_commerce_payments(owner_id,status);
 create table if not exists public.fresh_payment_reconciliation (
  id uuid primary key default gen_random_uuid(), provider text not null, provider_event_id text not null, local_reference text,
  amount_minor bigint not null check(amount_minor>=0), currency char(3) not null, provider_status text not null, local_status text not null,
@@ -68,7 +77,7 @@ create table if not exists public.fresh_refund_requests (
  id uuid primary key default gen_random_uuid(), requester_id uuid not null references auth.users(id), payment_reference text not null,
  amount_minor bigint not null check(amount_minor>0), currency char(3) not null, reason text not null,
  status text not null check(status in ('requested','eligible','submitted_to_provider','refunded','rejected','failed')),
- provider_refund_id text, idempotency_key text not null unique, created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+ provider_refund_id text, metadata jsonb not null default '{}'::jsonb, idempotency_key text not null unique, created_at timestamptz not null default now(), updated_at timestamptz not null default now()
 );
 create table if not exists public.fresh_payout_requests (
  id uuid primary key default gen_random_uuid(), payee_id uuid not null references auth.users(id), amount_minor bigint not null check(amount_minor>0),
@@ -80,7 +89,7 @@ create index if not exists fresh_usage_owner_time_idx on public.fresh_commerce_u
 create index if not exists fresh_creator_earnings_status_idx on public.fresh_creator_earnings(creator_id,status);
 create index if not exists fresh_commissions_seller_status_idx on public.fresh_commission_entries(seller_id,status);
 do $$ declare t text; begin
- foreach t in array array['fresh_commerce_plans','fresh_commerce_subscriptions','fresh_commission_entries','fresh_creator_earnings','fresh_partner_connections','fresh_commerce_usage_events','fresh_payment_reconciliation','fresh_refund_requests','fresh_payout_requests'] loop
+ foreach t in array array['fresh_commerce_plans','fresh_commerce_subscriptions','fresh_commission_entries','fresh_creator_earnings','fresh_partner_connections','fresh_commerce_usage_events','fresh_commerce_payments','fresh_payment_reconciliation','fresh_refund_requests','fresh_payout_requests'] loop
   execute format('alter table public.%I enable row level security',t);
   execute format('revoke all on public.%I from anon,authenticated,public',t);
   execute format('grant all on public.%I to service_role',t);
