@@ -35,6 +35,6 @@ export async function verifyAndConsumeFreshActionApproval(args) {
     if(body.userId!==args.expected.userId||body.toolId!==args.expected.toolId||body.action!==args.expected.action||body.requestId!==args.expected.requestId||body.taskId!==args.expected.taskId||body.payloadDigest!==expectedDigest)return{allowed:false,reason:"Approval does not match the exact user, tool, action, payload, request or task."};
     const consumed=await args.consumeNonce({nonceHash:hashFreshApprovalNonce(String(body.nonce)),userId:String(body.userId),toolId:String(body.toolId),action:String(body.action),payloadDigest:String(body.payloadDigest),requestId:String(body.requestId),taskId:String(body.taskId),expiresAt:new Date(body.expiresAt).toISOString()});
     if(consumed!==true)return{allowed:false,reason:"Approval was already used, expired or could not be consumed."};
-    return{allowed:true,payloadDigest:expectedDigest};
+    return{allowed:true,payloadDigest:expectedDigest,nonceHash:hashFreshApprovalNonce(String(body.nonce)),expiresAt:new Date(body.expiresAt).toISOString()};
   }catch(error){return{allowed:false,reason:error instanceof Error?error.message:"Approval verification failed."};}
 }
