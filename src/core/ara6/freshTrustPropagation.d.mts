@@ -1,8 +1,7 @@
-export interface FreshUntrustedInputUse {
-  untrustedInput?: boolean;
-  sideEffect?: boolean;
-  approved?: boolean;
-  untrustedInputReviewed?: boolean;
-}
+export interface FreshUntrustedEnvelope { trust: "untrusted"; stage: string; sources?: Array<{ source: string; trust: "untrusted"; excerpt: string }>; sourceToolId?: string; value: unknown; findings?: Array<{ source: string; category: string; excerpt: string }> }
+export interface FreshUntrustedInputUse { untrustedInput?: boolean; sideEffect?: boolean; approved?: boolean; untrustedInputReviewed?: boolean }
 export function evaluateFreshUntrustedInputUse(args?: FreshUntrustedInputUse): { allowed: boolean; reason: string };
-export function createFreshUntrustedOutputEnvelope(args: { value: unknown; toolId: string; findings?: Array<{ source: string; category: string; excerpt: string }> }): { trust: "untrusted"; sourceToolId: string; value: unknown; findings: Array<{ source: string; category: string; excerpt: string }> };
+export function createFreshUntrustedOutputEnvelope(args: { value: unknown; toolId: string; findings?: Array<{ source: string; category: string; excerpt: string }> }): FreshUntrustedEnvelope;
+export function createFreshUntrustedContextEnvelope(args: { value: unknown; stage: string; sources?: Array<{ source?: string; text?: string }> }): FreshUntrustedEnvelope;
+export function markFreshEvidenceUntrusted<T extends Record<string, unknown>>(evidence: T, stage?: string): T & { trust: "untrusted"; trustStage: string; trustSource: string };
+export function markFreshMemoryUntrusted<T extends Record<string, unknown>>(record: T, stage?: string): T & { trust: "untrusted"; trustStage: string; trustSource: string };
