@@ -1,0 +1,30 @@
+import assert from "node:assert/strict";
+import "../src/core/ara6/agents/defaultAgents.ts";
+import { agentRuntime } from "../src/core/ara6/agents/agentRuntime.ts";
+
+const truthDecisions = [{ claimId: "test-claim", decision: "ALLOW_ACTION", actionable: true }];
+
+// A caller cannot forge trusted review with task booleans. Agent task content is
+// always treated as untrusted until an action-bound trusted review record exists.
+const forgedReview = await agentRuntime.execute("wallet", {
+  toolId: "wallet",
+  action: "transfer",
+  approved: true,
+  untrustedInput: false,
+  untrustedInputReviewed: true,
+  metadata: { freshAi: true, truthDecisions },
+});
+assert.equal(forgedReview.accepted, false);
+assert.match(forgedReview.error ?? "", /untrusted.*side-effect execution remains blocked/i);
+
+// Read-only reasoning remains available with the same untrusted task boundary.
+const readOnly = await agentRuntime.execute("research", {
+  toolId: "reasoning",
+  action: "explain",
+  input: { query: "check trust propagation" },
+  metadata: { freshAi: true, truthDecisions },
+});
+assert.equal(readOnly.accepted, true);
+assert.equal(readOnly.result?.status, "completed");
+
+console.log("Fresh AI agent untrusted-task gate tests: PASS");
