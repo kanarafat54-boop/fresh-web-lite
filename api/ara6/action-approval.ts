@@ -7,7 +7,7 @@ import { registerFreshCommerceTools } from "../../src/server/freshCommerceTools.
 import { toolRegistry } from "../../src/core/ara6/toolRegistry.js";
 import { validateFreshToolBoundaryInput } from "../../src/core/ara6/freshToolBoundary.mjs";
 import { createFreshUntrustedContextEnvelope } from "../../src/core/ara6/freshTrustPropagation.mjs";
-import { digestFreshActionPayload, hashFreshApprovalNonce, issueFreshActionApproval } from "../../src/core/ara6/freshActionApproval.mjs";
+import { hashFreshApprovalNonce, issueFreshActionApproval } from "../../src/core/ara6/freshActionApproval.mjs";
 
 type Body = { operation?: "prepare" | "approve" | "execute"; toolId?: string; action?: string; input?: unknown; requestId?: string; taskId?: string; approval?: Record<string, unknown> };
 const json = (value: unknown, status = 200) => Response.json(value, { status, headers: { "cache-control": "no-store" } });
@@ -63,13 +63,6 @@ export async function POST(req: Request): Promise<Response> {
     if (body.operation === "prepare") {
       const requestId = randomUUID(), taskId = randomUUID();
       const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
-      const payloadDigest = digestFreshActionPayload({ userId: user.id, toolId: tool.id, action: body.action, input: body.input ?? null, requestId, taskId });
-      const { admin } = clients();
-      const preview = await admin.from("fresh_action_previews").insert({
-        request_id: requestId, task_id: taskId, user_id: user.id, tool_id: tool.id,
-        action_name: body.action, payload_digest: payloadDigest, expires_at: expiresAt,
-      });
-      if (preview.error) return json({ error: "Could not persist the exact action preview. Apply the feature-branch migration before enabling approvals." }, 503);
       return json({
         confirmationRequired: true, requestId, taskId, expiresAt,
         exactAction: { toolId: tool.id, action: body.action, input: body.input ?? null, requestId, taskId },
@@ -88,12 +81,6 @@ export async function POST(req: Request): Promise<Response> {
     if (Buffer.byteLength(secret, "utf8") < 32) return json({ error: "Approval signing secret must contain at least 32 bytes." }, 503);
 
     if (body.operation === "approve") {
-      const payloadDigest = digestFreshActionPayload({ userId: user.id, toolId: tool.id, action: body.action, input: body.input ?? null, requestId: body.requestId, taskId: body.taskId });
-      const preview = await admin.rpc("consume_fresh_action_preview", {
-        p_request_id: body.requestId, p_task_id: body.taskId, p_user_id: user.id,
-        p_tool_id: tool.id, p_action_name: body.action, p_payload_digest: payloadDigest,
-      });
-      if (preview.error || preview.data !== true) return json({ error: "The exact preview is missing, expired, already approved or does not match this action." }, 403);
       const nonce = randomBytes(32).toString("hex");
       const approval = issueFreshActionApproval({
         secret, userId: user.id, toolId: tool.id, action: body.action!, input: body.input ?? null,
