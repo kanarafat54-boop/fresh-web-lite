@@ -166,6 +166,9 @@ begin
  if p_bytes <= 0 or p_service_class not in ('managed-cdn','approved-api-egress','managed-edge-cache') then raise exception 'Invalid bandwidth usage event'; end if;
  select * into node_row from public.fresh_bandwidth_nodes where owner_id=p_owner_id and node_id=p_node_id and provider_id=p_provider_id and status='active' and revoked_at is null for update;
  if not found or node_row.consent_version <> p_consent_version then raise exception 'Bandwidth node consent is missing, revoked or outdated'; end if;
+ if not exists (select 1 from public.fresh_partner_connections where owner_id=p_owner_id and provider=p_provider_id and service_kind in ('connectivity','bandwidth') and status='active') then
+  raise exception 'Verified active connectivity partner is required before bandwidth relay usage can be recorded';
+ end if;
  month_start := date_trunc('month',p_occurred_at at time zone 'UTC') at time zone 'UTC';
  select coalesce(sum(quantity),0) into used_bytes from public.fresh_commerce_usage_events
   where owner_id=p_owner_id and service_kind='connectivity' and metadata->>'nodeId'=p_node_id and occurred_at>=month_start and occurred_at<month_start+interval '1 month';
