@@ -46,7 +46,7 @@ class FreshDatasetIntegrityTests(unittest.TestCase):
             "model evaluation. Preserve every distinct label and prevent contamination across "
             "protected evaluation splits."
         )
-        second = first.replace("reliable procedure", "robust procedure")
+        second = first.replace("reliable procedure", "reliable process")
         train = row("train-1", first, "Train answer.")
         test = row("test-1", second, "Different test answer.")
         with self.assertRaisesRegex(ValueError, "near=1") as raised:
