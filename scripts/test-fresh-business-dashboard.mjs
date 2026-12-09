@@ -15,7 +15,7 @@ for (const operation of ["my_plans", "list_plans", "my_subscriptions", "my_invoi
 for (const operation of ["prepare_action", "approve_action", "execute_action"]) {
   assert.ok(dashboard.includes(`operation: "${operation}"`), `dashboard must use ${operation}`);
 }
-for (const action of ["create_plan", "publish_plan", "request_partner_connection", "invoice_usage", "request_payout", "create_invoice", "request_refund", "provision_data_bundle", "reconcile_settlements"]) {
+for (const action of ["create_plan", "publish_plan", "request_partner_connection", "cancel_subscription", "invoice_usage", "request_payout", "create_invoice", "request_refund", "provision_data_bundle", "reconcile_settlements"]) {
   assert.ok(dashboard.includes(`"${action}"`), `dashboard must expose ${action}`);
 }
 for (const action of ["create_plan", "publish_plan", "request_partner_connection", "invoice_usage", "request_payout", "create_invoice", "request_refund"]) {
