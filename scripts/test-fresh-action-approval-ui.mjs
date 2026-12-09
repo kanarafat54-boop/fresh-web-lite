@@ -6,6 +6,8 @@ assert.match(ui, /operation: "approve"/);
 assert.match(ui, /operation: "approve"/);
 assert.match(ui, /operation: "execute"/);
 assert.match(ui, /confirmationRequired/);
+assert.match(ui, /setExpiresAt\(payload.expiresAt\)/);
+assert.match(ui, /setPreview\(null\); setRequestId\(null\); setTaskId\(null\)/);
 assert.match(ui, /Confirm and execute this action/);
 assert.match(ui, /setPreview\(payload.exactAction\)/);
 assert.match(ui, /JSON\.stringify\(preview, null, 2\)/);
