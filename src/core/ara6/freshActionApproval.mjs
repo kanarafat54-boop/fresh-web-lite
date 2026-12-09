@@ -10,6 +10,7 @@ function canonical(value, depth = 0) {
 }
 export function hashFreshApprovalNonce(nonce) { if (typeof nonce !== "string" || nonce.length < 16) throw new Error("Approval nonce is invalid."); return createHash("sha256").update(nonce, "utf8").digest("hex"); }
 function digestAction(value) { const encoded = canonical({ userId:value.userId,toolId:value.toolId,action:value.action,input:value.input??null,requestId:value.requestId,taskId:value.taskId }); if (Buffer.byteLength(encoded,"utf8") > MAX_PAYLOAD_BYTES) throw new Error("Approval payload exceeds the size limit."); return createHash("sha256").update(encoded).digest("hex"); }
+export function digestFreshActionPayload(value) { return digestAction(value); }
 function requireSecret(secret) { if (typeof secret !== "string" || Buffer.byteLength(secret,"utf8") < 32) throw new Error("Approval signing secret must contain at least 32 bytes."); }
 function signatureFor(secret, body) { return createHmac("sha256",secret).update(canonical(body)).digest("hex"); }
 export function issueFreshActionApproval(args) {
