@@ -46,5 +46,7 @@ assert.ok(receiptMigration.includes("create table if not exists public.fresh_act
 assert.ok(receiptMigration.includes("before update or delete"));
 assert.ok(receiptMigration.includes("append_fresh_action_execution_receipt"));
 assert.ok(receiptMigration.includes("completion receipt requires matching authorization evidence"));
+assert.ok(receiptMigration.includes("authorization receipt requires a matching consumed approval nonce"));
+assert.ok(receiptMigration.includes("n.used_at is not null"));
 assert.ok(receiptMigration.includes("revoke all on public.fresh_action_execution_receipts from public, anon, authenticated, service_role"));
 console.log("Fresh ARA6 persisted preview, exact approval and append-only receipt route contract tests: PASS");
