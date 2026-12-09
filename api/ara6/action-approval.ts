@@ -9,6 +9,7 @@ import { toolRegistry } from "../../src/core/ara6/toolRegistry.js";
 import { validateFreshToolBoundaryInput } from "../../src/core/ara6/freshToolBoundary.mjs";
 import { createFreshUntrustedContextEnvelope } from "../../src/core/ara6/freshTrustPropagation.mjs";
 import { digestFreshActionPayload, hashFreshApprovalNonce, issueFreshActionApproval } from "../../src/core/ara6/freshActionApproval.mjs";
+import { createFreshActionExecutionReceiptEvent } from "../../src/core/ara6/freshActionExecutionReceipt.mjs";
 
 type Body = { operation?: "prepare" | "approve" | "execute"; toolId?: string; action?: string; input?: unknown; requestId?: string; taskId?: string; approval?: Record<string, unknown> };
 const json = (value: unknown, status = 200) => Response.json(value, { status, headers: { "cache-control": "no-store" } });
@@ -148,9 +149,36 @@ export async function POST(req: Request): Promise<Response> {
           });
           return !consumed.error && consumed.data === true;
         },
+        recordAuthorized: async record => {
+          const receipt = await admin.rpc("append_fresh_action_execution_receipt", {
+            p_id: randomUUID(), p_event_type: "authorized", p_user_id: record.userId,
+            p_request_id: record.requestId, p_task_id: record.taskId, p_tool_id: record.toolId,
+            p_action_name: record.action, p_payload_digest: record.payloadDigest, p_nonce_hash: record.nonceHash,
+            p_approval_expires_at: record.expiresAt, p_outcome: "authorized",
+            p_summary: { approvalSource: "explicit-user-confirmation", approvalVersion: 1 },
+          });
+          return !receipt.error && typeof receipt.data === "string";
+        },
+        recordResult: async record => {
+          const event = createFreshActionExecutionReceiptEvent(record.result);
+          const receipt = await admin.rpc("append_fresh_action_execution_receipt", {
+            p_id: event.eventId, p_event_type: "completed", p_user_id: record.userId,
+            p_request_id: record.requestId, p_task_id: record.taskId, p_tool_id: record.toolId,
+            p_action_name: record.action, p_payload_digest: record.payloadDigest, p_nonce_hash: record.nonceHash,
+            p_approval_expires_at: record.expiresAt, p_outcome: event.outcome,
+            p_output_digest: event.outputDigest, p_provider_reference: event.providerReference,
+            p_summary: event.summary,
+          });
+          return !receipt.error && typeof receipt.data === "string";
+        },
       },
     );
-    return json({ ok: result.status === "completed", result }, result.status === "completed" ? 200 : 403);
+    const completionReceiptMissing = result.evidence?.some(item => item.id === "execution-receipt-completion-unrecorded") ?? false;
+    return json({
+      ok: result.status === "completed",
+      receipt: { authorizationRecorded: true, completionRecorded: !completionReceiptMissing },
+      result,
+    }, result.status === "completed" ? 200 : 403);
   } catch (error) {
     return json({ error: error instanceof Error ? error.message : "Fresh approval operation failed." }, 500);
   }
