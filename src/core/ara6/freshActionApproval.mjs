@@ -1,51 +1,10 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
-const MAX_TTL_MS = 5 * 60 * 1000;
-const MAX_PAYLOAD_BYTES = 16 * 1024;
-function canonical(value, depth = 0) {
-  if (depth > 8) throw new Error("Approval payload nesting exceeds the limit.");
-  if (value === null || typeof value === "boolean" || typeof value === "string") return JSON.stringify(value);
-  if (typeof value === "number") { if (!Number.isFinite(value)) throw new Error("Non-finite approval payload number."); return JSON.stringify(value); }
-  if (Array.isArray(value)) return "[" + value.map(item => canonical(item, depth + 1)).join(",") + "]";
-  if (typeof value === "object") {
-    const proto = Object.getPrototypeOf(value);
-    if (proto !== Object.prototype && proto !== null) throw new Error("Approval payload must contain plain JSON objects.");
-    return "{" + Object.keys(value).sort().map(key => JSON.stringify(key) + ":" + canonical(value[key], depth + 1)).join(",") + "}";
-  }
-  throw new Error("Approval payload contains a non-JSON value.");
-}
-function digestAction({ userId, toolId, action, input, requestId, taskId }) {
-  const encoded = canonical({ userId, toolId, action, input: input ?? null, requestId: requestId ?? null, taskId: taskId ?? null });
-  if (Buffer.byteLength(encoded, "utf8") > MAX_PAYLOAD_BYTES) throw new Error("Approval payload exceeds the size limit.");
-  return createHmac("sha256", "fresh-action-payload-v1").update(encoded).digest("hex");
-}
-function requireSecret(secret) {
-  if (typeof secret !== "string" || Buffer.byteLength(secret, "utf8") < 32) throw new Error("Approval signing secret must contain at least 32 bytes.");
-}
-function signatureFor(secret, body) { return createHmac("sha256", secret).update(canonical(body)).digest("hex"); }
-export function issueFreshActionApproval({ secret, userId, toolId, action, input, requestId, taskId, nonce, now = Date.now(), ttlMs = MAX_TTL_MS }) {
-  requireSecret(secret);
-  if (![userId, toolId, action, nonce].every(value => typeof value === "string" && value.trim())) throw new Error("User, tool, action and nonce are required.");
-  if (!Number.isSafeInteger(now) || !Number.isSafeInteger(ttlMs) || ttlMs < 1 || ttlMs > MAX_TTL_MS) throw new Error("Invalid approval time window.");
-  const body = { version: 1, userId, toolId, action, input: input ?? null, requestId: requestId ?? null, taskId: taskId ?? null,
-    payloadDigest: digestAction({ userId, toolId, action, input, requestId, taskId }), nonce, issuedAt: now, expiresAt: now + ttlMs };
-  return { ...body, signature: signatureFor(secret, body) };
-}
-/** consumeNonce MUST be an atomic durable server-side one-time store. Missing store means deny. */
-export async function verifyAndConsumeFreshActionApproval({ secret, approval, expected, now = Date.now(), consumeNonce }) {
-  try {
-    requireSecret(secret);
-    if (!approval || typeof approval !== "object" || typeof consumeNonce !== "function") return { allowed: false, reason: "A durable one-time approval store is required." };
-    const { signature, ...body } = approval;
-    if (body.version !== 1 || !Number.isSafeInteger(body.issuedAt) || !Number.isSafeInteger(body.expiresAt)) return { allowed: false, reason: "Malformed approval record." };
-    if (body.expiresAt <= now || body.expiresAt - body.issuedAt > MAX_TTL_MS || body.issuedAt > now + 30_000) return { allowed: false, reason: "Approval has expired or has an invalid time window." };
-    const expectedSignature = signatureFor(secret, body);
-    const left = Buffer.from(String(signature ?? ""), "hex"), right = Buffer.from(expectedSignature, "hex");
-    if (left.length !== right.length || !timingSafeEqual(left, right)) return { allowed: false, reason: "Approval signature is invalid." };
-    if (body.userId !== expected.userId || body.toolId !== expected.toolId || body.action !== expected.action ||
-      body.requestId !== (expected.requestId ?? null) || body.taskId !== (expected.taskId ?? null) ||
-      body.payloadDigest !== digestAction(expected)) return { allowed: false, reason: "Approval does not match the exact user, tool, action or payload." };
-    const consumed = await consumeNonce({ nonce: body.nonce, userId: body.userId, expiresAt: body.expiresAt });
-    if (consumed !== true) return { allowed: false, reason: "Approval was already used or could not be consumed." };
-    return { allowed: true, userId: body.userId, toolId: body.toolId, action: body.action, payloadDigest: body.payloadDigest };
-  } catch (error) { return { allowed: false, reason: error instanceof Error ? error.message : "Approval verification failed." }; }
-}
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+const MAX_TTL_MS=5*60*1000, MAX_PAYLOAD_BYTES=16*1024;
+function canonical(value,depth=0){if(depth>8)throw new Error("Approval payload nesting exceeds the limit.");if(value===null||typeof value==="boolean"||typeof value==="string")return JSON.stringify(value);if(typeof value==="number"){if(!Number.isFinite(value))throw new Error("Non-finite approval payload number.");return JSON.stringify(value);}if(Array.isArray(value))return "["+value.map(x=>canonical(x,depth+1)).join(",")+"]";if(typeof value==="object"){const p=Object.getPrototypeOf(value);if(p!==Object.prototype&&p!==null)throw new Error("Approval payload must contain plain JSON objects.");return "{"+Object.keys(value).sort().map(k=>JSON.stringify(k)+":"+canonical(value[k],depth+1)).join(",")+"}";}throw new Error("Approval payload contains a non-JSON value.");}
+export function hashFreshApprovalNonce(nonce){if(typeof nonce!=="string"||nonce.length<16)throw new Error("Approval nonce is invalid.");return createHash("sha256").update(nonce,"utf8").digest("hex");}
+function digestAction(x){const s=canonical({userId:x.userId,toolId:x.toolId,action:x.action,input:x.input??null,requestId:x.requestId??null,taskId:x.taskId??null});if(Buffer.byteLength(s,"utf8")>MAX_PAYLOAD_BYTES)throw new Error("Approval payload exceeds the size limit.");return createHash("sha256").update(s).digest("hex");}
+function requireSecret(s){if(typeof s!=="string"||Buffer.byteLength(s,"utf8")<32)throw new Error("Approval signing secret must contain at least 32 bytes.");}
+function signatureFor(secret,body){return createHmac("sha256",secret).update(canonical(body)).digest("hex");}
+export function issueFreshActionApproval({secret,userId,toolId,action,input,requestId,taskId,nonce,now=Date.now(),ttlMs=MAX_TTL_MS}){requireSecret(secret);if(![userId,toolId,action,nonce,requestId,taskId].every(x=>typeof x==="string"&&x.trim()))throw new Error("User, tool, action, request, task and nonce are required.");if(!Number.isSafeInteger(now)||!Number.isSafeInteger(ttlMs)||ttlMs<1||ttlMs>MAX_TTL_MS)throw new Error("Invalid approval time window.");const body={version:1,userId,toolId,action,input:input??null,requestId,taskId,payloadDigest:digestAction({userId,toolId,action,input,requestId,taskId}),nonce,issuedAt:now,expiresAt:now+ttlMs};return {...body,signature:signatureFor(secret,body)};}
+/** consumeNonce MUST atomically consume a durable server-side nonce. Missing store means deny. */
+export async function verifyAndConsumeFreshActionApproval({secret,approval,expected,now=Date.now(),consumeNonce}){try{requireSecret(secret);if(!approval||typeof approval!=="object"||typeof consumeNonce!=="function")return{allowed:false,reason:"A durable one-time approval store is required."};const{signature,...body}=approval;if(body.version!==1||!Number.isSafeInteger(body.issuedAt)||!Number.isSafeInteger(body.expiresAt))return{allowed:false,reason:"Malformed approval record."};if(body.expiresAt<=now||body.expiresAt-body.issuedAt>MAX_TTL_MS||body.issuedAt>now+30000)return{allowed:false,reason:"Approval expired or has an invalid time window."};const sig=signatureFor(secret,body),a=Buffer.from(String(signature??""),"hex"),b=Buffer.from(sig,"hex");if(a.length!==b.length||!timingSafeEqual(a,b))return{allowed:false,reason:"Approval signature is invalid."};if(body.userId!==expected.userId||body.toolId!==expected.toolId||body.action!==expected.action||body.requestId!==expected.requestId||body.taskId!==expected.taskId||body.payloadDigest!==digestAction(expected))return{allowed:false,reason:"Approval does not match the exact user, tool, action, request, task or payload."};if(await consumeNonce({nonceHash:hashFreshApprovalNonce(body.nonce),userId:body.userId,expiresAt:new Date(body.expiresAt).toISOString()})!==true)return{allowed:false,reason:"Approval was already used, expired or could not be consumed."};return{allowed:true,userId:body.userId,toolId:body.toolId,action:body.action,payloadDigest:body.payloadDigest};}catch(e){return{allowed:false,reason:e instanceof Error?e.message:"Approval verification failed."};}}
