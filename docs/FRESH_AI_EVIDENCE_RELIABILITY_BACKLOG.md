@@ -27,6 +27,18 @@ Scores from one surface must not be presented as proof of the other. A retrieval
 - [x] FA-R03: deterministic split assignment keeps exact normalized input/target overlaps together; a dependency-free 5-gram near-duplicate audit fails on cross-split leakage, pins protected test examples to test, and reports explicit source-group overlaps.
 - [x] FA-R04: added a deterministic offline BM25 source-document retrieval baseline over the frozen 224-query / 24-document recall set, reporting Recall@1/5/10, MRR, nDCG@1/5/10, per-query misses, and SHA-256 identities for the evaluation file and corpus. It deliberately does not claim section-level retrieval or answer correctness.
 
+## Retrieval architecture audit (PR #335 head audit)
+
+The application retrieval path was inspected at the current PR head:
+
+- `api/ai/ask.ts` calls `retrieveFreshPlatformKnowledge` for explicit Fresh-platform questions; ordinary chat is excluded.
+- `src/core/fresh-ai/FreshAIPlatformKnowledge.ts` calls the service-role RPC `search_fresh_platform_knowledge(p_query, p_limit)`; its fallback reads up to 200 platform-knowledge rows and uses simple title/content substring overlap.
+- The current RPC is PostgreSQL full-text search over a generated `search_tsv` column (English configuration; title weighted A, content B), with a GIN index. Its v2 rank combines length-normalized `ts_rank_cd`, query-term coverage, title-term coverage and an exact-title bonus. This is not vector/dense retrieval and not a hybrid rank-fusion system.
+- An existing opt-in integration harness, `scripts/test-fresh-knowledge-retrieval.sh`, replays the search migrations against a disposable PostgreSQL database whose name must end in `_test`, then evaluates 428 held-out question/reference pairs with hit@1 and hit@4 floors. It drops/recreates the disposable database's `public` schema; it must never be pointed at production or a shared database. It has not been run as part of this PR audit.
+- The new FA-R04 BM25 script is a separate offline source-document baseline over 224 queries and 24 source documents. Its scores cannot be compared directly with the 428-query PostgreSQL section-retrieval test because the task, gold labels and corpus granularity differ.
+
+Consequently, FA-R05 remains open: first run the existing FTS harness only on a confirmed disposable `*_test` database, then add BM25 and reciprocal-rank-fusion comparisons on the *same* 428-query corpus and labels. Do not promote a hybrid retriever based on cross-dataset score comparisons. The next implementation should keep freshness/provenance metadata in the evidence contract and test stale/superseded/conflicting documents without altering production schema or serving behavior.
+
 ## Backlog and acceptance criteria
 
 | ID | Workstream | Experiment / implementation | Acceptance criteria |
