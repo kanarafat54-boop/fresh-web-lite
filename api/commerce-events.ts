@@ -74,6 +74,12 @@ export async function POST(req:Request):Promise<Response>{
    const r=await db.from("fresh_commerce_usage_events").update({status:event.type==="usage.invoice.paid"?"paid":"settled",amount_minor:event.amountMinor,currency:event.currency}).eq("idempotency_key",event.usageEventId).in("status",event.type==="usage.invoice.paid"?["measured","rated","invoiced"]:["paid"]).select("id").maybeSingle();
    if(r.error)throw r.error;if(!r.data)return json({error:"Usage event not found in an eligible prior state."},404);return json({ok:true,status:event.type==="usage.invoice.paid"?"paid":"settled"});
   }
+  if(event.type==="revenue.reversed"){
+   if(!["commission","creator","bandwidth_contributor"].includes(event.sourceKind)||!validEventId(event.sourceEventId))return json({error:"Revenue source kind and source event ID are required."},400);
+   const table=event.sourceKind==="commission"?"fresh_commission_entries":event.sourceKind==="creator"?"fresh_creator_earnings":"fresh_bandwidth_contributor_earnings";
+   const r=await db.from(table).update({status:"reversed"}).eq("idempotency_key",event.sourceEventId).in("status",["paid","settled"]).select("id").maybeSingle();
+   if(r.error)throw r.error;if(!r.data)return json({error:"No paid or settled revenue event was available to reverse."},404);return json({ok:true,status:"reversed"});
+  }
   if(event.type==="refund.settled"){
    if(!event.refundRequestId||!event.providerRefundId)return json({error:"refundRequestId and providerRefundId are required."},400);
    const r=await db.rpc("settle_fresh_refund",{p_refund_request_id:event.refundRequestId,p_provider_refund_id:event.providerRefundId});
