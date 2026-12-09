@@ -21,5 +21,5 @@ export function calculateFreshBandwidthContributorShare({grossMinor,contributorB
  if(typeof currency!=="string"||!/^[A-Z]{3}$/.test(currency))throw new Error("Currency must be uppercase three-letter code.");
  const gross=BigInt(grossMinor),contributorMinor=Number(gross*BigInt(contributorBps)/10000n),platformMinor=Number(gross*BigInt(platformBps)/10000n),partnerMinor=Number(gross*BigInt(partnerBps)/10000n);
  const remainderMinor=grossMinor-contributorMinor-platformMinor-partnerMinor;
- return{grossMinor,contributorBps,contributorMinor,platformBps,platformMinor,partnerBps,partnerMinor,remainderMinor,currency,balanced:contributorMinor+platformMinor+partnerMinor+remainderMinor===grossMinor,status:"paid"};
+ return{grossMinor,contributorBps,contributorMinor,platformBps,platformMinor,partnerBps,partnerMinor,remainderMinor,currency,balanced:contributorMinor+platformMinor+partnerMinor+remainderMinor===grossMinor,status:"allocated"};
 }
