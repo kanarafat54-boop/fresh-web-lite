@@ -145,13 +145,13 @@ export async function POST(req:Request):Promise<Response>{
    const preview=await db.rpc("consume_fresh_action_preview",{p_request_id:body.requestId,p_task_id:body.taskId,p_user_id:user.id,p_tool_id:"commerce",p_action_name:body.action,p_payload_digest:payloadDigest});
    if(preview.error||preview.data!==true)return json({error:"The exact preview is missing, expired, already approved or does not match this action."},403);
    const nonce=randomBytes(32).toString("hex"),approval=issueFreshActionApproval({secret,userId:user.id,toolId:"commerce",action:body.action,input:body.actionInput,requestId:body.requestId,taskId:body.taskId,nonce});
-   const stored=await db.from("fresh_action_approval_nonces").insert({nonce_hash:hashFreshApprovalNonce(nonce),user_id:user.id,expires_at:new Date(approval.expiresAt).toISOString()});
+   const stored=await db.from("fresh_action_approval_nonces").insert({nonce_hash:hashFreshApprovalNonce(nonce),user_id:user.id,tool_id:"commerce",action_name:body.action,payload_digest:approval.payloadDigest,request_id:body.requestId,task_id:body.taskId,expires_at:new Date(approval.expiresAt).toISOString()});
    if(stored.error)return json({error:"Durable approval store is not available. Apply the reviewed feature-branch migration before enabling commerce writes."},503);
    return json({ok:true,approval,exactAction:{toolId:"commerce",action:body.action,input:body.actionInput,requestId:body.requestId,taskId:body.taskId},expiresAt:new Date(approval.expiresAt).toISOString()});
   }
   if(body.operation==="execute_action"){
    if(!body.action||!MUTATIONS.includes(body.action)||!body.actionInput||typeof body.actionInput!=="object"||Array.isArray(body.actionInput)||!id(body.requestId)||!id(body.taskId)||!body.approval)return json({error:"Action, exact payload, signed approval, requestId and taskId are required."},400);
-   const verified=await verifyAndConsumeFreshActionApproval({secret,approval:body.approval,expected:{userId:user.id,toolId:"commerce",action:body.action,input:body.actionInput,requestId:body.requestId,taskId:body.taskId},consumeNonce:async({nonceHash,userId,expiresAt})=>{const r=await db.rpc("consume_fresh_action_approval_nonce",{p_nonce_hash:nonceHash,p_user_id:userId,p_expires_at:expiresAt});return !r.error&&r.data===true;}});
+   const verified=await verifyAndConsumeFreshActionApproval({secret,approval:body.approval,expected:{userId:user.id,toolId:"commerce",action:body.action,input:body.actionInput,requestId:body.requestId,taskId:body.taskId},consumeNonce:async record=>{const r=await db.rpc("consume_fresh_action_approval_nonce",{p_nonce_hash:record.nonceHash,p_user_id:record.userId,p_tool_id:record.toolId,p_action_name:record.action,p_payload_digest:record.payloadDigest,p_request_id:record.requestId,p_task_id:record.taskId,p_expires_at:record.expiresAt});return !r.error&&r.data===true;}});
    if(!verified.allowed)return json({error:verified.reason??"Approval refused."},403);
    const result=await perform(db,user.id,body.action,body.actionInput);
    return json({ok:true,result},201);
