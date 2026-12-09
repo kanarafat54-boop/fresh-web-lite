@@ -1,0 +1,34 @@
+# Fresh AI action execution receipts
+
+Status: implementation added to PR #335; feature-branch migration only. No production database migration, deployment or merge was performed.
+
+## Purpose
+
+The action-bound approval gate proves that an authenticated user approved a specific tool, action, payload digest, request and task, and that its one-time nonce was consumed. That approval alone does not prove what the handler subsequently did. The receipt ledger adds separate execution evidence.
+
+## Event lifecycle
+
+1. The registry verifies the signed approval and atomically consumes its durable nonce.
+2. Before invoking the side-effect handler, the registry requires the server to append an `authorized` receipt. If this write fails, the handler is not invoked.
+3. After the handler returns a structured result, the registry asks the server to append a `completed` receipt linked to the same user, request, task, tool, action, payload digest and nonce hash.
+4. If the completion event cannot be recorded, the authorization event remains and the API result carries an explicit audit warning. The caller must reconcile the provider effect before retrying.
+
+## Data minimization
+
+The ledger stores the output digest, a bounded allowlisted summary, selected provider reference and outcome. It does not store the raw input payload, raw output, arbitrary error strings, credentials, or full customer records. The summary helper records only selected operational identifiers and numeric/currency fields.
+
+## Database boundary
+
+The feature migration creates a table with RLS enabled and no direct grants, plus a service-role-only append function. A trigger rejects UPDATE and DELETE. The append function checks that a completion event has a matching prior authorization event and enforces one event of each type per request/task.
+
+This is application-level append-only evidence, not a cryptographic hash chain or external timestamp authority. A database owner or privileged migration operator can still alter database objects or bypass ordinary application controls. Stronger tamper evidence would require separately controlled export/anchoring and key management.
+
+## Validation still required
+
+- Run the dedicated receipt test, action approval tests, route contract tests, typecheck and build in CI.
+- Apply the migration only through the normal reviewed database migration process after approval.
+- Exercise a provider sandbox and reconcile receipt references against provider-side transaction state.
+- Test crash windows, timeout ambiguity, duplicate provider callbacks, and a completion-write outage.
+- Confirm retention, privacy and operator access requirements before production use.
+
+A handler returning `completed` is not equivalent to a provider-confirmed payment, settlement or refund. Those states must remain distinct and be reconciled against the provider's authoritative reference.
