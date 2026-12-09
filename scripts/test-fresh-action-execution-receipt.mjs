@@ -9,6 +9,7 @@ const event = createFreshActionExecutionReceiptEvent({
   output: {
     provider: "test-provider",
     providerReference: "pay_ref_123",
+    status: "settled",
     amountMinor: 2500,
     currency: "UGX",
     secret: "must-not-be-recorded",
@@ -17,9 +18,11 @@ const event = createFreshActionExecutionReceiptEvent({
 });
 assert.match(event.outputDigest, /^[a-f0-9]{64}$/);
 assert.equal(event.outcome, "completed");
+assert.equal(event.summary.executionStatus, "completed");
 assert.equal(event.providerReference, "pay_ref_123");
 assert.equal(event.summary.amountMinor, 2500);
 assert.equal(event.summary.currency, "UGX");
+assert.equal(event.summary.providerStatus, "settled");
 assert.equal("secret" in event.summary, false);
 assert.equal("customerEmail" in event.summary, false);
 assert.equal(JSON.stringify(event.summary).includes("private@example.test"), false);
