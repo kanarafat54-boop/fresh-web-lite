@@ -14,12 +14,16 @@ const read = async path => readFile(new URL("../"+path, import.meta.url),"utf8")
 const kernel=await read("src/core/fresh-ai/FreshAIKernel.ts");
 const gateway=await read("src/core/fresh-ai/FreshAIIntelligenceGateway.ts");
 const bridge=await read("src/core/fresh-ai/FreshARA6Bridge.ts");
+const runtime=await read("src/core/ara6/agents/agentRuntime.ts");
 const ask=await read("api/ai/ask.ts");
 const stream=await read("api/ai/stream.ts");
 assert.match(kernel,/markFreshEvidenceUntrusted/);
 assert.match(kernel,/markFreshMemoryUntrusted/);
 assert.match(gateway,/stage:"prompt-context"/);
 assert.match(gateway,/stage:"agent-handoff"/);
+assert.match(gateway,/promptTrustEnvelope\\] as const/);
+assert.match(runtime,/stage: "agent-task-input"/);
+assert.match(runtime,/untrustedInputTrust: "untrusted"/);
 assert.match(bridge,/untrustedContext: context\.untrustedContext/);
 assert.match(ask,/trustStage: "memory-retrieval"/);
 assert.match(ask,/untrusted-memory:/);
