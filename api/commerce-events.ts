@@ -74,10 +74,17 @@ export async function POST(req:Request):Promise<Response>{
    const r=await db.from("fresh_commerce_usage_events").insert({owner_id:event.ownerId,service_kind:event.serviceKind,source_provider:event.provider,source_event_id:event.eventId,quantity:event.quantity,unit:event.unit,currency:null,amount_minor:null,status:"measured",occurred_at:event.occurredAt,idempotency_key:event.eventId,metadata:event.metadata??{}});
    if(r.error&&r.error.code!=="23505")throw r.error;return json({ok:true,recorded:!r.error,kind:event.type,status:"measured"});
   }
+  if(event.type==="revenue.paid"){
+   if(!["commission","creator"].includes(event.sourceKind)||!validEventId(event.sourceEventId)||!validEventId(event.providerPayoutId)||typeof event.paidAt!=="string"||!Number.isFinite(Date.parse(event.paidAt)))return json({error:"Source kind, earning event, provider payout reference and paidAt are required."},400);
+   const table=event.sourceKind==="commission"?"fresh_commission_entries":"fresh_creator_earnings";
+   const r=await db.from(table).update({status:"paid",provider_payout_id:event.providerPayoutId,paid_at:new Date(event.paidAt).toISOString()}).eq("idempotency_key",event.sourceEventId).eq("status","earned").select("id").maybeSingle();
+   if(r.error)throw r.error;if(!r.data)return json({error:"No matching earned revenue event was found; nothing was marked paid."},404);
+   return json({ok:true,kind:event.type,status:"paid"});
+  }
   if(event.type==="revenue.settled"){
    if(!["commission","creator","bandwidth_contributor"].includes(event.sourceKind)||!validEventId(event.sourceEventId))return json({error:"A commission or creator sourceEventId is required."},400);
    const table=event.sourceKind==="commission"?"fresh_commission_entries":event.sourceKind==="creator"?"fresh_creator_earnings":"fresh_bandwidth_contributor_earnings",column="idempotency_key";
-   const r=await db.from(table).update({status:"settled"}).eq(column,event.sourceEventId).in("status",["earned","paid"]).select("id").maybeSingle();
+   const r=await db.from(table).update({status:"settled"}).eq(column,event.sourceEventId).eq("status","paid").select("id").maybeSingle();
    if(r.error)throw r.error;if(!r.data)return json({error:"No matching eligible revenue event was found; nothing was marked settled."},404);
    return json({ok:true,kind:event.type,status:"settled"});
   }
