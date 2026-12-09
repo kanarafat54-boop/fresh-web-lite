@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { randomBytes, randomUUID } from "node:crypto";
 import { createVercelNodeHandler } from "../src/server/vercelNodeAdapter.js";
 import { summarizeFreshEarnings } from "../src/core/revenue/freshCommerceEngine.mjs";
-import { createFreshSubscriptionPlan,createFreshApiUsagePlan,createFreshBandwidthPackage,startFreshSubscription,evaluateFreshPayoutEligibility,buildFreshEarningsReport } from "../src/core/business/freshCommerceEngine.mjs";
+import { createFreshSubscriptionPlan,createFreshApiUsagePlan,createFreshBandwidthPackage,startFreshSubscription,buildFreshEarningsReport } from "../src/core/business/freshCommerceEngine.mjs";
 import { digestFreshActionPayload,hashFreshApprovalNonce,issueFreshActionApproval,verifyAndConsumeFreshActionApproval } from "../src/core/ara6/freshActionApproval.mjs";
 import { createFreshBandwidthNodeConsent } from "../src/core/revenue/freshBandwidthNetwork.mjs";
 type Body={operation?:string;action?:string;actionInput?:Record<string,unknown>;requestId?:string;taskId?:string;approval?:Record<string,unknown>};
@@ -119,23 +119,11 @@ async function perform(db:any,userId:string,action:string,x:Record<string,unknow
    if(r.error)throw r.error;return{refund:r.data,note:"Refund eligibility is recorded for review only. No provider refund was submitted."};
   }
   case "request_payout":{
-   if(!id(x.idempotencyKey)||!Number.isSafeInteger(x.amountMinor)||Number(x.amountMinor)<=0||typeof x.currency!=="string")throw new Error("Positive amount, currency and idempotency key are required.");
+   if(!id(x.idempotencyKey)||!Number.isSafeInteger(x.amountMinor)||Number(x.amountMinor)<=0||typeof x.currency!=="string"||!/^[A-Z]{3}$/.test(x.currency))throw new Error("Positive amount, supported currency and idempotency key are required.");
    const minimum=Number(process.env.FRESH_MINIMUM_PAYOUT_MINOR);if(!Number.isSafeInteger(minimum)||minimum<1)throw new Error("Minimum payout policy is not configured.");
-   const [creator,seller,bandwidth,payouts,verification]=await Promise.all([
-    db.from("fresh_creator_earnings").select("id,net_minor,currency,status").eq("creator_id",userId).in("status",["settled","paid","earned","pending_verification"]),
-    db.from("fresh_commission_entries").select("id,seller_net_minor,currency,status").eq("seller_id",userId).in("status",["settled","paid","earned","pending_payment"]),
-    db.from("fresh_bandwidth_contributor_earnings").select("id,contributor_minor,currency,status").eq("owner_id",userId).in("status",["settled","paid","earned"]),
-    db.from("fresh_payout_requests").select("amount_minor,currency,status").eq("payee_id",userId).in("status",["requested","eligible","held","submitted","paid"]),
-    db.from("fresh_commerce_payout_verifications").select("identity_verified,sanctions_cleared,disputes_open").eq("owner_id",userId).maybeSingle(),
-   ]);
-   if(creator.error)throw creator.error;if(seller.error)throw seller.error;if(bandwidth.error)throw bandwidth.error;if(payouts.error)throw payouts.error;if(verification.error)throw verification.error;
-   const eligibilityRows=[...(creator.data??[]).map((z:any)=>({id:z.id,creatorId:userId,amountMinor:Number(z.net_minor),currency:z.currency,status:z.status,earningVerified:z.status==="earned"})),...(seller.data??[]).map((z:any)=>({id:z.id,creatorId:userId,amountMinor:Number(z.seller_net_minor),currency:z.currency,status:z.status,earningVerified:z.status==="earned"})),...(bandwidth.data??[]).map((z:any)=>({id:z.id,creatorId:userId,amountMinor:Number(z.contributor_minor),currency:z.currency,status:z.status,earningVerified:z.status==="earned"}))];
-   const eligibility=evaluateFreshPayoutEligibility({creatorId:userId,earnings:eligibilityRows,accountVerified:verification.data?.identity_verified===true,complianceClear:verification.data?.sanctions_cleared===true&&verification.data?.disputes_open===false,minimumPayoutMinor:minimum,currency:String(x.currency)});
-   const reservedPayouts=(payouts.data??[]).filter((z:any)=>z.currency===x.currency&&["requested","eligible","held","submitted","paid"].includes(z.status)).reduce((n:number,z:any)=>n+Number(z.amount_minor),0);
-   const availableMinor=Math.max(0,eligibility.amountMinor-reservedPayouts);
-   const status=eligibility.eligible&&Number(x.amountMinor)<=availableMinor?"eligible":"held";
-   const r=await db.from("fresh_payout_requests").insert({payee_id:userId,amount_minor:x.amountMinor,currency:x.currency,status,eligibility_snapshot:{...eligibility,availableMinor,requestedAmountMinor:x.amountMinor,identityVerification:verification.data?.identity_verified===true?"verified":"not_verified",sanctionsScreening:verification.data?.sanctions_cleared===true?"clear":"not_cleared"},idempotency_key:x.idempotencyKey});if(r.error)throw r.error;
-   return{status,eligibility,note:"A payout request is not a payout. It remains held until identity, compliance, ledger and provider settlement checks are connected."};
+   const requested=await db.rpc("request_fresh_payout",{p_payee_id:userId,p_amount_minor:x.amountMinor,p_currency:x.currency,p_minimum_minor:minimum,p_idempotency_key:x.idempotencyKey});
+   if(requested.error)throw requested.error;
+   return{payout:requested.data,note:"Payout eligibility is calculated atomically against verified earned balances and existing reservations. Held or rejected requests are not payouts; only a matching provider settlement confirms payment."};
   }
   default:throw new Error("Unsupported commerce mutation.");
  }
