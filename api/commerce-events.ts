@@ -58,6 +58,16 @@ export async function POST(req:Request):Promise<Response>{
    const r=await db.from("fresh_commerce_usage_events").update({status:event.type==="usage.invoice.paid"?"paid":"settled",amount_minor:event.amountMinor,currency:event.currency}).eq("idempotency_key",event.usageEventId).in("status",event.type==="usage.invoice.paid"?["measured","rated","invoiced"]:["paid"]).select("id").maybeSingle();
    if(r.error)throw r.error;if(!r.data)return json({error:"Usage event not found in an eligible prior state."},404);return json({ok:true,status:event.type==="usage.invoice.paid"?"paid":"settled"});
   }
+  if(event.type==="refund.settled"){
+   if(!event.refundRequestId||!event.providerRefundId)return json({error:"refundRequestId and providerRefundId are required."},400);
+   const r=await db.rpc("settle_fresh_refund",{p_refund_request_id:event.refundRequestId,p_provider_refund_id:event.providerRefundId});
+   if(r.error)throw r.error;return json({ok:true,refund:r.data});
+  }
+  if(event.type==="payout.settled"){
+   if(!event.payoutRequestId||!event.providerPayoutId)return json({error:"payoutRequestId and providerPayoutId are required."},400);
+   const r=await db.rpc("settle_fresh_payout",{p_payout_request_id:event.payoutRequestId,p_provider_payout_id:event.providerPayoutId});
+   if(r.error)throw r.error;return json({ok:true,payout:r.data});
+  }
   if(event.type==="payment.reconciled"){
    if(!event.provider||!event.localReference||!event.providerReference||!Number.isSafeInteger(event.localAmountMinor)||!Number.isSafeInteger(event.providerAmountMinor)||!event.localCurrency||!event.providerCurrency||!event.localStatus||!event.providerStatus)return json({error:"Provider, references, amounts, currencies and statuses are required."},400);
    const result=classifyFreshReconciliation({localReference:event.localReference,providerReference:event.providerReference,localAmountMinor:event.localAmountMinor,providerAmountMinor:event.providerAmountMinor,localCurrency:event.localCurrency,providerCurrency:event.providerCurrency,localStatus:event.localStatus,providerStatus:event.providerStatus});
