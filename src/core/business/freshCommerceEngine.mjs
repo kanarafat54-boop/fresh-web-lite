@@ -156,6 +156,7 @@ export function buildFreshEarningsReport({ invoices = [], payments = [], usage =
     quotedUsageCount: usageStage("quoted").length,
     quotedUsageTotalsByCurrency: totalsByCurrency(usageStage("quoted")),
     measuredUnbilledUsageCount: usageStage("measured_unbilled").length,
+    includedUsageCount: usageStage("included").length,
     measuredUnbilledUsageTotalsByCurrency: totalsByCurrency(usageStage("measured_unbilled")),
     invoicedUsageTotalsByCurrency: totalsByCurrency(usageStage("invoiced")),
     paidUsageTotalsByCurrency: totalsByCurrency(usageStage("paid")),
