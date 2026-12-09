@@ -60,6 +60,8 @@ const report = buildFreshEarningsReport({
   refunds: [confirmedRefund],
 });
 assert.equal(report.paidInvoiceTotalsByCurrency.UGX, 5000);
+const partialReport=buildFreshEarningsReport({invoices:[{...paidInvoice,status:"partially_refunded"}],payments:[],usage:[],earnings:[],refunds:[]});
+assert.equal(partialReport.paidInvoiceTotalsByCurrency.UGX,5000);
 assert.equal(report.settledCashTotalsByCurrency.UGX, 5000);
 assert.equal(report.netSettledCashTotalsByCurrency.UGX, 0);
 assert.equal(report.measuredUnbilledUsageCount, 1);
