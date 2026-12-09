@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { createVercelNodeHandler } from "../src/server/vercelNodeAdapter.js";
-import { calculateFreshCreatorEarning,calculateFreshSellerCommission,classifyFreshReconciliation } from "../src/core/revenue/freshCommerceEngine.mjs";
+import { classifyFreshReconciliation } from "../src/core/revenue/freshCommerceEngine.mjs";
+import { quoteFreshSellerCommission,createFreshCreatorEarning } from "../src/core/business/freshCommerceEngine.mjs";
 import { verifyFreshCommerceEventSignature } from "../src/core/revenue/freshCommerceEventSecurity.mjs";
 import { validateFreshBandwidthRelayUsage, calculateFreshBandwidthContributorShare } from "../src/core/revenue/freshBandwidthNetwork.mjs";
 const json=(v:unknown,s=200)=>Response.json(v,{status:s,headers:{"cache-control":"no-store"}});
@@ -57,17 +58,19 @@ export async function POST(req:Request):Promise<Response>{
    if(!event.sellerId||!event.orderId||!event.paymentReference||!event.buyerId||!Number.isSafeInteger(event.grossMinor)||!Number.isSafeInteger(event.commissionBps)||!event.currency)return json({error:"Seller, buyer, paid payment reference, order, gross amount, commission and currency are required."},400);
    const payment=await db.from("fresh_commerce_payments").select("owner_id,amount_minor,currency,status,provider").eq("provider_payment_id",event.paymentReference).maybeSingle();
    if(payment.error)throw payment.error;if(!payment.data||payment.data.owner_id!==event.buyerId||payment.data.provider!==event.provider||!["paid","settled"].includes(payment.data.status)||Number(payment.data.amount_minor)!==event.grossMinor||payment.data.currency!==event.currency)return json({error:"Marketplace commission requires a matching verified paid payment."},403);
-   const calc=calculateFreshSellerCommission({grossMinor:event.grossMinor,commissionBps:event.commissionBps,currency:event.currency});
-   const r=await db.from("fresh_commission_entries").insert({seller_id:event.sellerId,buyer_id:event.buyerId??null,source_order_id:event.orderId,gross_minor:calc.grossMinor,commission_bps:calc.commissionBps,commission_minor:calc.commissionMinor,currency:calc.currency,status:"paid",idempotency_key:event.eventId});
-   if(r.error&&r.error.code!=="23505")throw r.error;return json({ok:true,recorded:!r.error,kind:event.type,commissionMinor:calc.commissionMinor,currency:calc.currency,status:"paid"});
+   const calc=quoteFreshSellerCommission({grossMinor:event.grossMinor,platformFeeBps:event.commissionBps,sellerId:event.sellerId,orderId:event.orderId,currency:event.currency});
+   const r=await db.from("fresh_commission_entries").insert({seller_id:event.sellerId,buyer_id:event.buyerId??null,source_order_id:event.orderId,gross_minor:calc.grossMinor,commission_bps:calc.platformFeeBps,commission_minor:calc.platformFeeMinor,currency:calc.currency,status:"paid",idempotency_key:event.eventId});
+   if(r.error&&r.error.code!=="23505")throw r.error;return json({ok:true,recorded:!r.error,kind:event.type,commissionMinor:calc.platformFeeMinor,currency:calc.currency,status:"paid"});
   }
   if(event.type==="creator_revenue.paid"){
    if(!event.creatorId||!event.sourceEventId||!event.paymentReference||!event.buyerId||!Number.isSafeInteger(event.grossMinor)||!Number.isSafeInteger(event.platformFeeBps)||!event.currency)return json({error:"Creator, buyer, paid payment reference, source event, gross amount, fee and currency are required."},400);
    const payment=await db.from("fresh_commerce_payments").select("owner_id,amount_minor,currency,status,provider").eq("provider_payment_id",event.paymentReference).maybeSingle();
    if(payment.error)throw payment.error;if(!payment.data||payment.data.owner_id!==event.buyerId||payment.data.provider!==event.provider||!["paid","settled"].includes(payment.data.status)||Number(payment.data.amount_minor)!==event.grossMinor||payment.data.currency!==event.currency)return json({error:"Creator earnings require a matching verified paid payment."},403);
-   const calc=calculateFreshCreatorEarning({grossMinor:event.grossMinor,platformFeeBps:event.platformFeeBps,currency:event.currency});
-   const r=await db.from("fresh_creator_earnings").insert({creator_id:event.creatorId,source_event_id:event.sourceEventId,gross_minor:calc.grossMinor,platform_fee_minor:calc.platformFeeMinor,net_minor:calc.creatorNetMinor,currency:calc.currency,status:"paid",idempotency_key:event.eventId});
-   if(r.error&&r.error.code!=="23505")throw r.error;return json({ok:true,recorded:!r.error,kind:event.type,creatorNetMinor:calc.creatorNetMinor,currency:calc.currency,status:"paid"});
+   const invoice={id:event.paymentReference,userId:event.buyerId,status:"paid",verified:true,amountMinor:event.grossMinor,currency:event.currency};
+   const commission=quoteFreshSellerCommission({grossMinor:event.grossMinor,platformFeeBps:event.platformFeeBps,sellerId:event.creatorId,orderId:event.sourceEventId,currency:event.currency});
+   const earning=createFreshCreatorEarning({id:event.eventId,creatorId:event.creatorId,invoice,commission,createdAt:event.occurredAt??new Date().toISOString()});
+   const r=await db.from("fresh_creator_earnings").insert({creator_id:event.creatorId,source_event_id:event.sourceEventId,gross_minor:event.grossMinor,platform_fee_minor:commission.platformFeeMinor,net_minor:earning.amountMinor,currency:event.currency,status:"paid",idempotency_key:event.eventId});
+   if(r.error&&r.error.code!=="23505")throw r.error;return json({ok:true,recorded:!r.error,kind:event.type,creatorNetMinor:earning.amountMinor,currency:event.currency,status:"paid"});
   }
   if(event.type==="usage.measured"){
    if(!event.ownerId||!event.provider||!["api","bandwidth","storage","connectivity"].includes(event.serviceKind)||!Number.isSafeInteger(event.quantity)||event.quantity<0||typeof event.unit!=="string"||!event.occurredAt)return json({error:"Owner, provider, service kind, quantity, unit and occurredAt are required."},400);
