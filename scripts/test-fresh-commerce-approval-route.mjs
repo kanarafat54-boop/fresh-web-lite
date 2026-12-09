@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+const source = await readFile(new URL("../api/commerce.ts", import.meta.url), "utf8");
+const previewStart = source.indexOf('if(body.operation==="prepare_action")');
+const approveStart = source.indexOf('if(body.operation==="approve_action")');
+const executeStart = source.indexOf('if(body.operation==="execute_action")');
+assert.ok(previewStart >= 0 && approveStart > previewStart && executeStart > approveStart);
+const preview = source.slice(previewStart, approveStart);
+const approve = source.slice(approveStart, executeStart);
+const execute = source.slice(executeStart, source.indexOf('if(body.operation==="list_plans")', executeStart));
+assert.match(preview, /requiresExplicitConfirmation:true/);
+assert.doesNotMatch(preview, /issueFreshActionApproval|fresh_action_approval_nonces/);
+assert.match(approve, /issueFreshActionApproval/);
+assert.match(approve, /fresh_action_approval_nonces/);
+assert.match(execute, /verifyAndConsumeFreshActionApproval/);
+assert.ok(execute.indexOf("verifyAndConsumeFreshActionApproval") < execute.indexOf("perform(db,user.id"));
+assert.match(execute, /consume_fresh_action_approval_nonce/);
+console.log("Fresh commerce approval route contract tests: PASS");
