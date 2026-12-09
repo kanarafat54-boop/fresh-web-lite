@@ -43,20 +43,27 @@ async function perform(db:any,userId:string,action:string,x:Record<string,unknow
    if(r.error)throw r.error;if(!r.data)throw new Error("Subscription not found or cannot be cancelled.");return{subscription:r.data,note:"Cancellation recorded. Any provider billing cancellation must be confirmed separately."};
   }
   case "request_refund":{
-   if(!id(x.paymentReference)||!id(x.idempotencyKey)||!Number.isSafeInteger(x.amountMinor)||Number(x.amountMinor)<=0||typeof x.currency!=="string"||typeof x.reason!=="string"||!x.reason.trim())throw new Error("Payment reference, positive amount, currency, reason and idempotency key are required.");
-   const r=await db.from("fresh_refund_requests").insert({requester_id:userId,payment_reference:x.paymentReference,amount_minor:x.amountMinor,currency:x.currency,reason:x.reason.slice(0,1000),status:"requested",idempotency_key:x.idempotencyKey});if(r.error)throw r.error;
-   return{status:"requested",note:"Request recorded only. No refund was submitted to a payment provider."};
+   if(!id(x.paymentReference)||!id(x.idempotencyKey)||!Number.isSafeInteger(x.amountMinor)||Number(x.amountMinor)<=0||typeof x.currency!=="string"||!/^[A-Z]{3}$/.test(x.currency)||typeof x.reason!=="string"||!x.reason.trim())throw new Error("Payment reference, positive amount, currency, reason and idempotency key are required.");
+   const payment=await db.from("fresh_commerce_payments").select("amount_minor,currency,status,refunded_minor,paid_at").eq("provider_payment_id",x.paymentReference).eq("owner_id",userId).maybeSingle();
+   if(payment.error)throw payment.error;if(!payment.data)throw new Error("No verified payment for this account matches the reference.");
+   if(payment.data.currency!==x.currency)throw new Error("Refund currency does not match the original payment.");
+   const windowDays=Number(process.env.FRESH_REFUND_WINDOW_DAYS);if(!Number.isSafeInteger(windowDays)||windowDays<1)throw new Error("Refund policy window is not configured.");
+   const paidAt=Date.parse(payment.data.paid_at??"");const withinPolicyWindow=Number.isFinite(paidAt)&&Date.now()-paidAt<=windowDays*86400000;
+   const eligibility=evaluateFreshRefund({paidAmountMinor:Number(payment.data.amount_minor),alreadyRefundedMinor:Number(payment.data.refunded_minor),requestedAmountMinor:Number(x.amountMinor),paymentStatus:payment.data.status,withinPolicyWindow,disputeOpen:payment.data.status==="disputed"});
+   const status=eligibility.eligible?"eligible":"requested";
+   const r=await db.from("fresh_refund_requests").insert({requester_id:userId,payment_reference:x.paymentReference,amount_minor:x.amountMinor,currency:x.currency,reason:x.reason.slice(0,1000),status,idempotency_key:x.idempotencyKey,metadata:{eligibility}});
+   if(r.error)throw r.error;return{status,eligibility,note:"Eligibility is only a review result. No refund has been submitted to a provider."};
   }
   case "request_payout":{
    if(!id(x.idempotencyKey)||!Number.isSafeInteger(x.amountMinor)||Number(x.amountMinor)<=0||typeof x.currency!=="string")throw new Error("Positive amount, currency and idempotency key are required.");
    const minimum=Number(process.env.FRESH_MINIMUM_PAYOUT_MINOR);if(!Number.isSafeInteger(minimum)||minimum<1)throw new Error("Minimum payout policy is not configured.");
    const [creator,seller]=await Promise.all([
-    db.from("fresh_creator_earnings").select("net_minor,currency,status").eq("creator_id",userId).in("status",["earned","pending_verification"]),
-    db.from("fresh_commission_entries").select("commission_minor,currency,status").eq("seller_id",userId).in("status",["earned","pending_payment"]),
+    db.from("fresh_creator_earnings").select("net_minor,currency,status").eq("creator_id",userId).in("status",["settled","paid","earned","pending_verification"]),
+    db.from("fresh_commission_entries").select("commission_minor,currency,status").eq("seller_id",userId).in("status",["settled","paid","earned","pending_payment"]),
    ]);
    if(creator.error)throw creator.error;if(seller.error)throw seller.error;
    const rows=[...(creator.data??[]).map((z:any)=>({amount:Number(z.net_minor),currency:z.currency,status:z.status})),...(seller.data??[]).map((z:any)=>({amount:Number(z.commission_minor),currency:z.currency,status:z.status}))].filter(z=>z.currency===x.currency);
-   const balance=rows.filter(z=>z.status==="earned").reduce((n,z)=>n+z.amount,0),pending=rows.filter(z=>z.status!=="earned").reduce((n,z)=>n+z.amount,0);
+   const balance=rows.filter(z=>z.status==="settled").reduce((n,z)=>n+z.amount,0),pending=rows.filter(z=>z.status!=="settled").reduce((n,z)=>n+z.amount,0);
    const eligibility=evaluateFreshPayoutEligibility({balanceMinor:balance,pendingMinor:pending,minimumPayoutMinor:minimum,identityVerified:false,sanctionsCleared:false,currency:String(x.currency)});
    const status=eligibility.eligible&&Number(x.amountMinor)<=eligibility.availableMinor?"eligible":"held";
    const r=await db.from("fresh_payout_requests").insert({payee_id:userId,amount_minor:x.amountMinor,currency:x.currency,status,eligibility_snapshot:{...eligibility,requestedAmountMinor:x.amountMinor,identityVerification:"not_connected",sanctionsScreening:"not_connected"},idempotency_key:x.idempotencyKey});if(r.error)throw r.error;
@@ -88,6 +95,9 @@ export async function POST(req:Request):Promise<Response>{
   }
   if(body.operation==="list_plans"){
    const r=await db.from("fresh_commerce_plans").select("id,plan_kind,name,currency,price_minor,interval_unit,included_requests,included_bytes,active").eq("active",true).order("created_at",{ascending:false}).limit(100);if(r.error)throw r.error;return json({ok:true,plans:r.data??[]});
+  }
+  if(body.operation==="my_subscriptions"){
+   const r=await db.from("fresh_commerce_subscriptions").select("id,plan_id,status,period_start,period_end,created_at,updated_at").eq("owner_id",user.id).order("created_at",{ascending:false}).limit(100);if(r.error)throw r.error;return json({ok:true,subscriptions:r.data??[]});
   }
   if(body.operation==="earnings"){
    const [commissions,creators,usage]=await Promise.all([db.from("fresh_commission_entries").select("commission_minor,currency,status").eq("seller_id",user.id).limit(500),db.from("fresh_creator_earnings").select("net_minor,currency,status").eq("creator_id",user.id).limit(500),db.from("fresh_commerce_usage_events").select("amount_minor,currency,status").eq("owner_id",user.id).limit(500)]);
