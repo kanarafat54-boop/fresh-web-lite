@@ -88,6 +88,10 @@ jobs:
         run: npm run test:fresh-agent-roles
       - name: Fresh AI knowledge grounding
         run: npm run test:fresh-ai-knowledge-grounding
+      - name: Fresh offline retrieval benchmark contract
+        run: npm run test:fresh-retrieval-benchmark
+      - name: Fresh offline retrieval baseline metrics
+        run: npm run eval:fresh-retrieval-baseline
       - name: Fresh AI answer grounding regression
         run: npm run test:fresh-ai-answer-grounding
       - name: Fresh Unified inference contract
