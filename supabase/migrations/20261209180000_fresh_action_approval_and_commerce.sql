@@ -37,12 +37,19 @@ create table if not exists public.fresh_commission_entries (
  id uuid primary key default gen_random_uuid(), seller_id uuid not null references auth.users(id), buyer_id uuid references auth.users(id),
  source_order_id text not null, gross_minor bigint not null check(gross_minor>=0), commission_bps integer not null check(commission_bps between 0 and 10000),
  commission_minor bigint not null check(commission_minor>=0), currency char(3) not null,
- status text not null check(status in ('pending_payment','earned','reversed','paid')), idempotency_key text not null unique, created_at timestamptz not null default now()
+ status text not null check(status in ('pending_payment','earned','reversed','paid','settled')), idempotency_key text not null unique, created_at timestamptz not null default now()
 );
 create table if not exists public.fresh_creator_earnings (
  id uuid primary key default gen_random_uuid(), creator_id uuid not null references auth.users(id), source_event_id text not null,
  gross_minor bigint not null check(gross_minor>=0), platform_fee_minor bigint not null check(platform_fee_minor>=0), net_minor bigint not null check(net_minor>=0),
- currency char(3) not null, status text not null check(status in ('pending_verification','earned','reversed','paid')), idempotency_key text not null unique, created_at timestamptz not null default now()
+ currency char(3) not null, status text not null check(status in ('pending_verification','earned','reversed','paid','settled')), idempotency_key text not null unique, created_at timestamptz not null default now()
+);
+create table if not exists public.fresh_partner_connections (
+ id uuid primary key default gen_random_uuid(), owner_id uuid not null references auth.users(id) on delete restrict,
+ provider text not null, service_kind text not null check(service_kind in ('connectivity','bandwidth','api','storage')),
+ status text not null check(status in ('draft','pending_verification','active','suspended','disabled')),
+ credential_reference text, region_code text, metadata jsonb not null default '{}'::jsonb,
+ created_at timestamptz not null default now(), updated_at timestamptz not null default now(), unique(owner_id,provider,service_kind)
 );
 create table if not exists public.fresh_commerce_usage_events (
  id uuid primary key default gen_random_uuid(), owner_id uuid not null references auth.users(id),
@@ -73,7 +80,7 @@ create index if not exists fresh_usage_owner_time_idx on public.fresh_commerce_u
 create index if not exists fresh_creator_earnings_status_idx on public.fresh_creator_earnings(creator_id,status);
 create index if not exists fresh_commissions_seller_status_idx on public.fresh_commission_entries(seller_id,status);
 do $$ declare t text; begin
- foreach t in array array['fresh_commerce_plans','fresh_commerce_subscriptions','fresh_commission_entries','fresh_creator_earnings','fresh_commerce_usage_events','fresh_payment_reconciliation','fresh_refund_requests','fresh_payout_requests'] loop
+ foreach t in array array['fresh_commerce_plans','fresh_commerce_subscriptions','fresh_commission_entries','fresh_creator_earnings','fresh_partner_connections','fresh_commerce_usage_events','fresh_payment_reconciliation','fresh_refund_requests','fresh_payout_requests'] loop
   execute format('alter table public.%I enable row level security',t);
   execute format('revoke all on public.%I from anon,authenticated,public',t);
   execute format('grant all on public.%I to service_role',t);
