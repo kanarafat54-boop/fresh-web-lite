@@ -1,0 +1,13 @@
+const OPS=["createCheckout","cancelSubscription","createRefund","createPayout","fetchPayment","reconcile"];
+export function createFreshPaymentProviderAdapter({id,baseUrl,token,endpoints,authHeaderName="authorization",authScheme="Bearer",verifyWebhookSignature,fetchImpl=fetch}){
+ if(typeof id!=="string"||!id.trim())throw new Error("Payment provider ID required.");
+ const base=new URL(baseUrl);if(base.protocol!=="https:")throw new Error("Payment provider API must use HTTPS.");
+ if(typeof token!=="string"||token.length<16)throw new Error("Payment provider credential is not configured.");
+ if(!/^[A-Za-z0-9-]{1,64}$/.test(authHeaderName))throw new Error("Invalid provider auth header name.");
+ if(!endpoints||typeof endpoints!=="object")throw new Error("Provider-documented endpoint mappings are required.");
+ const mapped={};for(const op of OPS){const spec=endpoints[op];if(!spec||typeof spec.path!=="string"||!spec.path.startsWith("/")||spec.path.startsWith("//")||!["GET","POST"].includes(spec.method))throw new Error("A documented GET/POST mapping is required for "+op+".");const url=new URL(spec.path,base);if(url.origin!==base.origin)throw new Error("Provider endpoint must stay on the configured HTTPS origin.");mapped[op]=spec;}
+ if(typeof verifyWebhookSignature!=="function")throw new Error("Provider-specific webhook signature verification is required.");
+ async function request(op,payload){const spec=mapped[op],url=new URL(spec.path,base),headers={"content-type":"application/json",[authHeaderName]:authScheme?authScheme+" "+token:token},init={method:spec.method,headers,cache:"no-store",redirect:"error"};if(spec.method==="GET"){for(const[k,v]of Object.entries(payload??{}))if(v!==undefined&&v!==null)url.searchParams.set(k,String(v));}else init.body=JSON.stringify(payload??{});const r=await fetchImpl(url,init);if(!r.ok)throw new Error("Payment provider returned HTTP "+r.status+".");return r.json();}
+ return Object.freeze({id,createCheckout:x=>request("createCheckout",x),cancelSubscription:x=>request("cancelSubscription",x),createRefund:x=>request("createRefund",x),createPayout:x=>request("createPayout",x),fetchPayment:x=>request("fetchPayment",x),reconcile:x=>request("reconcile",x),verifyWebhook:args=>verifyWebhookSignature(args)});
+}
+export function createFreshPaymentProviderRegistry(){const map=new Map();return{register(adapter){if(!adapter||typeof adapter.id!=="string"||map.has(adapter.id))throw new Error("Invalid or duplicate payment adapter.");map.set(adapter.id,adapter);},get(id){return map.get(id)??null;},list(){return[...map.keys()];}};}
