@@ -32,19 +32,7 @@ Fresh AI implication:
 - Treat provider success responses as untrusted until local records reconcile to the same reference and exact amount/currency.
 - Keep "request submitted", "provider accepted", "paid" and "settled" as distinct states.
 
-### 3. Retrieval relevance is not evidential support
-
-A direct LinkedIn discussion with Arpit Kumawat on 9 December emphasised claim-level source alignment, citation precision, evidence coverage, contradiction detection, source reliability and abstention. He also raised LangGraph state management, checkpointing and conditional execution.
-
-Source context: LinkedIn conversation with Arpit Kumawat in the connected account. This is a private inbox discussion, not a public post.
-
-Fresh AI implication:
-- Score each answer claim against its supporting source passages.
-- Separate relevant retrieval from entailment/support.
-- Track citation precision, evidence coverage, contradiction rate, and abstention when evidence is missing.
-- Preserve source identifiers through summarisation and agent hand-offs.
-
-### 4. Dataset usability requires licensing and lineage
+### 3. Dataset usability requires licensing and lineage
 
 A LinkedIn post by Yiga Gilbert discusses the gap between languages appearing in model catalogues and having commercially usable models with traceable lineage.
 
@@ -60,7 +48,7 @@ Fresh AI implication:
 - Include spontaneous speech, accents, code-switching and atypical speech in evaluation where lawful and consented.
 - Do not ingest a corpus merely because it is downloadable.
 
-### 5. Evaluation must include edge cases and regressions
+### 4. Evaluation must include edge cases and regressions
 
 A LinkedIn post by Ashish Kumar recommends automated evaluation gates and a maintained golden dataset rather than manual spot checks alone.
 
