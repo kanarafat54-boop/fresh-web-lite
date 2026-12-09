@@ -51,6 +51,7 @@ toolRegistry.register({
   description: "Verifies direct registry calls cannot bypass the trusted approval gate",
   version: "1",
   enabled: true,
+  executionMode: "live",
   policy: { requiresApproval: true, sideEffect: true },
   inputPolicy: { allowedInputKeys: [], allowStringInput: false, maxBytes: 1024 },
   handler: async () => { sideEffectHandlerCalls += 1; return { changed: true }; },
