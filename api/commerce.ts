@@ -1,7 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
 import { randomBytes, randomUUID } from "node:crypto";
 import { createVercelNodeHandler } from "../src/server/vercelNodeAdapter.js";
-import { createFreshSubscriptionPlan,createFreshApiUsagePlan,createFreshBandwidthPackage,startFreshSubscription,evaluateFreshPayoutEligibility,summarizeFreshEarnings } from "../src/core/revenue/freshCommerceEngine.mjs";
+import { summarizeFreshEarnings } from "../src/core/revenue/freshCommerceEngine.mjs";
+import { createFreshSubscriptionPlan,createFreshApiUsagePlan,createFreshBandwidthPackage,startFreshSubscription,evaluateFreshPayoutEligibility } from "../src/core/business/freshCommerceEngine.mjs";
 import { hashFreshApprovalNonce,issueFreshActionApproval,verifyAndConsumeFreshActionApproval } from "../src/core/ara6/freshActionApproval.mjs";
 import { createFreshBandwidthNodeConsent } from "../src/core/revenue/freshBandwidthNetwork.mjs";
 type Body={operation?:string;action?:string;actionInput?:Record<string,unknown>;requestId?:string;taskId?:string;approval?:Record<string,unknown>};
@@ -26,10 +27,15 @@ async function perform(db:any,userId:string,action:string,x:Record<string,unknow
   case "create_plan":{
    if(!["subscription","api_usage","bandwidth"].includes(String(x.planKind)))throw new Error("Unsupported plan kind.");
    const planId=randomUUID();let plan:any;
-   if(x.planKind==="subscription")plan=createFreshSubscriptionPlan({id:planId,name:x.name,currency:x.currency,priceMinor:x.priceMinor,intervalUnit:x.intervalUnit,includedRequests:x.includedRequests,includedBytes:x.includedBytes});
-   else if(x.planKind==="api_usage")plan=createFreshApiUsagePlan({id:planId,name:x.name,currency:x.currency,priceMinorPer1000Requests:x.priceMinorPer1000Requests,includedRequests:x.includedRequests});
-   else plan=createFreshBandwidthPackage({id:planId,name:x.name,currency:x.currency,priceMinor:x.priceMinor,includedBytes:x.includedBytes,validityDays:x.validityDays,serviceKind:x.serviceKind});
-   const row={owner_id:userId,plan_kind:x.planKind,name:plan.name,currency:plan.currency,price_minor:x.planKind==="api_usage"?plan.priceMinorPer1000Requests:plan.priceMinor,interval_unit:plan.intervalUnit??null,included_requests:plan.includedRequests??0,included_bytes:plan.includedBytes??0,active:false,metadata:{validityDays:plan.validityDays??null,serviceKind:plan.serviceKind??null,pricingModel:x.planKind==="api_usage"?"per_1000_requests":"fixed_allowance"}};
+   if(x.planKind==="subscription")plan=createFreshSubscriptionPlan({id:planId,name:x.name,currency:x.currency,amountMinor:x.priceMinor,interval:x.intervalUnit,entitlements:Array.isArray(x.entitlements)?x.entitlements:["subscription"],active:false});
+   else if(x.planKind==="api_usage"){
+    if(!["day","week","month","year"].includes(String(x.intervalUnit)))throw new Error("API usage plans require an explicit billing interval.");
+    plan=createFreshApiUsagePlan({id:planId,name:x.name,currency:x.currency,priceMinorPer1000Requests:x.priceMinorPer1000Requests,includedRequests:x.includedRequests??0,includedBytes:x.includedBytes??0,priceMinorPerGiB:x.priceMinorPerGiB??0,active:false});
+   }else{
+    const product=x.product??(x.serviceKind==="connectivity"?"partner_connectivity":x.serviceKind==="storage"?"storage_egress":"cloud_egress");
+    plan=createFreshBandwidthPackage({id:planId,name:x.name,currency:x.currency,priceMinor:x.priceMinor,includedBytes:x.includedBytes,validityDays:x.validityDays,product,partnerId:x.partnerId??null,region:x.region??x.regionCode,active:false});
+   }
+   const row={owner_id:userId,plan_kind:x.planKind,name:plan.name,currency:plan.currency,price_minor:x.planKind==="subscription"?plan.amountMinor:x.planKind==="api_usage"?plan.priceMinorPer1000Requests:plan.priceMinor,interval_unit:x.planKind==="subscription"?plan.interval:x.planKind==="api_usage"?x.intervalUnit:null,included_requests:plan.includedRequests??0,included_bytes:plan.includedBytes??0,active:false,metadata:{entitlements:plan.entitlements??[],validityDays:plan.validityDays??null,product:plan.product??null,partnerId:plan.partnerId??null,region:plan.region??null,priceMinorPerGiB:plan.priceMinorPerGiB??x.priceMinorPerGiB??0,pricingModel:x.planKind==="api_usage"?"per_1000_requests":"fixed_allowance"}};
    const r=await db.from("fresh_commerce_plans").insert(row).select("id,plan_kind,name,currency,price_minor,interval_unit,included_requests,included_bytes,active").single();if(r.error)throw r.error;
    return{plan:r.data,status:"draft",note:"Draft only. Publishing and collecting payments require a separate owner-authorized action."};
   }
@@ -41,11 +47,17 @@ async function perform(db:any,userId:string,action:string,x:Record<string,unknow
   case "subscribe":case "purchase_bandwidth":{
    if(!id(x.planId)||!id(x.idempotencyKey))throw new Error("planId and a strong idempotencyKey are required.");
    const found=await db.from("fresh_commerce_plans").select("id,plan_kind,price_minor,currency,interval_unit,active").eq("id",x.planId).eq("active",true).maybeSingle();if(found.error)throw found.error;if(!found.data)throw new Error("Plan is unavailable or unpublished.");
-   if(action==="subscribe"&&found.data.plan_kind!=="subscription")throw new Error("Selected plan is not a subscription.");
+   if(action==="subscribe"&&!["subscription","api_usage"].includes(found.data.plan_kind))throw new Error("Selected plan is not a subscription or API usage plan.");
    if(action==="purchase_bandwidth"&&found.data.plan_kind!=="bandwidth")throw new Error("Selected plan is not a bandwidth package.");
-   const plan={id:found.data.id,status:"active",priceMinor:Number(found.data.price_minor),currency:found.data.currency,intervalUnit:found.data.interval_unit};
-   const draft=startFreshSubscription({userId,plan,idempotencyKey:String(x.idempotencyKey)});
-   const r=await db.from("fresh_commerce_subscriptions").insert({owner_id:userId,plan_id:plan.id,status:"pending_payment",idempotency_key:x.idempotencyKey});if(r.error&&r.error.code!=="23505")throw r.error;
+   let draft:any;
+   if(action==="subscribe"){
+    const metadata=(found.data as any).metadata??{};
+    const plan={id:found.data.id,amountMinor:Number(found.data.price_minor),currency:found.data.currency,interval:found.data.interval_unit??metadata.intervalUnit,active:true,entitlements:metadata.entitlements??[]};
+    draft=startFreshSubscription({id:randomUUID(),userId,plan});
+   }else{
+    draft={id:randomUUID(),userId,planId:found.data.id,amountMinor:Number(found.data.price_minor),currency:found.data.currency,status:"pending_payment",paymentStatus:"unpaid",product:(found.data as any).metadata?.product??"cloud_egress"};
+   }
+   const r=await db.from("fresh_commerce_subscriptions").insert({id:draft.id,owner_id:userId,plan_id:found.data.id,status:"pending_payment",idempotency_key:x.idempotencyKey});if(r.error&&r.error.code!=="23505")throw r.error;
    return{subscription:draft,note:"Payment has not been collected; status remains pending_payment until a verified provider event."};
   }
   case "purchase_api_plan":{
@@ -77,17 +89,18 @@ async function perform(db:any,userId:string,action:string,x:Record<string,unknow
    if(!id(x.idempotencyKey)||!Number.isSafeInteger(x.amountMinor)||Number(x.amountMinor)<=0||typeof x.currency!=="string")throw new Error("Positive amount, currency and idempotency key are required.");
    const minimum=Number(process.env.FRESH_MINIMUM_PAYOUT_MINOR);if(!Number.isSafeInteger(minimum)||minimum<1)throw new Error("Minimum payout policy is not configured.");
    const [creator,seller,bandwidth,payouts]=await Promise.all([
-    db.from("fresh_creator_earnings").select("net_minor,currency,status").eq("creator_id",userId).in("status",["settled","paid","earned","pending_verification"]),
-    db.from("fresh_commission_entries").select("commission_minor,currency,status").eq("seller_id",userId).in("status",["settled","paid","earned","pending_payment"]),
-    db.from("fresh_bandwidth_contributor_earnings").select("contributor_minor,currency,status").eq("owner_id",userId).in("status",["settled","paid"]),
+    db.from("fresh_creator_earnings").select("id,net_minor,currency,status").eq("creator_id",userId).in("status",["settled","paid","earned","pending_verification"]),
+    db.from("fresh_commission_entries").select("id,commission_minor,currency,status").eq("seller_id",userId).in("status",["settled","paid","earned","pending_payment"]),
+    db.from("fresh_bandwidth_contributor_earnings").select("id,contributor_minor,currency,status").eq("owner_id",userId).in("status",["settled","paid"]),
     db.from("fresh_payout_requests").select("amount_minor,currency,status").eq("payee_id",userId).in("status",["requested","eligible","held","submitted","paid"]),
    ]);
    if(creator.error)throw creator.error;if(seller.error)throw seller.error;if(bandwidth.error)throw bandwidth.error;if(payouts.error)throw payouts.error;
-   const rows=[...(creator.data??[]).map((z:any)=>({amount:Number(z.net_minor),currency:z.currency,status:z.status})),...(seller.data??[]).map((z:any)=>({amount:Number(z.commission_minor),currency:z.currency,status:z.status})),...(bandwidth.data??[]).map((z:any)=>({amount:Number(z.contributor_minor),currency:z.currency,status:z.status}))].filter(z=>z.currency===x.currency);
-   const balance=rows.filter(z=>z.status==="settled").reduce((n,z)=>n+z.amount,0),pendingEarnings=rows.filter(z=>z.status!=="settled").reduce((n,z)=>n+z.amount,0),reservedPayouts=(payouts.data??[]).filter((z:any)=>z.currency===x.currency).reduce((n:number,z:any)=>n+Number(z.amount_minor),0),pending=pendingEarnings+reservedPayouts;
-   const eligibility=evaluateFreshPayoutEligibility({balanceMinor:balance,pendingMinor:pending,minimumPayoutMinor:minimum,identityVerified:false,sanctionsCleared:false,currency:String(x.currency)});
-   const status=eligibility.eligible&&Number(x.amountMinor)<=eligibility.availableMinor?"eligible":"held";
-   const r=await db.from("fresh_payout_requests").insert({payee_id:userId,amount_minor:x.amountMinor,currency:x.currency,status,eligibility_snapshot:{...eligibility,requestedAmountMinor:x.amountMinor,identityVerification:"not_connected",sanctionsScreening:"not_connected"},idempotency_key:x.idempotencyKey});if(r.error)throw r.error;
+   const eligibilityRows=[...(creator.data??[]).map((z:any)=>({id:z.id,creatorId:userId,amountMinor:Number(z.net_minor),currency:z.currency,status:z.status,settlementVerified:z.status==="settled"})),...(seller.data??[]).map((z:any)=>({id:z.id,creatorId:userId,amountMinor:Number(z.commission_minor),currency:z.currency,status:z.status,settlementVerified:z.status==="settled"})),...(bandwidth.data??[]).map((z:any)=>({id:z.id,creatorId:userId,amountMinor:Number(z.contributor_minor),currency:z.currency,status:z.status,settlementVerified:z.status==="settled"}))];
+   const eligibility=evaluateFreshPayoutEligibility({creatorId:userId,earnings:eligibilityRows,accountVerified:false,complianceClear:false,minimumPayoutMinor:minimum,currency:String(x.currency)});
+   const reservedPayouts=(payouts.data??[]).filter((z:any)=>z.currency===x.currency&&["requested","eligible","held","submitted","paid"].includes(z.status)).reduce((n:number,z:any)=>n+Number(z.amount_minor),0);
+   const availableMinor=Math.max(0,eligibility.amountMinor-reservedPayouts);
+   const status=eligibility.eligible&&Number(x.amountMinor)<=availableMinor?"eligible":"held";
+   const r=await db.from("fresh_payout_requests").insert({payee_id:userId,amount_minor:x.amountMinor,currency:x.currency,status,eligibility_snapshot:{...eligibility,availableMinor,requestedAmountMinor:x.amountMinor,identityVerification:"not_connected",sanctionsScreening:"not_connected"},idempotency_key:x.idempotencyKey});if(r.error)throw r.error;
    return{status,eligibility,note:"A payout request is not a payout. It remains held until identity, compliance, ledger and provider settlement checks are connected."};
   }
   default:throw new Error("Unsupported commerce mutation.");
