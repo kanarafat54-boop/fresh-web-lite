@@ -88,7 +88,7 @@ class ToolRegistry {
       kind: "audit",
       summary: "A durable authorization receipt was appended after exact approval verification and one-time nonce consumption.",
     };
-    const result = { ...executed, evidence: [...(executed.evidence ?? []), authorizedEvidence] };
+    const result = { ...executed, evidence: [...(executed.evidence ?? []), authorizedEvidence, ...(executed.status === "reconciliation-required" ? [{ id: "provider-reconciliation-required", kind: "safety-warning", summary: "The side-effect outcome is ambiguous. Do not retry or infer failure until the provider is queried using its authoritative reference or idempotency key." }] : [])] };
     let completionRecorded = false;
     try { completionRecorded = await approval.recordResult({ ...receiptRecord, result }); } catch { completionRecorded = false; }
     if (!completionRecorded) return {
@@ -150,12 +150,12 @@ class ToolRegistry {
         } finally { clearTimeout(timeout); context.signal?.removeEventListener("abort", forwardAbort); }
       } catch (error) {
         lastError = error;
-        if (context.signal?.aborted) return finish({ status: "failed", toolId, agentId: context.agentId, error: "Execution cancelled.", retryable: false });
+        if (context.signal?.aborted) return finish({ status: tool.policy?.sideEffect === true ? "reconciliation-required" : "failed", toolId, agentId: context.agentId, error: tool.policy?.sideEffect === true ? "Execution was cancelled after the side-effect handler started. Provider outcome is unknown; reconcile authoritative provider state before any retry." : "Execution cancelled.", retryable: false });
         if (attempt < maxRetries) await sleep(Math.min(1000 * 2 ** attempt, 4000), context.signal);
       }
     }
     const message = lastError instanceof Error ? lastError.message : "Tool execution failed.";
-    return finish({ status: /timed out/i.test(message) ? "timed-out" : "failed", toolId, agentId: context.agentId, error: message, retryable: !/timed out/i.test(message) && maxRetries > 0 });
+    return finish({ status: tool.policy?.sideEffect === true && /timed out/i.test(message) ? "reconciliation-required" : /timed out/i.test(message) ? "timed-out" : "failed", toolId, agentId: context.agentId, error: tool.policy?.sideEffect === true && /timed out/i.test(message) ? "The side-effect handler timed out after invocation. Its remote effect may still have completed; reconcile authoritative provider state before any retry." : message, retryable: false });
   }
 }
 
