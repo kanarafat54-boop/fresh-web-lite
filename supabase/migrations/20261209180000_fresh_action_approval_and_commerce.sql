@@ -299,7 +299,7 @@ begin
  end if;
  if not exists(select 1 from public.fresh_commerce_subscriptions s
    where s.owner_id=p_owner_id and s.plan_id=p_plan_id and s.status='active'
-   and (s.current_period_end is null or s.current_period_end>now())) then
+   and (coalesce(s.current_period_end,s.period_end) is null or coalesce(s.current_period_end,s.period_end)>now())) then
   raise exception 'An active paid subscription for this usage plan is required';
  end if;
  -- Preserve the included allowance across multiple incremental invoices in the same period.
