@@ -21,7 +21,7 @@ Scores from one surface must not be presented as proof of the other. A retrieval
 - [x] Validator records registry identity and evidence eligibility/reasons in quarantine output.
 - [x] Candidate hashes use stable object-key ordering.
 - [x] Passing evidence still cannot authorize training, serving, or promotion.
-- [x] CI runs trusted-source registry, learning-evidence quarantine, knowledge-ledger, and training-mix label-integrity tests.\n- [x] FA-R01: training-mix preparation preserves distinct targets for the same normalized input, groups connected input/target overlaps into one split, skips only byte-equivalent duplicate IDs with an explicit manifest record, and fails closed on conflicting duplicate IDs.
+- [x] CI runs trusted-source registry, learning-evidence quarantine, knowledge-ledger, and training-mix label-integrity tests.\n- [x] FA-R01: training-mix preparation preserves distinct targets for the same normalized input, groups connected input/target overlaps into one split, reports multi-label input/example counts, skips only byte-equivalent duplicate IDs with an explicit manifest record, and fails closed on conflicting duplicate IDs.
 
 ## Backlog and acceptance criteria
 
