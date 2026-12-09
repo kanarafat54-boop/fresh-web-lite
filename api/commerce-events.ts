@@ -51,18 +51,26 @@ export async function POST(req:Request):Promise<Response>{
    const subscription=await db.from("fresh_commerce_subscriptions").select("id,owner_id,plan_id,invoice_id,status").eq("id",event.subscriptionId).eq("status","pending_payment").maybeSingle();
    if(subscription.error)throw subscription.error;if(!subscription.data||!subscription.data.invoice_id)return json({error:"Pending subscription with an issued invoice not found."},404);
    const [plan,payment,invoice]=await Promise.all([
-    db.from("fresh_commerce_plans").select("price_minor,currency,interval_unit,metadata").eq("id",subscription.data.plan_id).maybeSingle(),
+    db.from("fresh_commerce_plans").select("plan_kind,price_minor,currency,interval_unit,metadata").eq("id",subscription.data.plan_id).maybeSingle(),
     db.from("fresh_commerce_payments").select("id,invoice_id,amount_minor,currency,status,verified,owner_id,provider,settled_at").eq("provider_payment_id",event.providerPaymentId).maybeSingle(),
     db.from("fresh_commerce_invoices").select("id,buyer_id,amount_minor,currency,status,verified").eq("id",subscription.data.invoice_id).maybeSingle()
    ]);
    if(plan.error)throw plan.error;if(payment.error)throw payment.error;if(invoice.error)throw invoice.error;
    if(!plan.data||!payment.data||!invoice.data||payment.data.owner_id!==subscription.data.owner_id||payment.data.provider!==event.provider||payment.data.invoice_id!==invoice.data.id||payment.data.status!=="settled"||payment.data.verified!==true)return json({error:"Subscription activation requires a matching verified settled payment and invoice."},403);
    const metadata=(plan.data as any).metadata??{};
-   const activation=activateFreshSubscription(
-    {id:subscription.data.id,userId:subscription.data.owner_id,amountMinor:Number(plan.data.price_minor),currency:plan.data.currency,interval:plan.data.interval_unit??metadata.intervalUnit,status:"pending_payment"},
-    {id:invoice.data.id,userId:invoice.data.buyer_id,amountMinor:Number(invoice.data.amount_minor),currency:invoice.data.currency,status:invoice.data.status,verified:invoice.data.verified},
-    {id:payment.data.id,invoiceId:payment.data.invoice_id,amountMinor:Number(payment.data.amount_minor),currency:payment.data.currency,status:payment.data.status,verified:payment.data.verified,settledAt:payment.data.settled_at}
-   );
+   let activation:any;
+   if(plan.data.plan_kind==="bandwidth"){
+    const days=Number(metadata.validityDays);if(!Number.isSafeInteger(days)||days<1)return json({error:"Bandwidth package validity is missing or invalid."},403);
+    const start=new Date(payment.data.settled_at);if(!Number.isFinite(start.getTime()))return json({error:"Payment settlement timestamp is invalid."},403);
+    const end=new Date(start);end.setUTCDate(end.getUTCDate()+days);
+    activation={currentPeriodStart:start.toISOString(),currentPeriodEnd:end.toISOString()};
+   }else{
+    activation=activateFreshSubscription(
+     {id:subscription.data.id,userId:subscription.data.owner_id,amountMinor:Number(plan.data.price_minor),currency:plan.data.currency,interval:plan.data.interval_unit??metadata.intervalUnit,status:"pending_payment"},
+     {id:invoice.data.id,userId:invoice.data.buyer_id,amountMinor:Number(invoice.data.amount_minor),currency:invoice.data.currency,status:invoice.data.status,verified:invoice.data.verified},
+     {id:payment.data.id,invoiceId:payment.data.invoice_id,amountMinor:Number(payment.data.amount_minor),currency:payment.data.currency,status:payment.data.status,verified:payment.data.verified,settledAt:payment.data.settled_at}
+    );
+   }
    const r=await db.from("fresh_commerce_subscriptions").update({status:"active",period_start:activation.currentPeriodStart,period_end:activation.currentPeriodEnd,last_paid_invoice_id:invoice.data.id,provider_subscription_id:event.providerSubscriptionId??null,updated_at:new Date().toISOString()}).eq("id",event.subscriptionId).eq("status","pending_payment").select("id").maybeSingle();
    if(r.error)throw r.error;if(!r.data)return json({error:"Subscription state changed before activation."},409);return json({ok:true,status:"active",periodStart:activation.currentPeriodStart,periodEnd:activation.currentPeriodEnd});
   }
