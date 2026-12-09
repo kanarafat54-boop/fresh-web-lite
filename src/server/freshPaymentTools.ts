@@ -129,9 +129,9 @@ export function registerFreshPaymentTools() {
           const payout = await db.from("fresh_payout_requests").select("id,payee_id,amount_minor,currency,status").eq("id", payoutRequestId).eq("payee_id", userId).maybeSingle();
           if (payout.error) throw payout.error;
           if (!payout.data || payout.data.status !== "eligible") throw new Error("Only an eligible payout request can be submitted.");
-          const verification = await db.from("fresh_commerce_payout_verifications").select("identity_verified,sanctions_cleared,disputes_open").eq("owner_id", userId).maybeSingle();
+          const verification = await db.from("fresh_commerce_payout_verifications").select("identity_verified,sanctions_cleared,disputes_open,verification_source,reviewed_at").eq("owner_id", userId).maybeSingle();
           if (verification.error) throw verification.error;
-          if (!verification.data || verification.data.identity_verified !== true || verification.data.sanctions_cleared !== true || verification.data.disputes_open !== false) {
+          if (!verification.data || verification.data.identity_verified !== true || verification.data.sanctions_cleared !== true || verification.data.disputes_open !== false || !verification.data.verification_source || !verification.data.reviewed_at) {
             throw new Error("Verified identity, clear sanctions screening and no open disputes are required.");
           }
           const result = await adapter.createPayout({ payeeId: userId, amountMinor: Number(payout.data.amount_minor), currency: payout.data.currency, idempotencyKey }, { signal });
