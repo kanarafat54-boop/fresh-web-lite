@@ -106,7 +106,7 @@ begin
 
  if p_event_type='invoice.paid' then
   if v_invoice.status='issued' and v_payment.status='pending' then
-   update public.fresh_commerce_payments set status='paid',verified=true,paid_at=coalesce(p_external_reference::timestamptz,now())
+   update public.fresh_commerce_payments set status='paid',verified=true,paid_at=coalesce(paid_at,now())
     where id=v_payment.id;
    update public.fresh_commerce_invoices set status='paid',verified=true,paid_at=now(),updated_at=now()
     where id=v_invoice.id;
