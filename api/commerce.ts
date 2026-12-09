@@ -41,7 +41,7 @@ async function perform(db:any,userId:string,action:string,x:Record<string,unknow
   }
   case "publish_plan":{
    if(!id(x.planId))throw new Error("Plan ID is required.");
-   const r=await db.from("fresh_commerce_plans").update({active:true,updated_at:new Date().toISOString()}).eq("id",x.planId).eq("owner_id",userId).eq("active",false).select("id,plan_kind,name,currency,price_minor,active").maybeSingle();
+   const r=await db.from("fresh_commerce_plans").update({active:true,status:"active",updated_at:new Date().toISOString()}).eq("id",x.planId).eq("owner_id",userId).eq("active",false).select("id,plan_kind,name,currency,price_minor,active").maybeSingle();
    if(r.error)throw r.error;if(!r.data)throw new Error("Draft plan not found or not owned by this account.");return{plan:r.data,note:"Plan is now published. No payment provider or fulfilment partner is implied."};
   }
   case "subscribe":case "purchase_bandwidth":{
