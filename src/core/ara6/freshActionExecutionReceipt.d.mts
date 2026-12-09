@@ -1,6 +1,6 @@
 export type FreshActionExecutionReceiptEvent = {
   eventId: string;
-  outcome: "completed" | "rejected" | "unavailable" | "failed" | "timed-out" | string;
+  outcome: "completed" | "rejected" | "unavailable" | "failed" | "timed-out" | "reconciliation-required" | string;
   outputDigest: string;
   providerReference: string | null;
   summary: Record<string, unknown>;
