@@ -75,6 +75,71 @@ create table if not exists public.fresh_commerce_payouts (
  status text not null check(status in ('held','eligible','requested','processing','paid','settled','failed')),idempotency_key text not null,
  eligibility jsonb not null default '{}'::jsonb,provider_reference text,created_at timestamptz not null default now(),unique(owner_id,idempotency_key)
 );
+create table if not exists public.fresh_commerce_provider_events (
+ provider_event_id text primary key,owner_id uuid references auth.users(id) on delete set null,event_id text not null,
+ provider_id text not null,event_type text not null,raw_digest text not null check(raw_digest ~ '^[a-f0-9]{64}$'),
+ status text not null default 'received' check(status in ('received','processed','review_required')),created_at timestamptz not null default now()
+);
+create or replace function public.fresh_process_commerce_webhook(
+ p_provider_event_id text,p_provider_id text,p_event_type text,p_event_id text,p_amount_minor bigint,
+ p_currency text,p_external_reference text,p_refund_id uuid,p_raw_digest text
+) returns jsonb language plpgsql security definer set search_path=public,pg_temp as $fresh_webhook$
+declare v_event public.fresh_commerce_events%rowtype; v_refund public.fresh_commerce_refunds%rowtype; v_owner uuid; v_count integer;
+begin
+ select * into v_event from public.fresh_commerce_events where event_id=p_event_id for update;
+ if found then v_owner:=v_event.owner_id; end if;
+ insert into public.fresh_commerce_provider_events(provider_event_id,owner_id,event_id,provider_id,event_type,raw_digest,status)
+ values(p_provider_event_id,v_owner,p_event_id,p_provider_id,p_event_type,p_raw_digest,'received')
+ on conflict(provider_event_id) do nothing;
+ get diagnostics v_count=row_count;
+ if v_count=0 then return jsonb_build_object('status','duplicate'); end if;
+ if v_owner is null then
+  update public.fresh_commerce_provider_events set status='review_required' where provider_event_id=p_provider_event_id;
+  return jsonb_build_object('status','review_required','reason','local commerce event was not found');
+ end if;
+ if p_currency is distinct from v_event.currency then
+  insert into public.fresh_commerce_reconciliation(owner_id,event_id,provider_reference,local_reference,status,local_amount_minor,provider_amount_minor,currency,details)
+  values(v_owner,p_event_id,p_external_reference,v_event.external_reference,'currency_mismatch',v_event.amount_minor,p_amount_minor,p_currency,jsonb_build_object('providerEventId',p_provider_event_id));
+  update public.fresh_commerce_provider_events set status='review_required' where provider_event_id=p_provider_event_id;
+  return jsonb_build_object('status','review_required','reason','currency mismatch');
+ end if;
+ if p_amount_minor is distinct from v_event.amount_minor and p_event_type<>'refund.completed' then
+  insert into public.fresh_commerce_reconciliation(owner_id,event_id,provider_reference,local_reference,status,local_amount_minor,provider_amount_minor,currency,details)
+  values(v_owner,p_event_id,p_external_reference,v_event.external_reference,'amount_mismatch',v_event.amount_minor,p_amount_minor,p_currency,jsonb_build_object('providerEventId',p_provider_event_id));
+  update public.fresh_commerce_provider_events set status='review_required' where provider_event_id=p_provider_event_id;
+  return jsonb_build_object('status','review_required','reason','amount mismatch');
+ end if;
+ if p_event_type='invoice.paid' then
+  if v_event.status in ('quoted','invoiced') then update public.fresh_commerce_events set status='paid',external_reference=p_external_reference where event_id=p_event_id;
+  elsif v_event.status not in ('paid','settled') then
+   update public.fresh_commerce_provider_events set status='review_required' where provider_event_id=p_provider_event_id;
+   return jsonb_build_object('status','review_required','reason','invalid paid transition');
+  end if;
+ elsif p_event_type='settlement.completed' then
+  if v_event.status='paid' then update public.fresh_commerce_events set status='settled',external_reference=coalesce(p_external_reference,external_reference) where event_id=p_event_id;
+  elsif v_event.status<>'settled' then
+   update public.fresh_commerce_provider_events set status='review_required' where provider_event_id=p_provider_event_id;
+   return jsonb_build_object('status','review_required','reason','settlement requires a paid event');
+  end if;
+ elsif p_event_type='refund.completed' then
+  select * into v_refund from public.fresh_commerce_refunds where id=p_refund_id and owner_id=v_owner and event_id=p_event_id for update;
+  if not found or v_refund.status not in ('eligible','requested','approved','processing') or v_refund.requested_amount_minor<>p_amount_minor then
+   update public.fresh_commerce_provider_events set status='review_required' where provider_event_id=p_provider_event_id;
+   return jsonb_build_object('status','review_required','reason','refund does not match an eligible local refund');
+  end if;
+  update public.fresh_commerce_refunds set status='refunded',provider_reference=p_external_reference where id=p_refund_id;
+  insert into public.fresh_commerce_events(event_id,owner_id,stream,source_id,amount_minor,currency,status,external_reference,occurred_at,metadata)
+  values('refund:'||p_provider_event_id,v_owner,v_event.stream,p_event_id,p_amount_minor,p_currency,'refunded',p_external_reference,now(),jsonb_build_object('refundId',p_refund_id,'providerEventId',p_provider_event_id));
+ else
+  update public.fresh_commerce_provider_events set status='review_required' where provider_event_id=p_provider_event_id;
+  return jsonb_build_object('status','review_required','reason','unsupported provider event type');
+ end if;
+ update public.fresh_commerce_provider_events set status='processed' where provider_event_id=p_provider_event_id;
+ return jsonb_build_object('status','processed','eventId',p_event_id,'eventType',p_event_type);
+end; $fresh_webhook$;
+revoke all on function public.fresh_process_commerce_webhook(text,text,text,text,bigint,text,text,uuid,text) from public,anon,authenticated;
+grant execute on function public.fresh_process_commerce_webhook(text,text,text,text,bigint,text,text,uuid,text) to service_role;
+
 create table if not exists public.fresh_bandwidth_node_consents (
  node_id text primary key,owner_id uuid not null references auth.users(id) on delete cascade,provider_id text not null,
  region_code text not null check(region_code ~ '^[A-Z]{2}$'),monthly_cap_bytes bigint not null check(monthly_cap_bytes>0),
@@ -114,7 +179,7 @@ revoke all on function public.fresh_record_bandwidth_usage(text,uuid,text,text,t
 grant execute on function public.fresh_record_bandwidth_usage(text,uuid,text,text,text,bigint,text,timestamptz) to service_role;
 
 do $commerce_rls$ declare t text; begin
- foreach t in array array['fresh_commerce_plans','fresh_commerce_subscriptions','fresh_commerce_payout_verifications','fresh_commerce_events','fresh_commerce_reconciliation','fresh_commerce_refunds','fresh_commerce_payouts','fresh_bandwidth_node_consents','fresh_bandwidth_usage_events'] loop
+ foreach t in array array['fresh_commerce_provider_events','fresh_commerce_plans','fresh_commerce_subscriptions','fresh_commerce_payout_verifications','fresh_commerce_events','fresh_commerce_reconciliation','fresh_commerce_refunds','fresh_commerce_payouts','fresh_bandwidth_node_consents','fresh_bandwidth_usage_events'] loop
   execute format('alter table public.%I enable row level security',t);
   execute format('revoke all on public.%I from anon,authenticated',t);
   execute format('grant all on public.%I to service_role',t);
