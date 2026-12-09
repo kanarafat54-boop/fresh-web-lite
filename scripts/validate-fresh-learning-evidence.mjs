@@ -8,6 +8,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { evaluateEvidence, loadRegistry } from "./fresh-trusted-source-registry.mjs";
 
 const args = process.argv.slice(2);
 let inputPath, quarantinePath, manifestPath;
@@ -34,7 +35,16 @@ const MAX_AGE_DAYS = 365;
 const SECRET = /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\b(?:sk-proj-|sk-[A-Za-z0-9]{24,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|sb_secret_[A-Za-z0-9_]+)\b|(?:postgres|mysql|mongodb):\/\/[^\s]+:[^\s@]+@/i;
 const INJECTION = /\b(ignore|disregard|forget)\b[^.\n]{0,40}\b(previous|prior|above|earlier|all)\b[^.\n]{0,40}\b(instructions?|rules?|prompts?)\b|\bsystem prompt\b|\bdeveloper message\b/i;
 const sha = (value) => crypto.createHash("sha256").update(value).digest("hex");
+const stable = (value) => Array.isArray(value)
+  ? value.map(stable)
+  : value && typeof value === "object"
+    ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, stable(value[key])]))
+    : value;
 const reason = (code, message) => ({ code, message });
+let registry = null;
+let registryError = null;
+try { registry = loadRegistry(); }
+catch (error) { registryError = error instanceof Error ? error.message : "registry-load-failed"; }
 
 for (let index = 0; index < lines.length; index += 1) {
   let row;
@@ -45,7 +55,7 @@ for (let index = 0; index < lines.length; index += 1) {
   seen.add(id);
 
   const claim = typeof row.claim === "string" ? row.claim.trim() : "";
-  const candidateHash = sha(JSON.stringify(row));
+  const candidateHash = sha(JSON.stringify(stable(row)));
   const flags = [];
   if (row.consent !== "explicit-training-opt-in") flags.push(reason("consent-missing", "Explicit training consent is missing."));
   if (row.reviewStatus !== "approved") flags.push(reason("review-pending", "Candidate has not passed the existing review gate."));
@@ -57,6 +67,7 @@ for (let index = 0; index < lines.length; index += 1) {
   }
   if (INJECTION.test(claim)) flags.push(reason("instruction-like-content", "Claim contains instruction-like wording."));
   const evidence = Array.isArray(row.evidence) ? row.evidence : [];
+  let evidenceEvaluation = { eligible: false, reasons: ["not-applicable"] };
   if (row.claimType === "factual") {
     if (evidence.length < 2) flags.push(reason("insufficient-evidence", "Factual claims require at least two evidence records."));
     const hosts = new Set();
@@ -85,20 +96,34 @@ for (let index = 0; index < lines.length; index += 1) {
       }
     }
     if (hosts.size < 2) flags.push(reason("not-independent-hosts", "At least two distinct HTTPS hostnames are required; this does not prove source independence or trust."));
+    if (!registry) {
+      evidenceEvaluation = { eligible: false, reasons: ["trusted-source-registry-invalid"] };
+      flags.push(reason("trusted-source-registry-invalid", registryError ?? "Trusted-source registry could not be loaded."));
+    } else {
+      evidenceEvaluation = evaluateEvidence(evidence, registry, { now, claimKey: id });
+      for (const code of evidenceEvaluation.reasons) {
+        flags.push(reason(code, `Trusted-source evidence check failed: ${code}.`));
+      }
+    }
   } else if (row.claimType === "deterministic") {
     if (row.verification?.method !== "fresh-deterministic-kernel" || row.verification?.result !== "pass" || typeof row.verification?.testId !== "string" || !row.verification.testId.trim()) {
       flags.push(reason("deterministic-proof-missing", "Deterministic claims require a passing Fresh kernel verification and test ID."));
     }
   }
 
-  // Trust is deliberately not inferred from URL count or a caller-supplied boolean.
-  flags.push(reason("trusted-source-policy-unavailable", "No versioned trusted-source registry is configured; this candidate cannot be auto-promoted."));
+  // Passing source checks never authorizes training, serving, or promotion.
+  // Every candidate remains quarantined until a separate reviewed promotion workflow exists.
   const safeRecord = {
     id,
     candidateHash,
     status: "quarantined",
     claim: claim.length <= 4000 && !SECRET.test(claim) ? claim : undefined,
     claimType: row.claimType,
+    evidenceEligibility: {
+      eligible: evidenceEvaluation.eligible,
+      registryId: registry?.registryId ?? null,
+      reasons: evidenceEvaluation.reasons,
+    },
     evidenceHosts: [...new Set(evidence.map((item) => {
       try { return new URL(item.url).hostname.toLowerCase(); } catch { return null; }
     }).filter(Boolean))],
@@ -122,7 +147,9 @@ const manifest = {
   quarantinedSha256: digest,
   rejected: rejected.map(({ id, candidateHash, status, reasons }) => ({ id, candidateHash, status, reasons })),
   status: "quarantine-only",
-  trustedSourceRegistryConfigured: false,
+  trustedSourceRegistryConfigured: Boolean(registry && registry.sources.some((source) => source.status === "active")),
+  trustedSourceRegistryId: registry?.registryId ?? null,
+  trustedSourceRegistryError: registryError,
   promotionAllowed: false,
   trainingAllowed: false,
   modelWeightsModified: false,
