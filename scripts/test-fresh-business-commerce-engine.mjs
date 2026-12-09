@@ -27,6 +27,9 @@ assert.equal(activated.paymentStatus, "settled");
 const commission = quoteFreshSellerCommission({ grossMinor: 10000, platformFeeBps: 1000, sellerId: "seller-001", orderId: "order-001", currency: "UGX" });
 assert.equal(commission.status, "quoted");
 assert.equal(commission.payable, false);
+assert.equal(commission.platformFeeMinor, 1000);
+assert.equal(commission.recipientShareMinor, 9000);
+assert.equal(commission.balanced, true);
 const invoice = { id: "invoice-creator-1", status: "paid", verified: true, amountMinor: 10000, currency: "UGX" };
 const earning = createFreshCreatorEarning({ id: "earning-001", creatorId: "creator-001", invoice, commission });
 assert.equal(earning.status, "recognized_unsettled");
@@ -46,8 +49,9 @@ assert.equal(evaluateFreshPayoutEligibility({
 }).eligible, false, "already-settled earnings must not be paid out twice");
 
 const apiPlan = createFreshApiUsagePlan({ id: "api-001", name: "API Starter", includedRequests: 1000, priceMinorPer1000Requests: 200, includedBytes: 1024 ** 3, priceMinorPerGiB: 50, currency: "USD" });
-const bandwidthPackage = createFreshBandwidthPackage({ id: "bw-001", name: "Partner 1 GB", product: "partner_connectivity", partnerId: "carrier-001", region: "UG", includedBytes: 1024 ** 3, priceMinor: 500, currency: "UGX", validityDays: 30 });
+const bandwidthPackage = createFreshBandwidthPackage({ id: "bw-001", name: "Partner 1 GB", product: "partner_connectivity", partnerId: "carrier-001", region: "UG", includedBytes: 1024 ** 3, priceMinor: 500, priceMinorPerGiB: 75, currency: "UGX", validityDays: 30 });
 assert.equal(bandwidthPackage.product, "partner_connectivity");
+assert.equal(bandwidthPackage.priceMinorPerGiB, 75);
 const quote = quoteFreshBusinessUsage({ plan: apiPlan, requests: 2000, bytes: 2 * 1024 ** 3 });
 assert.equal(quote.api.amountMinor, 200);
 assert.equal(quote.bandwidth.amountMinor, 50);
