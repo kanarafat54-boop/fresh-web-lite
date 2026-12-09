@@ -22,6 +22,7 @@
     "test:fresh-action-approval": "node scripts/test-fresh-action-approval.mjs",
     "test:fresh-commerce-approval-route": "node scripts/test-fresh-commerce-approval-route.mjs",
     "test:fresh-ara6-approval-route": "node scripts/test-fresh-ara6-approval-route.mjs",
+    "test:fresh-action-approval-ui": "node scripts/test-fresh-action-approval-ui.mjs",
     "test:fresh-revenue-engine": "node scripts/test-fresh-revenue-engine.mjs",
     "test:fresh-commerce-engine": "node scripts/test-fresh-commerce-engine.mjs",
     "test:fresh-partner-adapters": "node scripts/test-fresh-partner-adapters.mjs",
