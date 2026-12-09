@@ -40,7 +40,7 @@ Scores from one surface must not be presented as proof of the other. A retrieval
 
 - [x] FA-R10 action-bound approval contract: HMAC-SHA256 approvals bind authenticated user ID, tool ID, exact canonical action/input payload, request/task IDs, expiry and one-time nonce. The generic ToolRegistry now performs cryptographic verification itself and requires a durable atomic nonce consumer before the eligible live handler can run. Both `/api/ara6/actions` and `/api/commerce` separate prepare (preview only), approve (token issuance after explicit client confirmation), and execute (server verification + nonce consumption). Ordinary registry calls remain blocked for side effects. ARA6 agent orchestration continues to fail closed for untrusted side-effect tasks until the trusted approval token is wired through that orchestration path.
 
-- [x] ARA6 server approval route: authenticated prepare/execute endpoint binds user, agent, eligible live side-effect tool, exact action/input, request/task IDs and a five-minute signed token. Execute delegates final verification and atomic one-time nonce consumption to ToolRegistry. It fails closed if signing secret, durable nonce store, eligible tool or migration is unavailable.
+- [x] ARA6 server approval route: authenticated preview/approve/execute endpoint binds user, agent, eligible live side-effect tool, exact action/input, request/task IDs and a five-minute signed token. Preview issues no token; approve issues it only after the client confirmation step; execute delegates final verification and atomic one-time nonce consumption to ToolRegistry. It fails closed if signing secret, durable nonce store, eligible tool or migration is unavailable.
 
 ## Revenue infrastructure foundation (PR #335)
 
