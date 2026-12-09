@@ -1,0 +1,76 @@
+import unittest
+
+from fresh_dataset_integrity import assign_splits, audit_splits
+
+
+def row(example_id, input_text, target_text, metadata=None):
+    return {
+        "id": example_id,
+        "input": input_text,
+        "target": target_text,
+        "metadata": metadata or {},
+    }
+
+
+class FreshDatasetIntegrityTests(unittest.TestCase):
+    def test_same_input_with_multiple_labels_is_kept_in_one_split(self):
+        rows = [
+            row("a", "What is Fresh AI?", "First valid answer."),
+            row("b", "  WHAT IS FRESH AI? ", "Second valid answer."),
+            row("c", "Explain vector search.", "Vector search retrieves semantically related records."),
+            row("d", "Explain deterministic testing.", "Deterministic tests produce repeatable outcomes."),
+            row("e", "What is data provenance?", "Data provenance records origin and transformations."),
+            row("f", "What is least privilege?", "Least privilege grants only necessary permissions."),
+        ]
+        splits, report = assign_splits(rows)
+        placements = {
+            item["id"]: split_name
+            for split_name, split_rows in splits.items()
+            for item in split_rows
+        }
+        self.assertEqual(placements["a"], placements["b"])
+        self.assertEqual(report["status"], "pass")
+        self.assertEqual(report["exactLeakageCount"], 0)
+        self.assertEqual(report["nearDuplicateCount"], 0)
+
+    def test_exact_normalized_input_leakage_fails(self):
+        train = row("train-1", "Same question text", "Train answer.")
+        test = row("test-1", "  SAME QUESTION TEXT  ", "Different test answer.")
+        with self.assertRaisesRegex(ValueError, "exact=1") as raised:
+            audit_splits({"train": [train], "validation": [], "test": [test]})
+        self.assertEqual(raised.exception.report["exactLeakageCount"], 1)
+
+    def test_near_duplicate_leakage_fails(self):
+        first = (
+            "Please explain the reliable procedure for validating a training dataset before "
+            "model evaluation. Preserve every distinct label and prevent contamination across "
+            "protected evaluation splits."
+        )
+        second = first.replace("reliable procedure", "robust procedure")
+        train = row("train-1", first, "Train answer.")
+        test = row("test-1", second, "Different test answer.")
+        with self.assertRaisesRegex(ValueError, "near=1") as raised:
+            audit_splits({"train": [train], "validation": [], "test": [test]})
+        self.assertEqual(raised.exception.report["nearDuplicateCount"], 1)
+
+    def test_protected_test_example_cannot_be_in_training(self):
+        protected = row(
+            "protected-1",
+            "A held-out benchmark prompt.",
+            "A held-out benchmark answer.",
+            {"protectedSplit": "test"},
+        )
+        with self.assertRaisesRegex(ValueError, "protectedTest=1") as raised:
+            audit_splits({"train": [protected], "validation": [], "test": []})
+        self.assertEqual(raised.exception.report["protectedTestViolationCount"], 1)
+
+    def test_source_group_overlap_is_reported(self):
+        train = row("train-1", "Question one", "Answer one", {"sourceGroupId": "doc-7"})
+        test = row("test-1", "Question two", "Answer two", {"sourceGroupId": "doc-7"})
+        report = audit_splits({"train": [train], "validation": [], "test": [test]})
+        self.assertEqual(report["sourceGroupOverlapCount"], 1)
+        self.assertEqual(report["sourceGroupOverlaps"]["doc-7"], ["test", "train"])
+
+
+if __name__ == "__main__":
+    unittest.main()
