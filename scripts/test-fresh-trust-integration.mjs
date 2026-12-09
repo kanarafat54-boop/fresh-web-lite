@@ -21,6 +21,7 @@ assert.match(kernel,/markFreshEvidenceUntrusted/);
 assert.match(kernel,/markFreshMemoryUntrusted/);
 assert.match(gateway,/stage:"prompt-context"/);
 assert.match(gateway,/stage:"agent-handoff"/);
+assert.match(gateway,/conversation.map/);
 assert.match(gateway,/conversation,promptTrustEnvelope\] as const/);
 assert.match(runtime,/stage: "agent-task-input"/);
 assert.match(runtime,/untrustedInputTrust: "untrusted"/);
