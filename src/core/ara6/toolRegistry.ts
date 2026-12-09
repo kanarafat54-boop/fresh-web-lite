@@ -24,7 +24,7 @@ const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, 
   signal?.addEventListener("abort", () => { clearTimeout(timer); reject(new Error("Execution cancelled.")); }, { once: true });
 });
 
-type ApprovalNonceConsumer = (args: { nonceHash: string; userId: string; expiresAt: string }) => Promise<boolean>;
+type ApprovalNonceConsumer = (args: { nonceHash: string; userId: string; toolId: string; action: string; payloadDigest: string; requestId: string; taskId: string; expiresAt: string }) => Promise<boolean>;
 
 class ToolRegistry {
   private tools: AraTool[] = [];
