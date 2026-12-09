@@ -6,6 +6,7 @@ export interface AraToolExecutionContext {
   requestId?: string;
   traceId?: string;
   approved?: boolean;
+  userId?: string;
   signal?: AbortSignal;
   metadata?: Record<string, unknown>;
   timeoutMs?: number;
