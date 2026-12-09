@@ -5,6 +5,7 @@
  */
 import fs from "node:fs";
 import crypto from "node:crypto";
+import { pathToFileURL } from "node:url";
 
 const STOP = new Set("a an and are as at be by for from has have how i in is it of on or that the this to was what when where which who why with your".split(" "));
 export function tokenize(value) {
@@ -36,7 +37,7 @@ function metrics(examples, rankings, label) {
   let hit1 = 0, hit4 = 0, reciprocal = 0;
   const misses = [];
   for (const row of examples) {
-    const rank = rankings.get(row.id)?.findIndex(item => item.id === row.goldId) + 1 || 0;
+    const rank = (rankings.get(row.id)?.findIndex(item => row.goldIds.includes(item.id)) ?? -1) + 1;
     if (rank === 1) hit1++;
     if (rank > 0 && rank <= 4) hit4++;
     if (rank > 0) reciprocal += 1 / rank;
@@ -52,13 +53,14 @@ function metrics(examples, rankings, label) {
 }
 export function compareRetrievers(examples, corpus, ftsRows) {
   if (!examples.length || !corpus.length) throw new Error("Evaluation and corpus must be non-empty");
-  const byContent = new Map(corpus.map(d => [d.content, d.id]));
+  const byContent = new Map();
+  for (const doc of corpus) byContent.set(doc.content, [...(byContent.get(doc.content) ?? []), doc.id]);
   const ftsById = new Map(ftsRows.map(row => [row.id, row.ranked ?? []]));
   const gold = examples.map(row => {
-    const goldId = byContent.get(row.reference);
-    if (!goldId) throw new Error("Gold reference is absent from exported retrieval corpus: " + row.id);
+    const goldIds = byContent.get(row.reference);
+    if (!goldIds?.length) throw new Error("Gold reference is absent from exported retrieval corpus: " + row.id);
     if (!ftsById.has(row.id)) throw new Error("Missing PostgreSQL FTS ranking for query: " + row.id);
-    return { ...row, goldId };
+    return { ...row, goldIds };
   });
   const fts = new Map(), lexical = new Map(), hybrid = new Map();
   for (const row of gold) {
@@ -68,7 +70,7 @@ export function compareRetrievers(examples, corpus, ftsRows) {
       .sort((a, b) => b.score - a.score || a.title.localeCompare(b.title) || a.id.localeCompare(b.id));
     lexical.set(row.id, bmRanked);
     const fused = new Map();
-    for (const [list] of [[ftsRanked], [bmRanked]]) {
+    for (const list of [ftsRanked, bmRanked]) {
       list.forEach((item, index) => fused.set(item.id, (fused.get(item.id) ?? 0) + 1 / (60 + index + 1)));
     }
     hybrid.set(row.id, [...fused].map(([id, score]) => ({ id, score }))
@@ -86,7 +88,7 @@ export function compareRetrievers(examples, corpus, ftsRows) {
   };
 }
 function sha256(value) { return crypto.createHash("sha256").update(value).digest("hex"); }
-if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [evalPath, corpusPath, ftsPath] = process.argv.slice(2);
   if (!evalPath || !corpusPath || !ftsPath) throw new Error("Usage: node scripts/fresh-knowledge-retrieval-comparison.mjs <eval.jsonl> <corpus.jsonl> <fts.jsonl>");
   const evalRaw = fs.readFileSync(evalPath, "utf8");
