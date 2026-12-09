@@ -173,10 +173,11 @@ export async function POST(req: Request): Promise<Response> {
         },
       },
     );
-    const completionReceiptMissing = result.evidence?.some(item => item.id === "execution-receipt-completion-unrecorded") ?? false;
+    const authorizationRecorded = result.evidence?.some(item => item.id === "execution-receipt-authorization-recorded") ?? false;
+    const completionRecorded = result.evidence?.some(item => item.id === "execution-receipt-completion-recorded") ?? false;
     return json({
       ok: result.status === "completed",
-      receipt: { authorizationRecorded: true, completionRecorded: !completionReceiptMissing },
+      receipt: { authorizationRecorded, completionRecorded },
       result,
     }, result.status === "completed" ? 200 : 403);
   } catch (error) {
