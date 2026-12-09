@@ -9,7 +9,6 @@ on:
       - "data/fresh-eval/**"
       - "scripts/test-fresh-knowledge-retrieval.sh"
       - "scripts/fresh-knowledge-retrieval-comparison.mjs"
-      - "scripts/fresh-knowledge-retrieval-comparison.mjs"
       - ".github/workflows/fresh-knowledge-retrieval.yml"
   push:
     branches: [main]
@@ -18,6 +17,7 @@ on:
       - "docs/**"
       - "data/fresh-eval/**"
       - "scripts/test-fresh-knowledge-retrieval.sh"
+      - "scripts/fresh-knowledge-retrieval-comparison.mjs"
       - ".github/workflows/fresh-knowledge-retrieval.yml"
 
 permissions:
