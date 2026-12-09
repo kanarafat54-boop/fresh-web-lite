@@ -36,18 +36,18 @@ const executionArgs = {
   input: { action: toolExpected.action, input: toolExpected.input },
   context: { agentId: "test", userId: toolExpected.userId, requestId: toolExpected.requestId, taskId: toolExpected.taskId, approved: true },
   token: toolApproval,
-  approval: { secret, consumeNonce: async ({ nonceHash }) => { if (toolUsed.has(nonceHash)) return false; toolUsed.add(nonceHash); return true; } },
+  verify: async ({ token, expected }) => verifyAndConsumeFreshActionApproval({ secret, approval: token, expected, consumeNonce: async ({ nonceHash }) => { if (toolUsed.has(nonceHash)) return false; toolUsed.add(nonceHash); return true; } }),
 };
-const executed = await toolRegistry.executeWithApproval(executionArgs.toolId, executionArgs.input, executionArgs.context, executionArgs.token, executionArgs.approval);
+const executed = await toolRegistry.executeWithApproval(executionArgs.toolId, executionArgs.input, executionArgs.context, executionArgs.token, executionArgs.verify);
 assert.equal(executed.status, "completed");
 assert.equal(sideEffectCount, 1);
 const replayed = await toolRegistry.executeWithApproval(executionArgs.toolId, executionArgs.input, executionArgs.context, executionArgs.token, executionArgs.approval);
 assert.equal(replayed.status, "rejected");
 assert.equal(sideEffectCount, 1, "replayed approval must not invoke the handler");
-const mismatched = await toolRegistry.executeWithApproval(executionArgs.toolId, { action: "transfer", input: { amountMinor: 501, currency: "UGX" } }, executionArgs.context, executionArgs.token, { secret, consumeNonce: async () => true });
+const mismatched = await toolRegistry.executeWithApproval(executionArgs.toolId, { action: "transfer", input: { amountMinor: 501, currency: "UGX" } }, executionArgs.context, executionArgs.token, async ({ token, expected }) => verifyAndConsumeFreshActionApproval({ secret, approval: token, expected, consumeNonce: async () => true }));
 assert.equal(mismatched.status, "rejected");
 assert.equal(sideEffectCount, 1, "payload mismatch must not invoke the handler");
-const missingStore = await toolRegistry.executeWithApproval(executionArgs.toolId, executionArgs.input, executionArgs.context, executionArgs.token, { secret });
+const missingStore = await toolRegistry.executeWithApproval(executionArgs.toolId, executionArgs.input, executionArgs.context, executionArgs.token, async ({ token, expected }) => verifyAndConsumeFreshActionApproval({ secret, approval: token, expected }));
 assert.equal(missingStore.status, "rejected");
 assert.equal(sideEffectCount, 1);
 console.log("Fresh action-bound approval contract and tool execution tests: PASS");
