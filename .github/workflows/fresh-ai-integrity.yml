@@ -40,6 +40,8 @@ jobs:
         run: npm run test:fresh-learning-evidence
       - name: Fresh AI knowledge version ledger tests
         run: npm run test:fresh-knowledge-version-ledger
+      - name: Fresh AI knowledge freshness tests
+        run: npm run test:fresh-knowledge-freshness
       - name: Fresh training mix label-integrity and split-group tests
         run: python -m unittest discover -s training -p 'test_build_training_mix.py' -v
       - name: Fresh dataset lineage manifest tests
