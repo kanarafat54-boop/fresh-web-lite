@@ -4,8 +4,9 @@ Every row must pass the corpus authorization registry. Missing optional sources 
 (listed in the manifest); missing required sources are an error. Output is deterministic
 for a given recipe + inputs: train/validation JSONL.gz plus a manifest with counts and hashes.
 
-Validation assignment is grouped by normalized target content, not question-row ID. This
-prevents paraphrased questions with the same answer from leaking across train/validation.
+Split groups are connected components over normalized inputs AND normalized targets. This
+keeps every label for the same prompt together while also keeping paraphrased prompts with
+the same answer together, preventing either kind of leakage across train/validation.
 """
 from __future__ import annotations
 
@@ -28,18 +29,67 @@ def read_rows(path: Path):
                 yield line_no, json.loads(line)
 
 
-def normalized_target(row: dict) -> str:
-    target = row.get("target")
-    if isinstance(target, str) and target.strip():
-        return " ".join(unicodedata.normalize("NFKC", target).casefold().split())
+def normalize_text(value) -> str:
+    if isinstance(value, str) and value.strip():
+        return " ".join(unicodedata.normalize("NFKC", value).casefold().split())
     return ""
 
 
-def validation_group_key(row: dict) -> str:
-    target = normalized_target(row)
-    # Rows without a target retain deterministic ID-based splitting.
-    raw = "target:" + target if target else "row:" + str(row["id"])
-    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+def normalized_input(row: dict) -> str:
+    return normalize_text(row.get("input"))
+
+
+def normalized_target(row: dict) -> str:
+    return normalize_text(row.get("target"))
+
+
+def _component_group_keys(rows: list[dict]) -> list[str]:
+    """Return deterministic group hashes; rows sharing input OR target are joined."""
+    parents = list(range(len(rows)))
+
+    def find(index: int) -> int:
+        while parents[index] != index:
+            parents[index] = parents[parents[index]]
+            index = parents[index]
+        return index
+
+    def union(left: int, right: int) -> None:
+        root_left, root_right = find(left), find(right)
+        if root_left != root_right:
+            parents[root_right] = root_left
+
+    first_by_input: dict[str, int] = {}
+    first_by_target: dict[str, int] = {}
+    for index, row in enumerate(rows):
+        input_key = normalized_input(row)
+        target_key = normalized_target(row)
+        if input_key:
+            if input_key in first_by_input:
+                union(index, first_by_input[input_key])
+            else:
+                first_by_input[input_key] = index
+        if target_key:
+            if target_key in first_by_target:
+                union(index, first_by_target[target_key])
+            else:
+                first_by_target[target_key] = index
+
+    members: dict[int, list[str]] = {}
+    for index, row in enumerate(rows):
+        pair = json.dumps(
+            [normalized_input(row), normalized_target(row)],
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+        members.setdefault(find(index), []).append(pair)
+
+    hashes_by_root = {
+        root: hashlib.sha256(
+            ("input-target-component-v1:" + "\n".join(sorted(pairs))).encode("utf-8")
+        ).hexdigest()
+        for root, pairs in members.items()
+    }
+    return [hashes_by_root[find(index)] for index in range(len(rows))]
 
 
 def is_validation(group_key: str, fraction: float) -> bool:
@@ -47,11 +97,10 @@ def is_validation(group_key: str, fraction: float) -> bool:
 
 
 def build(recipe: dict, root: Path, registry: dict) -> tuple[list[dict], list[dict], dict]:
-    train: list[dict] = []
-    val: list[dict] = []
-    report: dict = {"sources": {}, "skipped": []}
-    seen: set[str] = set()
-    split_groups: set[str] = set()
+    rows: list[dict] = []
+    repeat_counts: list[int] = []
+    report: dict = {"sources": {}, "skipped": [], "duplicateRowsSkipped": 0}
+    seen: dict[str, str] = {}
     for src in recipe["sources"]:
         path = root / src["path"]
         if not path.exists():
@@ -61,24 +110,43 @@ def build(recipe: dict, root: Path, registry: dict) -> tuple[list[dict], list[di
             raise FileNotFoundError(f"required source missing: {src['path']}")
         kept = 0
         for line_no, row in read_rows(path):
-            if src.get("maxRows") and kept >= src["maxRows"]:
-                break
             validate_row_authorization(row, registry, line_no)  # fail closed
-            if row["id"] in seen:
+            row_id = row.get("id")
+            if not isinstance(row_id, str) or not row_id.strip():
+                raise ValueError(f"line {line_no}: missing example ID")
+            canonical = json.dumps(row, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+            if row_id in seen:
+                if seen[row_id] != canonical:
+                    raise ValueError(
+                        f"conflicting duplicate example ID {row_id!r}; refusing to silently drop a potentially distinct label"
+                    )
+                report["duplicateRowsSkipped"] += 1
+                report["skipped"].append({"id": row_id, "reason": "exact duplicate ID and content"})
                 continue
-            seen.add(row["id"])
+            seen[row_id] = canonical
+            rows.append(row)
+            repeat_counts.append(max(1, int(src.get("repeat", 1))))
             kept += 1
-            group_key = validation_group_key(row)
-            split_groups.add(group_key)
-            target = val if is_validation(group_key, recipe["validationFraction"]) else train
-            copies = 1 if target is val else int(src.get("repeat", 1))
-            target.extend([row] * copies)
         report["sources"][src["id"]] = {"uniqueRows": kept, "repeat": src.get("repeat", 1)}
+
+    if not rows:
+        raise ValueError("training mix is empty")
+
+    group_keys = _component_group_keys(rows)
+    train: list[dict] = []
+    val: list[dict] = []
+    split_groups: set[str] = set()
+    for row, group_key, copies in zip(rows, group_keys, repeat_counts):
+        split_groups.add(group_key)
+        target = val if is_validation(group_key, recipe["validationFraction"]) else train
+        target.extend([row] * (1 if target is val else copies))
+
     rnd = random.Random(recipe["seed"])
     rnd.shuffle(train)
     rnd.shuffle(val)
-    report["splitGrouping"] = "normalized-target-sha256-v1"
+    report["splitGrouping"] = "connected-normalized-input-target-components-sha256-v1"
     report["splitGroupCount"] = len(split_groups)
+    report["uniqueExampleCount"] = len(rows)
     return train, val, report
 
 
