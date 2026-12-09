@@ -37,11 +37,11 @@ The next feature migration adds a durable operation-intent record keyed by authe
 
 Intent states are deliberately conservative: `started`, `reconciliation-required`, `completed`, and `failed-confirmed-no-effect`. A failed/no-effect terminal state is accepted only with an explicit authoritative-confirmation flag. Resolution is limited to unresolved states; completed records require an output digest. The table has RLS enabled, no direct grants, and service-role-only RPCs.
 
-**Important limitation:** this migration is the durable storage contract, not yet an active execution gate. The current action endpoint/ToolRegistry has not yet been wired to reserve before invoking a provider handler or resolve the intent after provider reconciliation. Until that integration and provider-specific read-only reconciliation adapters are implemented and tested, the existing in-memory idempotency cache is not a cross-request or cross-instance duplicate-operation lock. Do not treat this migration alone as protection against duplicate provider effects.
+**Important limitation:** this migration is the durable storage contract, not yet an active execution gate. The action endpoint and ToolRegistry now call the reservation RPC after consuming the one-time approval and recording authorization, but before invoking the provider handler. If reservation fails or the key already exists, execution is blocked. After the handler returns, the API resolves the intent to `completed` (handler returned successfully) or `reconciliation-required` (any non-completed result). This durable gate blocks reuse of the same server idempotency key across requests and instances. The API currently derives that key from the exact request/task/tool tuple, so a fresh, separately approved preview is a distinct operation. Provider-specific read-only reconciliation adapters and operator recovery workflows are still not implemented. Do not treat this migration alone as protection against duplicate provider effects.
 
 ## Validation still required
 
-- Run the dedicated receipt test, action approval tests, route contract tests, typecheck and build in CI.
+- Run the dedicated receipt test, operation-intent contract test, action approval tests, route contract tests, typecheck and build in CI.
 - Apply the migration only through the normal reviewed database migration process after approval.
 - Exercise a provider sandbox and reconcile receipt references against provider-side transaction state.
 - Test crash windows, timeout ambiguity, duplicate provider callbacks, and a completion-write outage.
