@@ -3,7 +3,7 @@ import { supabase } from "../../lib/supabase";
 import "./FreshBusinessDashboard.css";
 
 type Row = Record<string, any>;
-type PendingAction = { action: string; input: Row; requestId: string; taskId: string; expiresAt: string; label: string };
+type PendingAction = { mode: "commerce" | "ara6"; toolId?: string; action: string; input: Row; requestId: string; taskId: string; expiresAt: string; label: string };
 type CommercePayload = { ok?: boolean; error?: string; [key: string]: any };
 
 async function commerceRequest(body: Row): Promise<CommercePayload> {
@@ -71,6 +71,12 @@ export default function FreshBusinessDashboard() {
   const [subscriberReference, setSubscriberReference] = useState("");
   const [quoteCurrency, setQuoteCurrency] = useState("UGX");
   const [partnerResult, setPartnerResult] = useState<Row | null>(null);
+  const [quoteReference, setQuoteReference] = useState("");
+  const [providerReference, setProviderReference] = useState("");
+  const [statementReference, setStatementReference] = useState("");
+  const [partnerRefundAmount, setPartnerRefundAmount] = useState("");
+  const [partnerRefundCurrency, setPartnerRefundCurrency] = useState("UGX");
+  const [partnerRefundReason, setPartnerRefundReason] = useState("");
 
   const [usagePlanId, setUsagePlanId] = useState("");
   const [usageKind, setUsageKind] = useState("api");
@@ -124,20 +130,53 @@ export default function FreshBusinessDashboard() {
     setBusy(true); setError(""); setNotice("");
     try {
       const result = await commerceRequest({ operation: "prepare_action", action, actionInput: input });
-      setPending({ action, input, requestId: result.requestId, taskId: result.taskId, expiresAt: result.expiresAt, label });
+      setPending({ mode: "commerce", action, input, requestId: result.requestId, taskId: result.taskId, expiresAt: result.expiresAt, label });
       setNotice("Review the exact action below. Nothing has been executed yet.");
     } catch (actionError) {
       setError(actionError instanceof Error ? actionError.message : "Could not prepare this action.");
     } finally { setBusy(false); }
   }
 
+  async function preparePartnerAction(toolId: string, action: string, input: Row, label: string) {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const { data, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw new Error(sessionError.message);
+      const token = data.session?.access_token;
+      if (!token) throw new Error("Sign in with Fresh ID to prepare this partner action.");
+      const response = await fetch("/api/ara6/action-approval", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + token }, body: JSON.stringify({ operation: "prepare", toolId, action, input }) });
+      const payload = await response.json() as Row;
+      if (!response.ok) throw new Error(payload.error ?? ("Approval preview failed (" + response.status + ")."));
+      setPending({ mode: "ara6", toolId, action, input, requestId: payload.requestId, taskId: payload.taskId, expiresAt: payload.expiresAt, label });
+      setNotice("Review the exact partner action. Nothing has been provisioned, reconciled or refunded yet.");
+    } catch (actionError) { setError(actionError instanceof Error ? actionError.message : "Could not prepare partner action."); }
+    finally { setBusy(false); }
+  }
+
   async function approveAndExecute() {
     if (!pending) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      const exact = { action: pending.action, actionInput: pending.input, requestId: pending.requestId, taskId: pending.taskId };
-      const approved = await commerceRequest({ operation: "approve_action", ...exact });
-      const executed = await commerceRequest({ operation: "execute_action", ...exact, approval: approved.approval });
+      let executed: CommercePayload;
+      if (pending.mode === "ara6") {
+        const { data, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError) throw new Error(sessionError.message);
+        const token = data.session?.access_token;
+        if (!token) throw new Error("Sign in with Fresh ID to approve this partner action.");
+        const call = async (body: Row) => {
+          const response = await fetch("/api/ara6/action-approval", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + token }, body: JSON.stringify(body) });
+          const payload = await response.json() as CommercePayload;
+          if (!response.ok) throw new Error(payload.error ?? ("Partner approval failed (" + response.status + ")."));
+          return payload;
+        };
+        const exact = { toolId: pending.toolId, action: pending.action, input: pending.input, requestId: pending.requestId, taskId: pending.taskId };
+        const approved = await call({ operation: "approve", ...exact });
+        executed = await call({ operation: "execute", ...exact, approval: approved.approval });
+      } else {
+        const exact = { action: pending.action, actionInput: pending.input, requestId: pending.requestId, taskId: pending.taskId };
+        const approved = await commerceRequest({ operation: "approve_action", ...exact });
+        executed = await commerceRequest({ operation: "execute_action", ...exact, approval: approved.approval });
+      }
       setNotice(`${pending.label} completed. ${JSON.stringify(executed.result ?? executed)}`);
       setPending(null);
       await loadData(false);
