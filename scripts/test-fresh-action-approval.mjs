@@ -35,6 +35,8 @@ assert.equal((await verifyAndConsumeFreshActionApproval({ secret, approval, expe
 assert.equal((await verifyAndConsumeFreshActionApproval({ secret, approval, expected, now: 1_001_000 })).allowed, false);
 
 let sideEffectCount = 0;
+let operationReserved = false;
+let operationResolved = false;
 toolRegistry.register({
   id: "test-action-bound-side-effect",
   name: "Test side effect",
@@ -45,7 +47,7 @@ toolRegistry.register({
   executionMode: "live",
   policy: { sideEffect: true, requiresApproval: true, maxRetries: 0 },
   inputPolicy: { allowedInputKeys: ["amountMinor", "currency"], maxBytes: 1024 },
-  handler: async (input) => { sideEffectCount += 1; return { accepted: true, amountMinor: input.input.amountMinor }; },
+  handler: async (input) => { assert.equal(operationReserved, true, "durable operation intent must be reserved before the handler"); sideEffectCount += 1; return { accepted: true, amountMinor: input.input.amountMinor }; },
 });
 const toolExpected = { userId: "user-1", toolId: "test-action-bound-side-effect", action: "transfer", input: { amountMinor: 500, currency: "UGX" }, requestId: "req-tool-1", taskId: "task-tool-1" };
 const toolApproval = issueFreshActionApproval({ secret, ...toolExpected, nonce: "tool-nonce-000000000000000000001" });
@@ -55,7 +57,7 @@ const executionContext = {
   agentId: "test", userId: toolExpected.userId, requestId: toolExpected.requestId,
   taskId: toolExpected.taskId, approved: true, idempotencyKey: "idempotency-test-0001",
 };
-const approvalStore = { secret, consumeNonce: consumeToolNonce, recordAuthorized: async () => true, recordResult: async () => true };
+const approvalStore = {\n  secret,\n  consumeNonce: consumeToolNonce,\n  recordAuthorized: async () => true,\n  reserveOperationIntent: async (record) => { assert.equal(record.payloadDigest, toolApproval.payloadDigest); operationReserved = true; return true; },\n  resolveOperationIntent: async (record) => { assert.equal(operationReserved, true); assert.equal(record.result.status, "completed"); operationResolved = true; return true; },\n  recordResult: async () => true,\n};
 const executed = await toolRegistry.executeWithApproval(
   toolExpected.toolId,
   { action: toolExpected.action, input: toolExpected.input },
@@ -65,6 +67,8 @@ const executed = await toolRegistry.executeWithApproval(
 );
 assert.equal(executed.status, "completed");
 assert.equal(sideEffectCount, 1);
+assert.equal(operationReserved, true);
+assert.equal(operationResolved, true);
 assert.equal(executed.untrustedOutput?.trust, "untrusted");
 const replayed = await toolRegistry.executeWithApproval(
   toolExpected.toolId, { action: toolExpected.action, input: toolExpected.input },
