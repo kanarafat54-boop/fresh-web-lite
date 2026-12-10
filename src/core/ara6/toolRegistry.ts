@@ -1,4 +1,3 @@
-import { createHash, randomUUID } from "node:crypto";
 import type { AraToolHandler, AraToolPolicy, AraToolExecutionContext, AraToolExecutionInput, AraToolExecutionResult } from "./toolExecution.js";
 import { inspectFreshToolOutput, validateFreshToolBoundaryInput } from "./freshToolBoundary.mjs";
 import { createFreshUntrustedOutputEnvelope } from "./freshTrustPropagation.mjs";
@@ -24,6 +23,8 @@ const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, 
   const timer = setTimeout(resolve, ms);
   signal?.addEventListener("abort", () => { clearTimeout(timer); reject(new Error("Execution cancelled.")); }, { once: true });
 });
+
+const sha256Hex = async (value: string) => Array.from(new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))), (byte) => byte.toString(16).padStart(2, "0")).join("");
 
 type ApprovalNonceConsumer = (args: { nonceHash: string; userId: string; toolId: string; action: string; payloadDigest: string; requestId: string; taskId: string; expiresAt: string }) => Promise<boolean>;
 type ApprovalReceiptRecord = { nonceHash: string; userId: string; toolId: string; action: string; payloadDigest: string; requestId: string; taskId: string; expiresAt: string; operationIntentId: string; idempotencyKeyHash: string };
@@ -81,8 +82,8 @@ class ToolRegistry {
       requestId: context.requestId,
       taskId: context.taskId,
       expiresAt: verification.expiresAt!,
-      operationIntentId: randomUUID(),
-      idempotencyKeyHash: createHash("sha256").update(context.idempotencyKey, "utf8").digest("hex"),
+      operationIntentId: globalThis.crypto.randomUUID(),
+      idempotencyKeyHash: await sha256Hex(context.idempotencyKey),
     };
     let authorizationRecorded = false;
     try { authorizationRecorded = await approval.recordAuthorized(receiptRecord); } catch { authorizationRecorded = false; }
