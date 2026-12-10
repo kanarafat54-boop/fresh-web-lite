@@ -48,4 +48,4 @@ assert.throws(() => compareRetrievers(examples, corpus, [
 assert.throws(() => compareRetrievers(examples, corpus, [
   fts[0], fts[1], { id: "unexpected-query", ranked: [] },
 ]), /Unexpected PostgreSQL FTS ranking/);
-process.stdout.write("Fresh same-corpus retrieval comparison v2 contract: PASS\\n");
+process.stdout.write("Fresh same-corpus retrieval comparison v2 contract: PASS\n");
