@@ -46,7 +46,7 @@ const expected = {
   userId: "receipt-user", toolId, action: "create-charge",
   input: { amountMinor: 2500 }, requestId: "receipt-request-1", taskId: "receipt-task-1",
 };
-const approval = issueFreshActionApproval({
+const approval = await issueFreshActionApproval({
   secret, ...expected, nonce: "receipt-nonce-00000000000000000001",
 });
 const context = {
