@@ -66,7 +66,7 @@ export async function POST(req: Request): Promise<Response> {
     if (body.operation === "prepare") {
       const requestId = randomUUID(), taskId = randomUUID();
       const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
-      const payloadDigest = digestFreshActionPayload({ userId: user.id, toolId: tool.id, action: body.action, input: body.input ?? null, requestId, taskId });
+      const payloadDigest = await digestFreshActionPayload({ userId: user.id, toolId: tool.id, action: body.action, input: body.input ?? null, requestId, taskId });
       const { admin } = clients();
       const preview = await admin.from("fresh_action_previews").insert({
         request_id: requestId, task_id: taskId, user_id: user.id, tool_id: tool.id,
@@ -98,12 +98,12 @@ export async function POST(req: Request): Promise<Response> {
       });
       if (preview.error || preview.data !== true) return json({ error: "The exact preview is missing, expired, already approved or does not match this action." }, 403);
       const nonce = randomBytes(32).toString("hex");
-      const approval = issueFreshActionApproval({
+      const approval = await issueFreshActionApproval({
         secret, userId: user.id, toolId: tool.id, action: body.action!, input: body.input ?? null,
         requestId: body.requestId, taskId: body.taskId, nonce,
       });
       const stored = await admin.from("fresh_action_approval_nonces").insert({
-        nonce_hash: hashFreshApprovalNonce(nonce), user_id: user.id,
+        nonce_hash: await hashFreshApprovalNonce(nonce), user_id: user.id,
         tool_id: tool.id, action_name: body.action, payload_digest: approval.payloadDigest,
         request_id: body.requestId, task_id: body.taskId,
         expires_at: new Date(approval.expiresAt).toISOString(),
