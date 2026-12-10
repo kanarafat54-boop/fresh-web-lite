@@ -18,7 +18,7 @@ const direct = await toolRegistry.execute(toolId, { action: expected.action, inp
 assert.equal(direct.status, "rejected");
 assert.equal(calls, 0, "ordinary registry execution must never run a side effect");
 
-const approval = issueFreshActionApproval({ secret, ...expected, nonce: "registry-nonce-0000000000000000000001" });
+const approval = await issueFreshActionApproval({ secret, ...expected, nonce: "registry-nonce-0000000000000000000001" });
 const used = new Set();
 const consumeNonce = async ({ nonceHash }) => { if (used.has(nonceHash)) return false; used.add(nonceHash); return true; };
 const receiptWriter = { recordAuthorized: async () => true, recordResult: async () => true };
@@ -37,7 +37,7 @@ const mismatched = await toolRegistry.executeWithApproval(toolId, { action: expe
 assert.equal(mismatched.status, "rejected");
 assert.equal(calls, 1, "changed action payload must not invoke the handler");
 
-const expired = issueFreshActionApproval({ secret, ...expected, nonce: "registry-nonce-0000000000000000000002", now: 1_000_000 });
+const expired = await issueFreshActionApproval({ secret, ...expected, nonce: "registry-nonce-0000000000000000000002", now: 1_000_000 });
 const expiredResult = await toolRegistry.executeWithApproval(toolId, { action: expected.action, input: expected.input }, context, expired, { secret, consumeNonce: async () => true, ...receiptWriter });
 assert.equal(expiredResult.status, "rejected", "expired approval must not execute");
 assert.equal(calls, 1);
