@@ -3,7 +3,7 @@ import { toolRegistry } from "../src/core/ara6/toolRegistry.ts";
 import { issueFreshActionApproval, verifyAndConsumeFreshActionApproval } from "../src/core/ara6/freshActionApproval.mjs";
 const secret = "test-only-secret-with-more-than-32-bytes";
 const expected = { userId: "user-1", toolId: "wallet", action: "create-payment", input: { amountMinor: 2500, currency: "UGX" }, requestId: "req-1", taskId: "task-1" };
-const approval = issueFreshActionApproval({ secret, ...expected, nonce: "nonce-0000000000000000000000000001", now: 1_000_000 });
+const approval = await issueFreshActionApproval({ secret, ...expected, nonce: "nonce-0000000000000000000000000001", now: 1_000_000 });
 const used = new Set();
 let consumedRecord;
 const consumeNonce = async (record) => { consumedRecord = record; if (used.has(record.nonceHash)) return false; used.add(record.nonceHash); return true; };
@@ -50,7 +50,7 @@ toolRegistry.register({
   handler: async (input) => { assert.equal(operationReserved, true, "durable operation intent must be reserved before the handler"); sideEffectCount += 1; return { accepted: true, amountMinor: input.input.amountMinor }; },
 });
 const toolExpected = { userId: "user-1", toolId: "test-action-bound-side-effect", action: "transfer", input: { amountMinor: 500, currency: "UGX" }, requestId: "req-tool-1", taskId: "task-tool-1" };
-const toolApproval = issueFreshActionApproval({ secret, ...toolExpected, nonce: "tool-nonce-000000000000000000001" });
+const toolApproval = await issueFreshActionApproval({ secret, ...toolExpected, nonce: "tool-nonce-000000000000000000001" });
 const toolUsed = new Set();
 const consumeToolNonce = async ({ nonceHash }) => { if (toolUsed.has(nonceHash)) return false; toolUsed.add(nonceHash); return true; };
 const executionContext = {
@@ -82,7 +82,7 @@ const mismatched = await toolRegistry.executeWithApproval(
 );
 assert.equal(mismatched.status, "rejected");
 assert.equal(sideEffectCount, 1, "payload mismatch must not invoke the handler");
-const noReceiptApproval = issueFreshActionApproval({
+const noReceiptApproval = await issueFreshActionApproval({
   secret, ...toolExpected, requestId: "req-no-receipt", taskId: "task-no-receipt",
   nonce: "tool-nonce-no-receipt-0000000000001",
 });
@@ -124,7 +124,7 @@ const ambiguousExpected = {
   userId: "user-1", toolId: "test-ambiguous-side-effect", action: "submit-payment",
   input: { reference: "payment-123" }, requestId: "req-ambiguous", taskId: "task-ambiguous",
 };
-const ambiguousApproval = issueFreshActionApproval({
+const ambiguousApproval = await issueFreshActionApproval({
   secret, ...ambiguousExpected, nonce: "ambiguous-nonce-0000000000000000001",
 });
 const ambiguousStore = {
