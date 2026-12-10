@@ -11,5 +11,5 @@ export function registerFreshPartnerTools(){if(initialized)return{configured,rea
  const db=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
  const connection=await db.from("fresh_partner_connections").select("id,status").eq("owner_id",context.userId).eq("provider",id).in("service_kind",["connectivity","bandwidth"]).eq("status","active").maybeSingle();
  if(connection.error||!connection.data)throw new Error("A verified active partner connection is required before this operation.");
- return method(input.input&&typeof input.input==="object"?input.input as Record<string,unknown>:{},{signal:context.signal});
+ return method(input.input&&typeof input.input==="object"?input.input as Record<string,unknown>:{});
 }});}configured=true;return{configured:true};}catch(e){return{configured:false,reason:e instanceof Error?e.message:"Partner adapter configuration failed."};}}
