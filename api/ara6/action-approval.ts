@@ -60,22 +60,24 @@ export async function POST(req: Request): Promise<Response> {
     if (typeof body.toolId !== "string") return json({ error: "toolId is required." }, 400);
     const tool = eligibleTool(body.toolId);
     if (!tool) return json({ error: "This tool is not an enabled live side-effect tool with an approval policy." }, 409);
-    const validation = validateAction(tool, body.action, body.input);
+    const validation = validateAction(tool, action, body.input);
     if (!validation.valid) return json({ error: "Action input was rejected: " + validation.reason }, 400);
+    if (typeof action !== "string") return json({ error: "A valid action name is required." }, 400);
+    const action = action;
 
     if (body.operation === "prepare") {
       const requestId = randomUUID(), taskId = randomUUID();
       const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
-      const payloadDigest = await digestFreshActionPayload({ userId: user.id, toolId: tool.id, action: body.action, input: body.input ?? null, requestId, taskId });
+      const payloadDigest = await digestFreshActionPayload({ userId: user.id, toolId: tool.id, action: action, input: body.input ?? null, requestId, taskId });
       const { admin } = clients();
       const preview = await admin.from("fresh_action_previews").insert({
         request_id: requestId, task_id: taskId, user_id: user.id, tool_id: tool.id,
-        action_name: body.action, payload_digest: payloadDigest, expires_at: expiresAt,
+        action_name: action, payload_digest: payloadDigest, expires_at: expiresAt,
       });
       if (preview.error) return json({ error: "Could not persist the exact action preview. Apply the feature-branch migration before enabling approvals." }, 503);
       return json({
         confirmationRequired: true, requestId, taskId, expiresAt,
-        exactAction: { toolId: tool.id, action: body.action, input: body.input ?? null, requestId, taskId },
+        exactAction: { toolId: tool.id, action: action, input: body.input ?? null, requestId, taskId },
         note: "Review this server-persisted exact action. No approval token is issued and no tool executes during preview.",
       });
     }
@@ -91,27 +93,27 @@ export async function POST(req: Request): Promise<Response> {
     if (Buffer.byteLength(secret, "utf8") < 32) return json({ error: "Approval signing secret must contain at least 32 bytes." }, 503);
 
     if (body.operation === "approve") {
-      const payloadDigest = await digestFreshActionPayload({ userId: user.id, toolId: tool.id, action: body.action, input: body.input ?? null, requestId: body.requestId, taskId: body.taskId });
+      const payloadDigest = await digestFreshActionPayload({ userId: user.id, toolId: tool.id, action: action, input: body.input ?? null, requestId: body.requestId, taskId: body.taskId });
       const preview = await admin.rpc("consume_fresh_action_preview", {
         p_request_id: body.requestId, p_task_id: body.taskId, p_user_id: user.id,
-        p_tool_id: tool.id, p_action_name: body.action, p_payload_digest: payloadDigest,
+        p_tool_id: tool.id, p_action_name: action, p_payload_digest: payloadDigest,
       });
       if (preview.error || preview.data !== true) return json({ error: "The exact preview is missing, expired, already approved or does not match this action." }, 403);
       const nonce = randomBytes(32).toString("hex");
       const approval = await issueFreshActionApproval({
-        secret, userId: user.id, toolId: tool.id, action: body.action!, input: body.input ?? null,
+        secret, userId: user.id, toolId: tool.id, action: action!, input: body.input ?? null,
         requestId: body.requestId, taskId: body.taskId, nonce,
       });
       const stored = await admin.from("fresh_action_approval_nonces").insert({
         nonce_hash: await hashFreshApprovalNonce(nonce), user_id: user.id,
-        tool_id: tool.id, action_name: body.action, payload_digest: approval.payloadDigest,
+        tool_id: tool.id, action_name: action, payload_digest: approval.payloadDigest,
         request_id: body.requestId, task_id: body.taskId,
         expires_at: new Date(approval.expiresAt).toISOString(),
       });
       if (stored.error) return json({ error: "Durable one-time approval storage is unavailable. Start a new preview." }, 503);
       return json({
         approval, requestId: body.requestId, taskId: body.taskId,
-        exactAction: { toolId: tool.id, action: body.action, input: body.input ?? null, requestId: body.requestId, taskId: body.taskId },
+        exactAction: { toolId: tool.id, action: action, input: body.input ?? null, requestId: body.requestId, taskId: body.taskId },
         expiresAt: new Date(approval.expiresAt).toISOString(),
       }, 201);
     }
@@ -119,15 +121,15 @@ export async function POST(req: Request): Promise<Response> {
     if (!body.approval || typeof body.approval !== "object") return json({ error: "A signed approval token is required." }, 400);
     const untrustedContext = createFreshUntrustedContextEnvelope({
       stage: "approved-action-input",
-      value: { action: body.action, input: body.input ?? null },
+      value: { action: action, input: body.input ?? null },
       sources: [
-        { source: "user-approved-action-name", text: body.action! },
+        { source: "user-approved-action-name", text: action! },
         { source: "user-approved-action-payload", text: JSON.stringify(body.input ?? null) },
       ],
     });
     const result = await toolRegistry.executeWithApproval(
       tool.id,
-      { action: body.action!, input: body.input ?? null },
+      { action: action!, input: body.input ?? null },
       {
         agentId: "owner-approved-api",
         userId: user.id,
