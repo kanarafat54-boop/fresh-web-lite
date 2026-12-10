@@ -19,6 +19,7 @@ on:
       - "data/fresh-eval/**"
       - "scripts/test-fresh-knowledge-retrieval.sh"
       - "scripts/fresh-knowledge-retrieval-comparison.mjs"
+      - "scripts/test-fresh-knowledge-retrieval-comparison.mjs"
       - ".github/workflows/fresh-knowledge-retrieval.yml"
 
 permissions:
