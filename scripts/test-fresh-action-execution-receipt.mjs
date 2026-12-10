@@ -92,7 +92,7 @@ assert.equal(handlerCalls, 1);
 assert.deepEqual(order, ["authorized", "reserved", "handler", "resolved", "completed"]);
 
 const blockedExpected = { ...expected, requestId: "receipt-request-2", taskId: "receipt-task-2" };
-const blockedApproval = issueFreshActionApproval({
+const blockedApproval = await issueFreshActionApproval({
   secret, ...blockedExpected, nonce: "receipt-nonce-00000000000000000002",
 });
 const blocked = await toolRegistry.executeWithApproval(
