@@ -101,4 +101,51 @@ const missingStore = await toolRegistry.executeWithApproval(
 );
 assert.equal(missingStore.status, "rejected");
 assert.equal(sideEffectCount, 1);
+
+let ambiguousHandlerCalls = 0;
+let ambiguousReserved = false;
+let ambiguousResolved;
+toolRegistry.register({
+  id: "test-ambiguous-side-effect",
+  name: "Ambiguous side effect",
+  category: "finance",
+  description: "Test-only ambiguous provider failure",
+  version: "1",
+  enabled: true,
+  executionMode: "live",
+  policy: { sideEffect: true, requiresApproval: true, maxRetries: 0 },
+  inputPolicy: { allowedInputKeys: ["reference"], maxBytes: 1024 },
+  handler: async () => {
+    ambiguousHandlerCalls += 1;
+    throw new Error("connection reset after provider accepted request");
+  },
+});
+const ambiguousExpected = {
+  userId: "user-1", toolId: "test-ambiguous-side-effect", action: "submit-payment",
+  input: { reference: "payment-123" }, requestId: "req-ambiguous", taskId: "task-ambiguous",
+};
+const ambiguousApproval = issueFreshActionApproval({
+  secret, ...ambiguousExpected, nonce: "ambiguous-nonce-0000000000000000001",
+});
+const ambiguousStore = {
+  secret,
+  consumeNonce: async () => true,
+  recordAuthorized: async () => true,
+  reserveOperationIntent: async () => { ambiguousReserved = true; return true; },
+  resolveOperationIntent: async ({ result }) => { ambiguousResolved = result.status; return true; },
+  recordResult: async () => true,
+};
+const ambiguousResult = await toolRegistry.executeWithApproval(
+  ambiguousExpected.toolId,
+  { action: ambiguousExpected.action, input: ambiguousExpected.input },
+  { ...executionContext, requestId: ambiguousExpected.requestId, taskId: ambiguousExpected.taskId, idempotencyKey: "ambiguous-key" },
+  ambiguousApproval,
+  ambiguousStore,
+);
+assert.equal(ambiguousReserved, true);
+assert.equal(ambiguousHandlerCalls, 1);
+assert.equal(ambiguousResult.status, "reconciliation-required", "an unclassified provider exception must remain ambiguous");
+assert.equal(ambiguousResolved, "reconciliation-required");
+assert.equal(ambiguousResult.retryable, false);
+assert.ok(ambiguousResult.evidence?.some((item) => item.id === "provider-reconciliation-required"));
 console.log("Fresh action-bound approval contract and tool execution tests: PASS");
