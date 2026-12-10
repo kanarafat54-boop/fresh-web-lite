@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Evidence } from "./FreshAIArchitecture.js";
 import { assessFreshKnowledge, isFreshKnowledgeUsable } from "./FreshKnowledgeFreshness.mjs";
 import { markFreshEvidenceUntrusted } from "../ara6/freshTrustPropagation.mjs";
+import { rankFreshEvidence } from "./FreshEvidenceReranker.mjs";
 
 /**
  * Shared platform-knowledge retrieval for every Fresh AI endpoint.
@@ -50,7 +51,7 @@ export async function retrieveFreshPlatformKnowledge(client: SupabaseClient | nu
     const best = rows.reduce((m, x) => Math.max(m, Number(x.rank) || 0), 0);
     // Do not unconditionally accept row zero: a zero-score result is not evidence.
     if (best <= 0) return [];
-    return toEvidence(enriched.filter((x) => (Number(x.rank) || 0) > 0 && (Number(x.rank) || 0) >= best * 0.6));
+    return rankFreshEvidence(goal, toEvidence(enriched.filter((x) => (Number(x.rank) || 0) > 0 && (Number(x.rank) || 0) >= best * 0.6)));
   }
 
   // Fallback when the database function is not installed yet: simple word matching.
@@ -67,5 +68,5 @@ export async function retrieveFreshPlatformKnowledge(client: SupabaseClient | nu
     .sort((a, b) => b.score - a.score)
     .slice(0, 4)
     .map(({ x }) => x);
-  return toEvidence(selected);
+  return rankFreshEvidence(goal, toEvidence(selected));
 }
