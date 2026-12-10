@@ -5,6 +5,7 @@
 set -euo pipefail
 : "${DATABASE_URL:?set DATABASE_URL to a throwaway database whose name ends in _test}"
 case "$DATABASE_URL" in *_test|*_test\?*) ;; *) echo "refusing: database name must end in _test" >&2; exit 2;; esac
+node scripts/test-fresh-knowledge-retrieval-comparison.mjs
 MIN_HIT1="${MIN_HIT1:-0.72}"   # the right section is first
 MIN_HIT4="${MIN_HIT4:-0.97}"   # the right section is among the 4 sections handed to the answer
 export PGOPTIONS='-c client_min_messages=warning'
