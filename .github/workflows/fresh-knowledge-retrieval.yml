@@ -9,6 +9,7 @@ on:
       - "data/fresh-eval/**"
       - "scripts/test-fresh-knowledge-retrieval.sh"
       - "scripts/fresh-knowledge-retrieval-comparison.mjs"
+      - "scripts/test-fresh-knowledge-retrieval-comparison.mjs"
       - ".github/workflows/fresh-knowledge-retrieval.yml"
   push:
     branches: [main]
@@ -50,6 +51,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Run offline retrieval comparison contract tests
+        run: node scripts/test-fresh-knowledge-retrieval-comparison.mjs
       - name: Install PostgreSQL client
         run: |
           sudo apt-get update
