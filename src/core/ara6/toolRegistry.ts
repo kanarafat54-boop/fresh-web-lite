@@ -163,7 +163,18 @@ class ToolRegistry {
         } finally { clearTimeout(timeout); context.signal?.removeEventListener("abort", forwardAbort); }
       } catch (error) {
         lastError = error;
-        if (context.signal?.aborted) return finish({ status: tool.policy?.sideEffect === true ? "reconciliation-required" : "failed", toolId, agentId: context.agentId, error: tool.policy?.sideEffect === true ? "Execution was cancelled after the side-effect handler started. Provider outcome is unknown; reconcile authoritative provider state before any retry." : "Execution cancelled.", retryable: false });
+        // After a side-effect handler is invoked, an unclassified exception is ambiguous:
+        // the provider may have committed remotely before the client observed the error.
+        if (tool.policy?.sideEffect === true) return finish({
+          status: "reconciliation-required",
+          toolId,
+          agentId: context.agentId,
+          error: context.signal?.aborted
+            ? "Execution was cancelled or timed out after the side-effect handler started. Provider outcome is unknown; reconcile authoritative provider state before any retry."
+            : "The side-effect handler failed after invocation. Provider outcome is unknown; reconcile authoritative provider state before any retry.",
+          retryable: false,
+        });
+        if (context.signal?.aborted) return finish({ status: "failed", toolId, agentId: context.agentId, error: "Execution cancelled.", retryable: false });
         if (attempt < maxRetries) await sleep(Math.min(1000 * 2 ** attempt, 4000), context.signal);
       }
     }
