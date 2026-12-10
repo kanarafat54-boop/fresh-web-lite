@@ -13,6 +13,8 @@ assert.match(route, /user_id", user\.id/);
 assert.match(route, /scope: "user"/);
 assert.match(route, /source: "user-consented-memory:v1"/);
 assert.match(route, /trust: "untrusted"/);
+assert.match(route, /trustStage: "memory-write"/);
+assert.match(route, /trustStage: "memory-retrieval"/);
 assert.match(route, /\.eq\("user_id", user\.id\)/);
 assert.match(route, /export async function DELETE/);
 assert.doesNotMatch(route, /\.upsert\(/, "consented memories must not overwrite an existing row");
