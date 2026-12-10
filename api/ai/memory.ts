@@ -65,7 +65,7 @@ export async function POST(req: Request): Promise<Response> {
     updated_at: new Date().toISOString(),
   }).select("id,content,scope,created_at,source").single();
   if (result.error || !result.data) return json({ error: "The memory could not be saved." }, 500);
-  return json({ saved: true, memory: { ...result.data, trust: "untrusted", trustStage: "memory-retrieval" } }, 201);
+  return json({ saved: true, memory: { ...result.data, trust: "untrusted", trustStage: "memory-write" } }, 201);
 }
 
 export async function DELETE(req: Request): Promise<Response> {
