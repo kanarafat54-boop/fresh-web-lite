@@ -60,10 +60,10 @@ export async function POST(req: Request): Promise<Response> {
     if (typeof body.toolId !== "string") return json({ error: "toolId is required." }, 400);
     const tool = eligibleTool(body.toolId);
     if (!tool) return json({ error: "This tool is not an enabled live side-effect tool with an approval policy." }, 409);
-    const validation = validateAction(tool, action, body.input);
+    const validation = validateAction(tool, body.action, body.input);
     if (!validation.valid) return json({ error: "Action input was rejected: " + validation.reason }, 400);
-    if (typeof action !== "string") return json({ error: "A valid action name is required." }, 400);
-    const action = action;
+    if (typeof body.action !== "string") return json({ error: "A valid action name is required." }, 400);
+    const action = body.action;
 
     if (body.operation === "prepare") {
       const requestId = randomUUID(), taskId = randomUUID();
