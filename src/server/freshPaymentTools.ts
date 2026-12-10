@@ -45,8 +45,12 @@ export function registerFreshPaymentTools() {
     const endpoints = JSON.parse(raw);
     const adapter = createFreshPaymentProviderAdapter({
       id, baseUrl, token, endpoints,
-      verifyWebhookSignature: ({ rawBody, signature }: { rawBody: string; signature: string }) =>
-        verifyFreshCommerceEventSignature({ rawBody, signature, secret: webhookSecret }),
+      verifyWebhookSignature: (args: unknown) => {
+        if (!args || typeof args !== "object") return false;
+        const candidate = args as { rawBody?: unknown; signature?: unknown };
+        if (typeof candidate.rawBody !== "string" || typeof candidate.signature !== "string") return false;
+        return verifyFreshCommerceEventSignature({ rawBody: candidate.rawBody, signature: candidate.signature, secret: webhookSecret });
+      },
     });
     const db = adminClient();
     const definitions = [
