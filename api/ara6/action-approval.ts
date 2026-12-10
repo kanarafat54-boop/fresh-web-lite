@@ -91,7 +91,7 @@ export async function POST(req: Request): Promise<Response> {
     if (Buffer.byteLength(secret, "utf8") < 32) return json({ error: "Approval signing secret must contain at least 32 bytes." }, 503);
 
     if (body.operation === "approve") {
-      const payloadDigest = digestFreshActionPayload({ userId: user.id, toolId: tool.id, action: body.action, input: body.input ?? null, requestId: body.requestId, taskId: body.taskId });
+      const payloadDigest = await digestFreshActionPayload({ userId: user.id, toolId: tool.id, action: body.action, input: body.input ?? null, requestId: body.requestId, taskId: body.taskId });
       const preview = await admin.rpc("consume_fresh_action_preview", {
         p_request_id: body.requestId, p_task_id: body.taskId, p_user_id: user.id,
         p_tool_id: tool.id, p_action_name: body.action, p_payload_digest: payloadDigest,
