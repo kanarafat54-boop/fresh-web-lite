@@ -102,7 +102,7 @@ export function compareRetrievers(examples, corpus, ftsRows) {
     lexical.set(row.id, bmRanked);
     const fused = new Map();
     for (const list of [ftsRanked, bmRanked]) {
-      list.forEach((item, index) => fused.set(item.id, (fused.get(item.id) ?? 0) + 1 / (60 + index + 1));
+      list.forEach((item, index) => fused.set(item.id, (fused.get(item.id) ?? 0) + 1 / (60 + index + 1)));
     }
     hybrid.set(row.id, [...fused].map(([id, score]) => ({ id, score }))
       .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id)));
