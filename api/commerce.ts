@@ -52,7 +52,7 @@ async function perform(db:any,userId:string,action:string,x:Record<string,unknow
     if(!["day","week","month","year"].includes(String(x.intervalUnit)))throw new Error("API usage plans require an explicit billing interval.");
     plan=createFreshApiUsagePlan({id:planId,name:x.name,currency:x.currency,priceMinorPer1000Requests:x.priceMinorPer1000Requests,includedRequests:x.includedRequests??0,includedBytes:x.includedBytes??0,priceMinorPerGiB:x.priceMinorPerGiB??0,active:false});
    }else{
-    const product=x.product??(x.serviceKind==="connectivity"?"partner_connectivity":x.serviceKind==="storage"?"storage_egress":"cloud_egress");
+    const product=typeof x.product==="string"?x.product:(x.serviceKind==="connectivity"?"partner_connectivity":x.serviceKind==="storage"?"storage_egress":"cloud_egress");
     plan=createFreshBandwidthPackage({id:planId,name:x.name,currency:x.currency,priceMinor:x.priceMinor,includedBytes:x.includedBytes,validityDays:x.validityDays,product,partnerId:x.partnerId??null,region:x.region??x.regionCode,priceMinorPerGiB:x.priceMinorPerGiB??0,active:false});
    }
    const row={owner_id:userId,plan_key:planId,product_kind:x.planKind,plan_kind:x.planKind,name:plan.name,currency:plan.currency,price_minor:x.planKind==="subscription"?plan.amountMinor:x.planKind==="api_usage"?plan.priceMinorPer1000Requests:plan.priceMinor,price_minor_per_1000_requests:x.planKind==="api_usage"?plan.priceMinorPer1000Requests:null,validity_days:plan.validityDays??null,interval_unit:x.planKind==="subscription"?plan.interval:x.planKind==="api_usage"?x.intervalUnit:null,included_requests:plan.includedRequests??0,included_bytes:plan.includedBytes??0,active:false,status:"draft",idempotency_key:randomUUID(),metadata:{entitlements:plan.entitlements??[],validityDays:plan.validityDays??null,product:plan.product??null,partnerId:plan.partnerId??null,region:plan.region??null,priceMinorPerGiB:plan.priceMinorPerGiB??x.priceMinorPerGiB??0,pricingModel:x.planKind==="api_usage"?"per_1000_requests":"fixed_allowance"}};
@@ -138,7 +138,7 @@ export async function POST(req:Request):Promise<Response>{
    if(!body.action||!MUTATIONS.includes(body.action)||!body.actionInput||typeof body.actionInput!=="object"||Array.isArray(body.actionInput))return json({error:"A supported action and exact actionInput are required."},400);
    if(Buffer.byteLength(JSON.stringify(body.actionInput),"utf8")>16*1024)return json({error:"Action payload exceeds 16 KB."},413);
    const requestId=randomUUID(),taskId=randomUUID(),expiresAt=new Date(Date.now()+5*60*1000).toISOString();
-   const payloadDigest=digestFreshActionPayload({userId:user.id,toolId:"commerce",action:body.action,input:body.actionInput,requestId,taskId});
+   const payloadDigest=await digestFreshActionPayload({userId:user.id,toolId:"commerce",action:body.action,input:body.actionInput,requestId,taskId});
    const preview=await db.from("fresh_action_previews").insert({request_id:requestId,task_id:taskId,user_id:user.id,tool_id:"commerce",action_name:body.action,payload_digest:payloadDigest,expires_at:expiresAt});
    if(preview.error)return json({error:"Could not persist the exact preview. Apply the reviewed feature-branch migration before approving commerce actions."},503);
    return json({ok:true,requiresExplicitConfirmation:true,exactAction:{toolId:"commerce",action:body.action,input:body.actionInput,requestId,taskId},requestId,taskId,expiresAt,approvalWindowSeconds:300,note:"Review this persisted exact action. Do not call approve_action until the signed-in user explicitly confirms it."});
@@ -146,11 +146,11 @@ export async function POST(req:Request):Promise<Response>{
   if(body.operation==="approve_action"){
    if(!body.action||!MUTATIONS.includes(body.action)||!body.actionInput||typeof body.actionInput!=="object"||Array.isArray(body.actionInput)||!id(body.requestId)||!id(body.taskId))return json({error:"A supported action, exact actionInput, requestId and taskId are required."},400);
    if(Buffer.byteLength(JSON.stringify(body.actionInput),"utf8")>16*1024)return json({error:"Action payload exceeds 16 KB."},413);
-   const payloadDigest=digestFreshActionPayload({userId:user.id,toolId:"commerce",action:body.action,input:body.actionInput,requestId:body.requestId,taskId:body.taskId});
+   const payloadDigest=await digestFreshActionPayload({userId:user.id,toolId:"commerce",action:body.action,input:body.actionInput,requestId:body.requestId,taskId:body.taskId});
    const preview=await db.rpc("consume_fresh_action_preview",{p_request_id:body.requestId,p_task_id:body.taskId,p_user_id:user.id,p_tool_id:"commerce",p_action_name:body.action,p_payload_digest:payloadDigest});
    if(preview.error||preview.data!==true)return json({error:"The exact preview is missing, expired, already approved or does not match this action."},403);
-   const nonce=randomBytes(32).toString("hex"),approval=issueFreshActionApproval({secret,userId:user.id,toolId:"commerce",action:body.action,input:body.actionInput,requestId:body.requestId,taskId:body.taskId,nonce});
-   const stored=await db.from("fresh_action_approval_nonces").insert({nonce_hash:hashFreshApprovalNonce(nonce),user_id:user.id,tool_id:"commerce",action_name:body.action,payload_digest:approval.payloadDigest,request_id:body.requestId,task_id:body.taskId,expires_at:new Date(approval.expiresAt).toISOString()});
+   const nonce=randomBytes(32).toString("hex"),approval=await issueFreshActionApproval({secret,userId:user.id,toolId:"commerce",action:body.action,input:body.actionInput,requestId:body.requestId,taskId:body.taskId,nonce});
+   const stored=await db.from("fresh_action_approval_nonces").insert({nonce_hash:await hashFreshApprovalNonce(nonce),user_id:user.id,tool_id:"commerce",action_name:body.action,payload_digest:approval.payloadDigest,request_id:body.requestId,task_id:body.taskId,expires_at:new Date(approval.expiresAt).toISOString()});
    if(stored.error)return json({error:"Durable approval store is not available. Apply the reviewed feature-branch migration before enabling commerce writes."},503);
    return json({ok:true,approval,exactAction:{toolId:"commerce",action:body.action,input:body.actionInput,requestId:body.requestId,taskId:body.taskId},expiresAt:new Date(approval.expiresAt).toISOString()});
   }
