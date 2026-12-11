@@ -73,7 +73,7 @@ const consumeNonce = async ({ nonceHash }) => {
   usedApprovalNonces.add(nonceHash);
   return true;
 };
-const approvalToken = issueFreshActionApproval({ secret: approvalSecret, ...expectedApproval, nonce: "registry-test-nonce-000000000001" });
+const approvalToken = await issueFreshActionApproval({ secret: approvalSecret, ...expectedApproval, nonce: "registry-test-nonce-000000000001" });
 const verifiedSideEffect = await toolRegistry.executeWithApproval(
   "fresh-tool-boundary-side-effect-test", { action: "perform", input: {} },
   { agentId: "test", userId: "user-1", requestId: "request-123", taskId: "task-123", approved: true },
@@ -91,7 +91,7 @@ assert.equal(sideEffectHandlerCalls, 1, "replayed approval must not invoke the h
 const mismatchedSideEffect = await toolRegistry.executeWithApproval(
   "fresh-tool-boundary-side-effect-test", { action: "perform", input: { amount: 99 } },
   { agentId: "test", userId: "user-1", requestId: "request-123", taskId: "task-123" },
-  issueFreshActionApproval({ secret: approvalSecret, ...expectedApproval, nonce: "registry-test-nonce-000000000002" }),
+  await issueFreshActionApproval({ secret: approvalSecret, ...expectedApproval, nonce: "registry-test-nonce-000000000002" }),
   { secret: approvalSecret, consumeNonce },
 );
 assert.equal(mismatchedSideEffect.status, "rejected");
