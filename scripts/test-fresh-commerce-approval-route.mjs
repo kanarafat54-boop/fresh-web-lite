@@ -93,7 +93,7 @@ assert.match(events,/bandwidth_contributor/);
 assert.match(events,/commission_minor:calc\.platformFeeMinor/);
 assert.match(events,/seller_net_minor:calc\.recipientShareMinor/);
 assert.match(events,/status:"earned"/);
-assert.match(events,/sourceKind==="commission"?"seller_net_minor"/);
+assert.match(events,/sourceKind==="commission"\?"seller_net_minor"/);
 assert.match(events,/net_minor:earning\.amountMinor/);
 assert.equal(routes.find(route=>route.src==="/api/commerce-events")?.dest,"/api/commerce?__fresh_commerce_events=1");
 assert.equal(routes.find(route=>route.src==="/api/commerce/partner")?.dest,"/api/commerce?__fresh_commerce_partner=1");
