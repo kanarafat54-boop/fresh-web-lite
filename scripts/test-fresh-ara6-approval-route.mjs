@@ -16,7 +16,7 @@ assert.ok(api.includes("request_id: requestId, task_id: taskId, user_id: user.id
 assert.ok(api.includes("payload_digest: payloadDigest, expires_at: expiresAt"));
 assert.ok(api.includes("authenticatedUser(req)"));
 assert.ok(api.includes("fresh_action_approval_nonces"));
-assert.ok(api.includes("tool_id: tool.id, action_name: body.action, payload_digest: approval.payloadDigest"));
+assert.ok(api.includes("tool_id: tool.id, action_name: action, payload_digest: approval.payloadDigest"));
 assert.ok(api.includes("p_tool_id: record.toolId, p_action_name: record.action, p_payload_digest: record.payloadDigest"));
 assert.ok(api.includes("toolRegistry.executeWithApproval"));
 assert.ok(api.includes("createFreshUntrustedContextEnvelope"));
