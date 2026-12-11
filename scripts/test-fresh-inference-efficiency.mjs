@@ -24,7 +24,9 @@ const comparison = compareFreshInferenceProfiles(baseline, candidate);
 assert.equal(comparison.status, "fixture-comparison");
 assert.equal(comparison.throughputImprovementX, 20);
 assert.equal(comparison.meets20xTarget, true);
-assert.equal(comparison.capabilityClaimAllowed, false, "synthetic fixtures can never support a capability claim");
+assert.equal(comparison.capabilityClaimAllowed, false, "no profile can automatically authorize a capability claim");
+assert.equal(comparison.evidenceEligibleForIndependentReview, false);
+assert.equal(comparison.independentReviewRequired, true);
 assert.equal(comparison.candidate.cacheHitRate, 0.7);
 
 const tooSmall = { ...baseline, sampleCount: 2, samples: baseline.samples.slice(0, 2) };
