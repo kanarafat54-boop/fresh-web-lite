@@ -2,7 +2,7 @@ import fs from "node:fs";
 
 const read = (path) => fs.readFileSync(path, "utf8");
 const ask = read("api/ai/ask.ts");
-const stream = read("api/ai/stream.ts");
+const stream = read("src/server/routes/ai/stream.ts");
 const conversations = read("api/ai/conversations.ts");
 const client = read("src/app/components/FreshAIUnified.tsx");
 const conversationService = read("src/features/ai/services/conversationService.ts");
