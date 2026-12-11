@@ -46,14 +46,15 @@ async function perform(db:any,userId:string,action:string,x:Record<string,unknow
   }
   case "create_plan":{
    if(!["subscription","api_usage","bandwidth"].includes(String(x.planKind)))throw new Error("Unsupported plan kind.");
+   const planName=typeof x.name==="string"?x.name.trim():"";const currency=typeof x.currency==="string"?x.currency.toUpperCase():"";if(!planName||planName.length>120||!/^[A-Z]{3}$/.test(currency))throw new Error("A plan name and ISO 4217 currency code are required.");
    const planId=randomUUID();let plan:any;
-   if(x.planKind==="subscription")plan=createFreshSubscriptionPlan({id:planId,name:x.name,currency:x.currency,amountMinor:x.priceMinor,interval:x.intervalUnit,entitlements:Array.isArray(x.entitlements)?x.entitlements:["subscription"],active:false});
+   if(x.planKind==="subscription")plan=createFreshSubscriptionPlan({id:planId,name:planName,currency,amountMinor:x.priceMinor,interval:x.intervalUnit,entitlements:Array.isArray(x.entitlements)?x.entitlements:["subscription"],active:false});
    else if(x.planKind==="api_usage"){
     if(!["day","week","month","year"].includes(String(x.intervalUnit)))throw new Error("API usage plans require an explicit billing interval.");
-    plan=createFreshApiUsagePlan({id:planId,name:x.name,currency:x.currency,priceMinorPer1000Requests:x.priceMinorPer1000Requests,includedRequests:x.includedRequests??0,includedBytes:x.includedBytes??0,priceMinorPerGiB:x.priceMinorPerGiB??0,active:false});
+    plan=createFreshApiUsagePlan({id:planId,name:planName,currency,priceMinorPer1000Requests:x.priceMinorPer1000Requests,includedRequests:x.includedRequests??0,includedBytes:x.includedBytes??0,priceMinorPerGiB:x.priceMinorPerGiB??0,active:false});
    }else{
     const product=typeof x.product==="string"?x.product:(x.serviceKind==="connectivity"?"partner_connectivity":x.serviceKind==="storage"?"storage_egress":"cloud_egress");
-    plan=createFreshBandwidthPackage({id:planId,name:x.name,currency:x.currency,priceMinor:x.priceMinor,includedBytes:x.includedBytes,validityDays:x.validityDays,product,partnerId:x.partnerId??null,region:x.region??x.regionCode,priceMinorPerGiB:x.priceMinorPerGiB??0,active:false});
+    plan=createFreshBandwidthPackage({id:planId,name:planName,currency,priceMinor:x.priceMinor,includedBytes:x.includedBytes,validityDays:x.validityDays,product,partnerId:x.partnerId??null,region:x.region??x.regionCode,priceMinorPerGiB:x.priceMinorPerGiB??0,active:false});
    }
    const row={owner_id:userId,plan_key:planId,product_kind:x.planKind,plan_kind:x.planKind,name:plan.name,currency:plan.currency,price_minor:x.planKind==="subscription"?plan.amountMinor:x.planKind==="api_usage"?plan.priceMinorPer1000Requests:plan.priceMinor,price_minor_per_1000_requests:x.planKind==="api_usage"?plan.priceMinorPer1000Requests:null,validity_days:plan.validityDays??null,interval_unit:x.planKind==="subscription"?plan.interval:x.planKind==="api_usage"?x.intervalUnit:null,included_requests:plan.includedRequests??0,included_bytes:plan.includedBytes??0,active:false,status:"draft",idempotency_key:randomUUID(),metadata:{entitlements:plan.entitlements??[],validityDays:plan.validityDays??null,product:plan.product??null,partnerId:plan.partnerId??null,region:plan.region??null,priceMinorPerGiB:plan.priceMinorPerGiB??x.priceMinorPerGiB??0,pricingModel:x.planKind==="api_usage"?"per_1000_requests":"fixed_allowance"}};
    const r=await db.from("fresh_commerce_plans").insert(row).select("id,plan_kind,name,currency,price_minor,interval_unit,included_requests,included_bytes,active").single();if(r.error)throw r.error;
