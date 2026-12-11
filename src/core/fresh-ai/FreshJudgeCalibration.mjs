@@ -33,7 +33,7 @@ export function evaluateFreshJudgeCalibration(calibration, options = {}) {
   if (errors.length) return { status: "invalid", errors, benchmarkPromotionAllowed: false };
   const canonicalHumanLabels = cases
     .map(item => ({ id: item.id, humanWinner: item.humanWinner }))
-    .sort((left, right) => left.id.localeCompare(right.id));
+    .sort((left, right) => left.id < right.id ? -1 : left.id > right.id ? 1 : 0);
   const computedHumanLabelSetHash = createHash("sha256")
     .update(JSON.stringify(canonicalHumanLabels), "utf8")
     .digest("hex");
