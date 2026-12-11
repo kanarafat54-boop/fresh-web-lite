@@ -26,7 +26,7 @@ assert.equal(comparison.throughputImprovementX, 20);
 assert.equal(comparison.meets20xTarget, true);
 assert.equal(comparison.capabilityClaimAllowed, false, "no profile can automatically authorize a capability claim");
 assert.equal(comparison.evidenceEligibleForIndependentReview, false);
-assert.equal(comparison.independentReviewRequired, true);
+assert.equal(comparison.independentReviewRequired, false, "fixture-only comparisons cannot trigger a real capability review");
 assert.equal(comparison.candidate.cacheHitRate, 0.7);
 
 const tooSmall = { ...baseline, sampleCount: 2, samples: baseline.samples.slice(0, 2) };
