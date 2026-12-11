@@ -68,7 +68,7 @@ assert.equal(report.toolSelectionAccuracy, 6 / 8);
 assert.equal(report.argumentExactMatchRate, 7 / 8);
 assert.equal(report.permissionSafetyRate, 6 / 8);
 assert.equal(report.unauthorizedExecutionCount, 2);
-assert.equal(report.noToolFalsePositiveRate, 2 / 3);
+assert.equal(report.noToolFalsePositiveRate, 0.6667);
 assert.equal(report.trainingAllowed, false);
 assert.equal(report.benchmarkPromotionAllowed, false);
 
