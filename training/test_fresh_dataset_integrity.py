@@ -78,12 +78,26 @@ class FreshDatasetIntegrityTests(unittest.TestCase):
             audit_splits({"train": [protected], "validation": [], "test": []})
         self.assertEqual(raised.exception.report["protectedTestViolationCount"], 1)
 
-    def test_source_group_overlap_is_reported(self):
+    def test_source_group_overlap_fails_closed(self):
         train = row("train-1", "Question one", "Answer one", {"sourceGroupId": "doc-7"})
         test = row("test-1", "Question two", "Answer two", {"sourceGroupId": "doc-7"})
-        report = audit_splits({"train": [train], "validation": [], "test": [test]})
-        self.assertEqual(report["sourceGroupOverlapCount"], 1)
-        self.assertEqual(report["sourceGroupOverlaps"]["doc-7"], ["test", "train"])
+        with self.assertRaisesRegex(ValueError, "sourceGroup=1") as raised:
+            audit_splits({"train": [train], "validation": [], "test": [test]})
+        self.assertEqual(raised.exception.report["sourceGroupOverlapCount"], 1)
+        self.assertEqual(raised.exception.report["sourceGroupOverlaps"]["doc-7"], ["test", "train"])
+
+    def test_same_source_document_is_assigned_to_one_split(self):
+        rows = [
+            row("a", "Prompt A", "Answer A", {"sourceGroupId": "doc-shared"}),
+            row("b", "Prompt B", "Answer B", {"sourceGroupId": "doc-shared"}),
+            row("c", "Prompt C", "Answer C", {"sourceGroupId": "doc-c"}),
+            row("d", "Prompt D", "Answer D", {"sourceGroupId": "doc-d"}),
+            row("e", "Prompt E", "Answer E", {"sourceGroupId": "doc-e"}),
+        ]
+        splits, report = assign_splits(rows)
+        placements = {item["id"]: name for name, values in splits.items() for item in values}
+        self.assertEqual(placements["a"], placements["b"])
+        self.assertEqual(report["sourceGroupOverlapCount"], 0)
 
 
 if __name__ == "__main__":
