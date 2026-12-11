@@ -69,7 +69,7 @@ export function evaluateEvidence(evidence, registry, { now = Date.now(), claimKe
       reasons.push("evidence-stale-or-undated");
     }
     if (typeof item.excerpt !== "string" || !item.excerpt.trim()) reasons.push("evidence-excerpt-missing");
-    matched.push({ sourceId: source.id, independenceGroup: source.independenceGroup, authorityTier: source.authorityTier, stance: item.stance, claimKey: typeof item.claimKey === "string" && item.claimKey.trim() ? item.claimKey.trim() : (typeof claimKey === "string" && claimKey.trim() ? claimKey.trim() : "__unkeyed_batch__") });
+    matched.push({ sourceId: source.id, independenceGroup: source.independenceGroup.trim().toLowerCase(), authorityTier: source.authorityTier, stance: item.stance, claimKey: typeof item.claimKey === "string" && item.claimKey.trim() ? item.claimKey.trim() : (typeof claimKey === "string" && claimKey.trim() ? claimKey.trim() : "__unkeyed_batch__") });
   }
   const groups = new Set(matched.map((item) => item.independenceGroup));
   if (groups.size < registry.policy.minimumIndependentSourceGroups) reasons.push("independent-source-groups-insufficient");
