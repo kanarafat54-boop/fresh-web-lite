@@ -33,7 +33,7 @@ export function summarizeFreshInferenceProfile(profile) {
   const latency = samples.map(sample => sample.prefillMs + sample.decodeMs);
   const sampleCount = samples.length;
   return {
-    status: sampleCount >= 30 ? "measured" : "insufficient-samples",
+    status: profile.fixtureOnly === true || profile.evidenceType === "synthetic-fixture" ? "fixture" : sampleCount >= 30 && profile.evidenceType === "measured" ? "measured" : sampleCount >= 30 ? "unverified" : "insufficient-samples",
     sampleCount,
     workloadHash: profile.workloadHash,
     environmentFingerprint: profile.environmentFingerprint,
@@ -54,22 +54,23 @@ export function compareFreshInferenceProfiles(baselineProfile, candidateProfile)
   if (baseline.status === "invalid" || candidate.status === "invalid") {
     return { status: "invalid", baselineErrors: baseline.errors ?? [], candidateErrors: candidate.errors ?? [], capabilityClaimAllowed: false };
   }
-  if (baseline.status !== "measured" || candidate.status !== "measured") {
+  if (baseline.sampleCount < 30 || candidate.sampleCount < 30) {
     return { status: "insufficient-samples", baseline, candidate, capabilityClaimAllowed: false };
   }
   if (baseline.workloadHash !== candidate.workloadHash || baseline.environmentFingerprint !== candidate.environmentFingerprint) {
     return { status: "incomparable", baseline, candidate, capabilityClaimAllowed: false, reason: "workload-and-environment-must-match" };
   }
+  const fixtureComparison = baseline.status === "fixture" || candidate.status === "fixture";
   const throughputX = Number((candidate.decodeTokensPerSecond / baseline.decodeTokensPerSecond).toFixed(3));
   const p95LatencyReductionPercent = Number(((baseline.p95LatencyMs - candidate.p95LatencyMs) / baseline.p95LatencyMs * 100).toFixed(2));
   const peakMemoryReductionPercent = Number(((baseline.peakMemoryBytes - candidate.peakMemoryBytes) / baseline.peakMemoryBytes * 100).toFixed(2));
   const meets20xTarget = throughputX >= 20 && candidate.p95LatencyMs <= baseline.p95LatencyMs && candidate.peakMemoryBytes <= baseline.peakMemoryBytes;
-  const capabilityClaimAllowed = baseline.evidenceType === "measured" && candidate.evidenceType === "measured" &&
+  const capabilityClaimAllowed = baseline.status === "measured" && candidate.status === "measured" && baseline.evidenceType === "measured" && candidate.evidenceType === "measured" &&
     baseline.fixtureOnly !== true && candidate.fixtureOnly !== true &&
     typeof baseline.independentRunId === "string" && typeof candidate.independentRunId === "string" &&
     baseline.independentRunId !== candidate.independentRunId;
   return {
-    status: "comparable",
+    status: fixtureComparison ? "fixture-comparison" : baseline.status === "measured" && candidate.status === "measured" ? "comparable" : "comparable-unverified",
     throughputImprovementX: throughputX,
     p95LatencyReductionPercent,
     peakMemoryReductionPercent,
