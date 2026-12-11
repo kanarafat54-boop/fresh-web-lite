@@ -75,8 +75,9 @@ class MixTest(unittest.TestCase):
             row("lineage-d", "Unique prompt D", "Unique answer D"),
             row("lineage-e", "Unique prompt E", "Unique answer E"),
         ]
-        rows[0]["metadata"].update({"sourceGroupId": "group-a", "sourceDocumentId": "document-shared"})
-        rows[1]["metadata"].update({"sourceGroupId": "group-b", "sourceDocumentId": "document-shared"})
+        rows[0]["metadata"].update({"sourceGroupId": "group-a", "sourceDocumentId": "document-a"})
+        rows[1]["metadata"].update({"sourceGroupId": "group-b", "sourceDocumentId": "document-a"})
+        rows[2]["metadata"].update({"sourceGroupId": "group-b", "sourceDocumentId": "document-b"})
         with gzip.open(self.tmp / "lineage.jsonl.gz", "wt", encoding="utf-8") as fh:
             for item in rows:
                 fh.write(json.dumps(item) + "\\n")
@@ -85,6 +86,7 @@ class MixTest(unittest.TestCase):
         placements = {item["id"]: "train" for item in train}
         placements.update({item["id"]: "validation" for item in validation})
         self.assertEqual(placements["lineage-a"], placements["lineage-b"])
+        self.assertEqual(placements["lineage-b"], placements["lineage-c"], "transitive source identifiers must remain in one split")
 
     def test_near_duplicate_prompts_do_not_leak_across_training_splits(self):
         first = (
