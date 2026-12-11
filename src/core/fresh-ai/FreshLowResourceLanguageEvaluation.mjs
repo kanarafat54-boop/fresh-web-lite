@@ -68,7 +68,7 @@ export function validateFreshLanguageEvaluationRecords(manifest, records, option
     const source = sources.get(record.sourceId);
     if (!source) errors.push(prefix + "source-not-registered");
     else if (source.evaluationAllowed !== true || source.licenseStatus !== "verified" || source.accessStatus !== "approved") errors.push(prefix + "source-not-approved-for-evaluation");
-    if (record.humanReviewed !== true || typeof record.reviewerId !== "string" || !record.reviewerId.trim()) errors.push(prefix + "native-speaker-review-required");
+    if (record.humanReviewed !== true || record.reviewerRole !== "native-speaker" || record.reviewerLanguageCode !== record.languageCode || typeof record.reviewerId !== "string" || !record.reviewerId.trim()) errors.push(prefix + "native-speaker-review-required");
     const reviewedAt = Date.parse(record.reviewedAt ?? "");
     if (!Number.isFinite(reviewedAt) || reviewedAt > now + 5 * 60_000) errors.push(prefix + "review-timestamp-invalid");
     for (const field of ["prompt","reference","prediction"]) {
