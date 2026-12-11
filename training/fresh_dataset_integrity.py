@@ -48,13 +48,15 @@ def assign_splits(rows: list[dict]) -> tuple[dict[str, list[dict]], dict]:
         if input_key:
             if input_key in first_input:
                 union(index, first_input[input_key])
-            else:
-                first_input[input_key] = index
+            if input_key in first_target:
+                union(index, first_target[input_key])
+            first_input.setdefault(input_key, index)
         if target_key:
             if target_key in first_target:
                 union(index, first_target[target_key])
-            else:
-                first_target[target_key] = index
+            if target_key in first_input:
+                union(index, first_input[target_key])
+            first_target.setdefault(target_key, index)
 
     grouped = defaultdict(list)
     for index, row in enumerate(rows):
@@ -113,6 +115,7 @@ def audit_splits(splits: dict[str, list[dict]], near_threshold: float = 0.90) ->
     protected_violations = []
     source_groups = defaultdict(set)
     text_index = {"input": {}, "target": {}}
+    all_text_index = {}
     near_duplicates = []
 
     for split_name in split_names:
@@ -145,6 +148,17 @@ def audit_splits(splits: dict[str, list[dict]], near_threshold: float = 0.90) ->
                     })
                 else:
                     text_index[field].setdefault(normalized, {"id": row_id, "split": split_name})
+                previous_any = all_text_index.get(normalized)
+                if previous_any and previous_any["split"] != split_name and previous_any["field"] != field:
+                    exact.append({
+                        "field": "cross-field",
+                        "firstId": previous_any["id"],
+                        "firstSplit": previous_any["split"],
+                        "secondId": row_id,
+                        "secondSplit": split_name,
+                    })
+                else:
+                    all_text_index.setdefault(normalized, {"id": row_id, "split": split_name, "field": field})
 
     # Character 5-gram Jaccard narrows candidates without a third-party dependency.
     # Short strings are covered by exact matching above; long near-duplicates are audited.
