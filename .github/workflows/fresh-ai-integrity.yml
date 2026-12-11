@@ -46,6 +46,8 @@ jobs:
         run: npm run test:fresh-evidence-reranker
       - name: Fresh AI answer claim grounding tests
         run: npm run test:fresh-answer-grounding
+      - name: Fresh African low-resource language evaluation gate
+        run: npm run test:fresh-low-resource-language-evaluation
       - name: Fresh AI untrusted-content injection-safety tests
         run: npm run test:fresh-injection-safety
       - name: Fresh AI explicit memory consent contract
