@@ -21,7 +21,7 @@ assert.equal(calls, 0, "ordinary registry execution must never run a side effect
 const approval = await issueFreshActionApproval({ secret, ...expected, nonce: "registry-nonce-0000000000000000000001" });
 const used = new Set();
 const consumeNonce = async ({ nonceHash }) => { if (used.has(nonceHash)) return false; used.add(nonceHash); return true; };
-const receiptWriter = { recordAuthorized: async () => true, recordResult: async () => true };
+const receiptWriter = { recordAuthorized: async () => true, reserveOperationIntent: async () => true, resolveOperationIntent: async () => true, recordResult: async () => true };
 const approved = await toolRegistry.executeWithApproval(toolId, { action: expected.action, input: expected.input }, context, approval, { secret, consumeNonce, ...receiptWriter });
 assert.equal(approved.status, "completed");
 assert.equal(calls, 1);
