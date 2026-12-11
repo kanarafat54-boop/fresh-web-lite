@@ -74,6 +74,10 @@ export function compareRetrievers(examples, corpus, ftsRows) {
     if (typeof doc.title !== "string" || typeof doc.content !== "string") throw new Error("Corpus documents require title and content strings");
   }
   const exampleIds = validateUnique(examples.map(row => row?.id), "evaluation example");
+  for (const row of examples) {
+    if (typeof row.input !== "string" || !row.input.trim()) throw new Error("Evaluation query is missing input: " + row.id);
+    if (!corpus.some(doc => doc.content === row.reference)) throw new Error("Gold reference is absent from exported retrieval corpus: " + row.id);
+  }
   const ftsIds = validateUnique(ftsRows.map(row => row?.id), "PostgreSQL FTS query");
   for (const id of exampleIds) if (!ftsIds.has(id)) throw new Error("Missing PostgreSQL FTS ranking for query: " + id);
   for (const id of ftsIds) if (!exampleIds.has(id)) throw new Error("Unexpected PostgreSQL FTS ranking for query: " + id);
