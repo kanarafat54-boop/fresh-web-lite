@@ -5,7 +5,7 @@ const gateway = read("src/core/fresh-ai/FreshAIIntelligenceGateway.ts");
 const goal = read("src/core/fresh-ai/FreshGoalUnderstanding.ts");
 const kernel = read("src/core/fresh-ai/FreshAIKernel.ts");
 const ask = read("api/ai/ask.ts");
-const stream = read("api/ai/stream.ts");
+const stream = read("src/server/routes/ai/stream.ts");
 
 if (!gateway.includes("understandFreshGoal(input,conversation,r.intent)")) throw new Error("Gateway is not using Fresh-owned goal understanding");
 if (!gateway.includes('process.env.FRESH_ALLOW_EXTERNAL_ANSWER_PROVIDER==="true"')) throw new Error("External answer provider is not explicitly opt-in");
