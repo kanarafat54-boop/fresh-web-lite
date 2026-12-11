@@ -227,7 +227,8 @@
     "test:fresh-low-resource-language-evaluation": "node scripts/test-fresh-low-resource-language-evaluation.mjs",
     "test:fresh-inference-efficiency": "node scripts/test-fresh-inference-efficiency.mjs",
     "test:fresh-judge-calibration": "node scripts/test-fresh-judge-calibration.mjs",
-    "test:fresh-external-media-search": "node scripts/test-fresh-external-media-search.mjs"
+    "test:fresh-external-media-search": "node scripts/test-fresh-external-media-search.mjs",
+    "test:fresh-prompt-budget": "node --experimental-strip-types scripts/test-fresh-prompt-budget.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.13.0",
