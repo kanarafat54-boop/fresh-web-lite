@@ -7,6 +7,12 @@
   "datasetDownloadsPerformed": false,
   "languages": [
     {
+      "code": "eng",
+      "name": "English (Ugandan context)",
+      "family": "Germanic",
+      "priority": "source-baseline"
+    },
+    {
       "code": "lug",
       "name": "Luganda",
       "family": "Bantu",
@@ -191,6 +197,12 @@
       "name": "Ma'di",
       "family": "Central Sudanic",
       "priority": "tier-2"
+    },
+    {
+      "code": "ibo",
+      "name": "Igbo",
+      "family": "Volta-Niger",
+      "priority": "tier-3"
     }
   ],
   "evaluationDimensions": [
