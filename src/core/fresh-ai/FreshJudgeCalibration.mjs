@@ -7,7 +7,7 @@ export function evaluateFreshJudgeCalibration(calibration, options = {}) {
   const errors = [];
   if (!calibration || calibration.schema !== "fresh-judge-calibration-v1") errors.push("calibration-schema-invalid");
   if (typeof calibration?.judgeVersion !== "string" || !calibration.judgeVersion) errors.push("judge-version-missing");
-  if (typeof calibration?.humanLabelSetHash !== "string" || !calibration.humanLabelSetHash) errors.push("human-label-set-hash-missing");
+  if (typeof calibration?.humanLabelSetHash !== "string" || !/^[0-9a-f]{64}$/.test(calibration.humanLabelSetHash)) errors.push("human-label-set-hash-invalid");
   if (!Array.isArray(calibration?.cases) || !calibration.cases.length) errors.push("calibration-cases-empty");
   const cases = Array.isArray(calibration?.cases) ? calibration.cases : [];
   const ids = new Set();
@@ -20,7 +20,7 @@ export function evaluateFreshJudgeCalibration(calibration, options = {}) {
     for (const field of ["humanWinner","order1Winner","order2Winner","lengthPerturbationWinner","identitySwapWinner"]) {
       if (!WINNERS.has(item[field])) errors.push(prefix + field + "-invalid");
     }
-    if (item.humanReviewed !== true || typeof item.reviewerId !== "string" || !item.reviewerId.trim()) errors.push(prefix + "human-review-required");
+    if (item.humanReviewed !== true || item.reviewerRole !== "domain-expert" || typeof item.reviewerId !== "string" || !item.reviewerId.trim()) errors.push(prefix + "human-review-required");
     if (item.candidateIdentitiesMasked !== true) errors.push(prefix + "candidate-identities-not-masked");
     if (!Array.isArray(item.repeatWinners) || item.repeatWinners.length < 3 || item.repeatWinners.some(value => !WINNERS.has(value))) errors.push(prefix + "repeat-samples-invalid");
     if (WINNERS.has(item.humanWinner) && item.order1Winner === item.humanWinner) humanMatches += 1;
@@ -47,7 +47,7 @@ export function evaluateFreshJudgeCalibration(calibration, options = {}) {
     metrics.orderInvariance === 1 && metrics.lengthStability === 1 &&
     metrics.identitySwapStability === 1 && metrics.repeatConsistency === 1;
   return {
-    status: calibrated ? "calibrated-for-assisted-evaluation" : "calibration-failed",
+    status: calibration.fixtureOnly === true ? calibrated ? "fixture-calibrated" : "fixture-calibration-failed" : calibrated ? "calibrated-for-assisted-evaluation" : "calibration-failed",
     calibrated,
     metrics,
     fixtureOnly: calibration.fixtureOnly === true,
