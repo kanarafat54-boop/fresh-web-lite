@@ -24,7 +24,7 @@ def digest_text(value: str) -> str:
 
 
 def sha256(path: Path) -> str:
-    return digest_text(path.read_text(encoding="utf-8"))
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def load_registry() -> dict:
@@ -153,7 +153,7 @@ def main() -> None:
         raise ValueError("dataset is too small for the curriculum gate")
 
     rows.sort(key=lambda row: row["id"])
-    source_sha = digest_text(raw_text)
+    source_sha = sha256(source_path)
     splits, integrity_report = assign_splits(rows)
     split_counts = {name: len(splits[name]) for name in SPLITS}
     lineage = {
