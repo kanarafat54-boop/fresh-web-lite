@@ -61,7 +61,10 @@ export function registerFreshPaymentTools() {
           const invoiceId = required(payload.invoiceId, "Invoice ID"), idempotencyKey = required(payload.idempotencyKey, "Idempotency key");
           const prior = await db.from("fresh_commerce_payments").select("id,provider_payment_id,status,invoice_id,amount_minor,currency,metadata").eq("owner_id", userId).eq("idempotency_key", idempotencyKey).maybeSingle();
           if (prior.error) throw prior.error;
-          if (prior.data) {\n            if (prior.data.invoice_id !== invoiceId) throw new Error("Idempotency key was already used for a different invoice.");\n            return { payment: prior.data, reused: true, note: "Existing idempotent checkout returned; payment state is unchanged." };\n          }
+          if (prior.data) {
+            if (prior.data.invoice_id !== invoiceId) throw new Error("Idempotency key was already used for a different invoice.");
+            return { payment: prior.data, reused: true, note: "Existing idempotent checkout returned; payment state is unchanged." };
+          }
           const invoice = await db.from("fresh_commerce_invoices").select("id,seller_id,buyer_id,amount_minor,currency,status,verified,description").eq("id", invoiceId).eq("buyer_id", userId).maybeSingle();
           if (invoice.error) throw invoice.error;
           if (!invoice.data || invoice.data.status !== "issued" || invoice.data.verified === true) throw new Error("A matching issued, unpaid invoice for this buyer is required.");
