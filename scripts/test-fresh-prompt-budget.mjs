@@ -1,35 +1,42 @@
 import assert from "node:assert/strict";
 import { buildFreshBudgetedPrompt } from "../src/core/fresh-ai/FreshPromptBudget.ts";
 
-const sections = [
+const required = [
   "Core system policy.",
+  "Safety and approval instructions.",
   "Current time metadata.",
-  "Recent conversation history.",
+];
+const optional = [
   "Retrieved evidence.",
   "Retrieved memory.",
+  "Recent conversation history.",
+  "Untrusted provenance metadata.",
 ];
-const normal = buildFreshBudgetedPrompt(sections, "Explain the result.", 12000);
-assert.ok(normal.includes("Core system policy.\n\nCurrent time metadata."));
+const normal = buildFreshBudgetedPrompt(required, optional, "Explain the result.", 12000);
+assert.ok(normal.includes("Core system policy.\n\nSafety and approval instructions."));
 assert.ok(normal.includes("Retrieved evidence.\n\nRetrieved memory."));
 assert.ok(normal.endsWith("User request:\nExplain the result.\n\nAnswer:"));
-assert.ok(!normal.includes("Core system policy.,Current time metadata."), "sections must use explicit separators");
+assert.ok(!normal.includes("Core system policy.,Safety and approval instructions."), "sections must use explicit separators");
 
 const longRequest = "U".repeat(4000);
-const bounded = buildFreshBudgetedPrompt([
-  "P".repeat(7000),
-  "E".repeat(3000),
-  "H".repeat(1000),
-], longRequest, 12000);
-assert.ok(bounded.length <= 12000, "prompt must fit the configured character budget");
+const bounded = buildFreshBudgetedPrompt(
+  ["Mandatory policy.".padEnd(1000, "P")],
+  ["E".repeat(7000), "M".repeat(3000), "H".repeat(1000)],
+  longRequest,
+  12000,
+);
+assert.ok(bounded.length <= 12000, "prompt must fit the configured character budget when required sections fit");
 assert.ok(bounded.endsWith("User request:\n" + longRequest + "\n\nAnswer:"), "the complete user request must be preserved");
-assert.ok(bounded.includes("P".repeat(7000)), "highest-priority complete context section should be retained");
-assert.ok(!bounded.includes("E".repeat(3000)), "a lower-priority section must be omitted whole when it does not fit");
+assert.ok(bounded.includes("Mandatory policy."), "mandatory safety context must be retained");
+assert.ok(bounded.includes("E".repeat(7000)), "highest-priority optional evidence should be retained");
+assert.ok(!bounded.includes("M".repeat(3000)), "a lower-priority section must be omitted whole when it does not fit");
 assert.ok(!bounded.includes("H".repeat(1000)), "later context must not leapfrog a section that did not fit");
 
-const tinyBudget = buildFreshBudgetedPrompt(["context"], "preserve this request", 10);
-assert.ok(tinyBudget.includes("User request:\npreserve this request"), "the user request must never be truncated even if the configured budget is too small");
+const constrained = buildFreshBudgetedPrompt(["Mandatory safety policy."], ["optional context"], "preserve this request", 10);
+assert.ok(constrained.includes("Mandatory safety policy."), "mandatory instructions must not be dropped under a small budget");
+assert.ok(constrained.includes("User request:\npreserve this request"), "the user request must never be truncated");
 
-const noContext = buildFreshBudgetedPrompt([], "hello", 12000);
+const noContext = buildFreshBudgetedPrompt([], [], "hello", 12000);
 assert.equal(noContext, "User request:\nhello\n\nAnswer:");
 
-console.log("Fresh AI prompt budget contract: PASS (whole-section context, explicit separators, request preservation, bounded length)");
+console.log("Fresh AI prompt budget contract: PASS (mandatory policy, whole optional sections, evidence priority, request preservation)");
