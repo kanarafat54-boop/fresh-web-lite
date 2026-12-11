@@ -9,6 +9,7 @@ export function buildFreshBudgetedPrompt(
   input: string,
   maxCharacters = 12000,
 ): string {
+  if (input.length > 4000) throw new RangeError("Fresh AI request must not exceed 4,000 characters");
   const requestSection = "User request:\n" + input;
   const answerSection = "Answer:";
   const separator = "\n\n";
