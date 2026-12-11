@@ -40,5 +40,6 @@ export async function POST(req:Request):Promise<Response>{let body:Body;try{cons
    return !receipt.error&&typeof receipt.data==="string";
   }
  }
-)return json({ok:result.status==="completed",result},result.status==="completed"?200:403);}catch(error){return json({error:error instanceof Error?error.message:"Partner operation failed."},502);}}
+);
+return json({ok:result.status==="completed",result},result.status==="completed"?200:403);}catch(error){return json({error:error instanceof Error?error.message:"Partner operation failed."},502);}}
 export default createVercelNodeHandler({POST});
