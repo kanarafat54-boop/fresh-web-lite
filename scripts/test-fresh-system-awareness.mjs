@@ -13,6 +13,9 @@ assert.equal(classifyFreshTemporalIntent("What time did the previous match start
 assert.equal(classifyFreshTemporalIntent("What time will the next match start?"), "relative");
 assert.equal(classifyFreshTemporalIntent("What time is it right now?"), "current");
 assert.equal(classifyFreshTemporalIntent("Explain photosynthesis"), "unspecified");
+assert.equal(classifyFreshTemporalIntent("Leo saa ngapi?"), "unspecified", "Swahili must not be falsely classified as an English current-time request");
+assert.equal(classifyFreshTemporalIntent("Leero ssaawa mmeka?"), "unspecified", "Luganda must not be falsely classified as an English current-time request");
+
 
 const now = new Date("2026-12-01T07:30:00.000Z");
 const turns = [
