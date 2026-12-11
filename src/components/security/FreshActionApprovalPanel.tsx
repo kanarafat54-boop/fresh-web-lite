@@ -1,6 +1,5 @@
 import { useState } from "react";
 
-type ApprovalToken = Record<string, unknown>;
 type Props = {
   accessToken: string;
   toolId: string;
@@ -11,7 +10,6 @@ type Props = {
 };
 
 export function FreshActionApprovalPanel({ accessToken, toolId, action, input, endpoint = "/api/ara6/action-approval", onResult }: Props) {
-  const [approval, setApproval] = useState<ApprovalToken | null>(null);
   const [requestId, setRequestId] = useState<string | null>(null);
   const [taskId, setTaskId] = useState<string | null>(null);
   const [preview, setPreview] = useState<unknown>(null);
@@ -33,7 +31,7 @@ export function FreshActionApprovalPanel({ accessToken, toolId, action, input, e
   }
 
   async function prepare() {
-    setBusy(true); setError(null); setResult(null); setApproval(null); setPreview(null); setExpiresAt(null);
+    setBusy(true); setError(null); setResult(null); setPreview(null); setExpiresAt(null);
     try {
       const payload = await post({ operation: "prepare", toolId, action, input });
       if (payload.confirmationRequired !== true || !payload.exactAction || typeof payload.requestId !== "string" || typeof payload.taskId !== "string" || typeof payload.expiresAt !== "string") {
@@ -59,21 +57,20 @@ export function FreshActionApprovalPanel({ accessToken, toolId, action, input, e
       if (JSON.stringify(approved.exactAction) !== JSON.stringify(preview)) {
         throw new Error("The action changed after review. Prepare it again.");
       }
-      const token = approved.approval as ApprovalToken;
-      setApproval(token);
+      const token = approved.approval as Record<string, unknown>;
       setExpiresAt(approved.expiresAt);
       const executed = await post({ operation: "execute", toolId, action, input, requestId, taskId, approval: token });
       setResult(executed.result ?? executed);
-      setApproval(null); setPreview(null); setRequestId(null); setTaskId(null); setExpiresAt(null);
+      setPreview(null); setRequestId(null); setTaskId(null); setExpiresAt(null);
       onResult?.(executed.result ?? executed);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Action execution failed.");
-      setApproval(null); setPreview(null); setRequestId(null); setTaskId(null); setExpiresAt(null);
+      setPreview(null); setRequestId(null); setTaskId(null); setExpiresAt(null);
     } finally { setBusy(false); }
   }
 
   function cancel() {
-    setApproval(null); setPreview(null); setRequestId(null); setTaskId(null); setExpiresAt(null);
+    setPreview(null); setRequestId(null); setTaskId(null); setExpiresAt(null);
   }
 
   return (
@@ -81,7 +78,7 @@ export function FreshActionApprovalPanel({ accessToken, toolId, action, input, e
       <h3 className="text-base font-semibold">Confirm a sensitive action</h3>
       <p className="mt-1 text-sm text-slate-600">Review the exact action and payload first. The server issues a short-lived approval only after you confirm.</p>
       {!preview && <button type="button" disabled={busy || !accessToken} onClick={prepare} className="mt-3 rounded-lg border px-4 py-2 text-sm disabled:opacity-50">{busy ? "Preparing…" : "Review exact action"}</button>}
-      {preview && (
+      {preview !== null && preview !== undefined && (
         <div className="mt-3 space-y-3">
           <p className="text-sm font-medium">Review the exact action the server will verify:</p>
           <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-950 p-3 text-xs text-slate-100">{JSON.stringify(preview, null, 2)}</pre>
