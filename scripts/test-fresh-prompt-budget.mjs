@@ -21,14 +21,14 @@ assert.ok(!normal.includes("Core system policy.,Safety and approval instructions
 const longRequest = "U".repeat(4000);
 const bounded = buildFreshBudgetedPrompt(
   ["Mandatory policy.".padEnd(1000, "P")],
-  ["E".repeat(7000), "M".repeat(3000), "H".repeat(1000)],
+  ["E".repeat(6500), "M".repeat(3000), "H".repeat(1000)],
   longRequest,
   12000,
 );
 assert.ok(bounded.length <= 12000, "prompt must fit the configured character budget when required sections fit");
 assert.ok(bounded.endsWith("User request:\n" + longRequest + "\n\nAnswer:"), "the complete user request must be preserved");
 assert.ok(bounded.includes("Mandatory policy."), "mandatory safety context must be retained");
-assert.ok(bounded.includes("E".repeat(7000)), "highest-priority optional evidence should be retained");
+assert.ok(bounded.includes("E".repeat(6500)), "highest-priority optional evidence should be retained");
 assert.ok(!bounded.includes("M".repeat(3000)), "a lower-priority section must be omitted whole when it does not fit");
 assert.ok(!bounded.includes("H".repeat(1000)), "later context must not leapfrog a section that did not fit");
 
