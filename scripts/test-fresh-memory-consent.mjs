@@ -4,6 +4,7 @@ import fs from "node:fs";
 const route = fs.readFileSync(new URL("../src/server/routes/ai/memory.ts", import.meta.url), "utf8");
 const ask = fs.readFileSync(new URL("../api/ai/ask.ts", import.meta.url), "utf8");
 const stream = fs.readFileSync(new URL("../src/server/routes/ai/stream.ts", import.meta.url), "utf8");
+const routes = JSON.parse(fs.readFileSync(new URL("../vercel.json", import.meta.url), "utf8")).routes;
 
 assert.match(route, /body\.consent !== true/);
 assert.match(route, /fresh-memory-consent-v1/);
@@ -25,4 +26,5 @@ assert.match(ask, /export default createVercelNodeHandler\(\{ GET, POST, DELETE 
 assert.match(stream, /remember: async/);
 assert.match(ask, /source: "untrusted-memory:"/);
 assert.match(stream, /source: "untrusted-memory:"/);
+assert.equal(routes.find(route => route.src === "/api/ai/memory")?.dest, "/api/ai/ask?__fresh_ai_memory=1");
 console.log("Fresh AI consent-bound memory route contract: PASS");
