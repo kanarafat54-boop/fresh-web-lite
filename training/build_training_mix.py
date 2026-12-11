@@ -4,8 +4,8 @@ Every row must pass the corpus authorization registry. Missing optional sources 
 (listed in the manifest); missing required sources are an error. Output is deterministic
 for a given recipe + inputs: train/validation JSONL.gz plus a manifest with counts and hashes.
 
-Validation assignment is grouped by normalized target content, not question-row ID. This
-prevents paraphrased questions with the same answer from leaking across train/validation.
+Validation assignment groups normalized inputs, targets, cross-field matches, and source-document identity.
+This prevents related examples and chunks from the same source from leaking across train/validation.
 """
 from __future__ import annotations
 
