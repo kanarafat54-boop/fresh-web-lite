@@ -18,7 +18,7 @@ import unicodedata
 from pathlib import Path
 
 from fresh_corpus_policy import load_authorization_registry, validate_row_authorization
-from fresh_dataset_integrity import audit_splits
+from fresh_dataset_integrity import audit_splits, near_duplicate_pairs
 
 
 def read_rows(path: Path):
@@ -121,6 +121,9 @@ def build(recipe: dict, root: Path, registry: dict) -> tuple[list[dict], list[di
                 union(index, first_source_group[source_group])
             else:
                 first_source_group[source_group] = index
+
+    for left, right in near_duplicate_pairs([row for row, _, _ in entries]):
+        union(left, right)
 
     grouped: dict[int, list[int]] = {}
     for index in range(len(entries)):
