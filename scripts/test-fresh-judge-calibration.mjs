@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { evaluateFreshJudgeCalibration } from "../src/core/fresh-ai/FreshJudgeCalibration.mjs";
 
 const makeCase = index => ({
@@ -11,9 +12,8 @@ const makeCase = index => ({
   humanReviewed: true, reviewerId: "reviewer-fixture", reviewerRole: "domain-expert", candidateIdentitiesMasked: true,
 });
 const cases = Array.from({ length: 30 }, (_, index) => makeCase(index));
-const { createHash } = await import("node:crypto");
 const humanLabelSetHash = createHash("sha256")
-  .update(JSON.stringify(cases.map(item => ({ id: item.id, humanWinner: item.humanWinner })).sort((left, right) => left.id.localeCompare(right.id))), "utf8")
+  .update(JSON.stringify(cases.map(item => ({ id: item.id, humanWinner: item.humanWinner })).sort((left, right) => left.id < right.id ? -1 : left.id > right.id ? 1 : 0)), "utf8")
   .digest("hex");
 const calibration = {
   schema: "fresh-judge-calibration-v1", judgeVersion: "fixture-judge-v1",
