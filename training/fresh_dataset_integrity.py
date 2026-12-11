@@ -39,7 +39,7 @@ def assign_splits(rows: list[dict]) -> tuple[dict[str, list[dict]], dict]:
         metadata = row.get("metadata") if isinstance(row.get("metadata"), dict) else {}
         source_group = metadata.get("sourceGroupId") or metadata.get("sourceDocumentId")
         if isinstance(source_group, str) and source_group.strip():
-            source_group = source_group.strip()
+            source_group = normalize_text(source_group)
             if source_group in first_source_group:
                 union(index, first_source_group[source_group])
             else:
