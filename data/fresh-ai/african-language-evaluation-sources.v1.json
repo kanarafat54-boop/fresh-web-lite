@@ -1,0 +1,327 @@
+{
+  "schema": "fresh-ai-african-language-evaluation-sources-v1",
+  "purpose": "evaluation-source-registry-only",
+  "evaluationOnly": true,
+  "trainingAllowed": false,
+  "productionPromotionAllowed": false,
+  "datasetDownloadsPerformed": false,
+  "languages": [
+    {
+      "code": "lug",
+      "name": "Luganda",
+      "family": "Bantu",
+      "priority": "tier-1"
+    },
+    {
+      "code": "swa",
+      "name": "Swahili",
+      "family": "Bantu",
+      "priority": "tier-1"
+    },
+    {
+      "code": "ach",
+      "name": "Acholi",
+      "family": "Nilotic",
+      "priority": "tier-1"
+    },
+    {
+      "code": "lgg",
+      "name": "Lugbara",
+      "family": "Central Sudanic",
+      "priority": "tier-1"
+    },
+    {
+      "code": "teo",
+      "name": "Ateso",
+      "family": "Nilotic",
+      "priority": "tier-1"
+    },
+    {
+      "code": "nyn",
+      "name": "Runyankole",
+      "family": "Bantu",
+      "priority": "tier-1"
+    },
+    {
+      "code": "ttj",
+      "name": "Rutooro",
+      "family": "Bantu",
+      "priority": "tier-2"
+    },
+    {
+      "code": "xog",
+      "name": "Lusoga",
+      "family": "Bantu",
+      "priority": "tier-2"
+    },
+    {
+      "code": "cgg",
+      "name": "Rukiga",
+      "family": "Bantu",
+      "priority": "tier-2"
+    },
+    {
+      "code": "gwr",
+      "name": "Lugwere",
+      "family": "Bantu",
+      "priority": "tier-2"
+    },
+    {
+      "code": "kin",
+      "name": "Kinyarwanda",
+      "family": "Bantu",
+      "priority": "tier-2"
+    },
+    {
+      "code": "koo",
+      "name": "Rukonjo",
+      "family": "Bantu",
+      "priority": "tier-2"
+    },
+    {
+      "code": "lsm",
+      "name": "Samia",
+      "family": "Bantu",
+      "priority": "tier-2"
+    },
+    {
+      "code": "myx",
+      "name": "Lumasaba",
+      "family": "Bantu",
+      "priority": "tier-2"
+    },
+    {
+      "code": "nuj",
+      "name": "Lunyole",
+      "family": "Bantu",
+      "priority": "tier-2"
+    },
+    {
+      "code": "nyo",
+      "name": "Runyoro",
+      "family": "Bantu",
+      "priority": "tier-2"
+    },
+    {
+      "code": "rub",
+      "name": "Lugungu",
+      "family": "Bantu",
+      "priority": "tier-2"
+    },
+    {
+      "code": "ruc",
+      "name": "Ruruuli",
+      "family": "Bantu",
+      "priority": "tier-2"
+    },
+    {
+      "code": "rwm",
+      "name": "Kwamba",
+      "family": "Bantu",
+      "priority": "tier-2"
+    },
+    {
+      "code": "tlj",
+      "name": "Lubwisi",
+      "family": "Bantu",
+      "priority": "tier-2"
+    },
+    {
+      "code": "adh",
+      "name": "Dhopadhola",
+      "family": "Nilotic",
+      "priority": "tier-2"
+    },
+    {
+      "code": "alz",
+      "name": "Alur",
+      "family": "Nilotic",
+      "priority": "tier-2"
+    },
+    {
+      "code": "kdi",
+      "name": "Kumam",
+      "family": "Nilotic",
+      "priority": "tier-2"
+    },
+    {
+      "code": "kdj",
+      "name": "Karamojong",
+      "family": "Nilotic",
+      "priority": "tier-2"
+    },
+    {
+      "code": "kpz",
+      "name": "Kupsabiny",
+      "family": "Nilotic",
+      "priority": "tier-2"
+    },
+    {
+      "code": "laj",
+      "name": "Lango",
+      "family": "Nilotic",
+      "priority": "tier-2"
+    },
+    {
+      "code": "pok",
+      "name": "Pokot",
+      "family": "Nilotic",
+      "priority": "tier-2"
+    },
+    {
+      "code": "bfa",
+      "name": "Bari",
+      "family": "Central Sudanic",
+      "priority": "tier-2"
+    },
+    {
+      "code": "keo",
+      "name": "Kakwa",
+      "family": "Central Sudanic",
+      "priority": "tier-2"
+    },
+    {
+      "code": "luc",
+      "name": "Aringa",
+      "family": "Central Sudanic",
+      "priority": "tier-2"
+    },
+    {
+      "code": "mhi",
+      "name": "Ma'di",
+      "family": "Central Sudanic",
+      "priority": "tier-2"
+    }
+  ],
+  "evaluationDimensions": [
+    "translation-quality",
+    "dialogue-context",
+    "coreference",
+    "register-consistency",
+    "cultural-grounding",
+    "code-switching",
+    "spelling-variation",
+    "transliteration",
+    "question-answering",
+    "abstention",
+    "speech-transcription",
+    "speech-synthesis"
+  ],
+  "sources": [
+    {
+      "id": "sunbird-salt",
+      "name": "Sunbird African Language Technology (SALT)",
+      "datasetUrl": "https://huggingface.co/datasets/Sunbird/salt",
+      "documentationUrl": "https://sunbird.ai/salt-dataset/",
+      "toolkitUrl": "https://github.com/SunbirdAI/salt",
+      "license": "CC-BY-SA-4.0",
+      "licenseEvidenceUrl": "https://huggingface.co/datasets/Sunbird/salt",
+      "licenseStatus": "identified-review-required",
+      "accessStatus": "gated",
+      "evaluationAllowed": false,
+      "trainingAllowed": false,
+      "ingestionStatus": "blocked-until-owner-access-and-attribution-review",
+      "coverage": {
+        "text": [
+          "eng",
+          "lug",
+          "ach",
+          "lgg",
+          "teo",
+          "nyn",
+          "swa",
+          "ibo",
+          "ttj",
+          "xog"
+        ],
+        "multispeakerAudio": [
+          "eng",
+          "lug",
+          "ach",
+          "lgg",
+          "teo",
+          "nyn"
+        ],
+        "studioAudio": [
+          "eng",
+          "lug",
+          "ach",
+          "lgg",
+          "teo",
+          "nyn",
+          "swa"
+        ]
+      },
+      "note": "The Hugging Face card identifies CC-BY-SA-4.0 and gated access. Preserve attribution/share-alike obligations; actual dataset files were not accessed or downloaded."
+    },
+    {
+      "id": "sunbird-salt-31",
+      "name": "SALT-31 machine translation benchmark",
+      "datasetUrl": "https://huggingface.co/datasets/Sunbird/salt-31",
+      "paperUrl": "https://aclanthology.org/2026.africanlp-main.21/",
+      "documentationUrl": "https://salt.sunbird.ai/datasets/salt-31/",
+      "license": "not-confirmed",
+      "licenseStatus": "unverified",
+      "accessStatus": "public-dataset-card",
+      "evaluationAllowed": false,
+      "trainingAllowed": false,
+      "ingestionStatus": "blocked-until-license-and-access-review",
+      "coverage": {
+        "text": [
+          "eng",
+          "lug",
+          "cgg",
+          "gwr",
+          "kin",
+          "koo",
+          "lsm",
+          "myx",
+          "nuj",
+          "xog",
+          "nyn",
+          "nyo",
+          "rub",
+          "ruc",
+          "rwm",
+          "swa",
+          "tlj",
+          "ttj",
+          "ach",
+          "adh",
+          "alz",
+          "kdi",
+          "kdj",
+          "kpz",
+          "laj",
+          "pok",
+          "teo",
+          "bfa",
+          "keo",
+          "lgg",
+          "luc",
+          "mhi"
+        ]
+      },
+      "size": {
+        "englishSentences": 100,
+        "scenarios": 20,
+        "sentencesPerScenario": 5
+      },
+      "limitations": [
+        "Small diagnostic MT benchmark, not a general capability benchmark.",
+        "Does not cover every dialect, sociolinguistic register or code-switching pattern.",
+        "Text-only benchmark; it does not establish speech capability."
+      ],
+      "note": "Use as a candidate evaluation benchmark only after license, access and split-integrity review."
+    }
+  ],
+  "policy": {
+    "unverifiedLicenseBlocksUse": true,
+    "gatedAccessBlocksIngestion": true,
+    "benchmarkDataNeverEntersTrainingByDefault": true,
+    "humanNativeSpeakerReviewRequired": true,
+    "sourceGroupIsolationRequired": true,
+    "reportPerLanguageAndTask": true,
+    "capabilityClaimsRequireIndependentReview": true
+  }
+}
