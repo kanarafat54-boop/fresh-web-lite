@@ -104,7 +104,7 @@ def build(recipe: dict, root: Path, registry: dict) -> tuple[list[dict], list[di
             parents[b] = a
 
     first_text: dict[str, int] = {}
-    first_source_group: dict[str, int] = {}
+    first_source_group: dict[tuple[str, str], int] = {}
     for index, (row, _, _) in enumerate(entries):
         for field in ("input", "target"):
             value = normalized_text(row.get(field))
