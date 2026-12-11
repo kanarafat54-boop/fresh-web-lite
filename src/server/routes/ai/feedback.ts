@@ -67,10 +67,10 @@ async function submitFeedback(req: Request): Promise<Response> {
       if (body.trainingConsent !== CONSENT || body.consentVersion !== CONSENT_VERSION) {
         return json({ error: "Explicit, versioned training consent is required. Nothing was saved for training." }, 400);
       }
-      const clip = (value: unknown, limit: number) => typeof value === "string" ? value.trim() : "";
-      const question = clip(body.question, 4000);
-      const answer = clip(body.answer, 8000);
-      const correction = clip(body.correction, 8000);
+      const clip = (value: unknown) => typeof value === "string" ? value.trim() : "";
+      const question = clip(body.question);
+      const answer = clip(body.answer);
+      const correction = clip(body.correction);
       if (!question || question.length > 4000 || !answer || answer.length > 8000 || !correction || correction.length > 8000) {
         return json({ error: "Question, original answer, and correction are required and must stay within their size limits." }, 400);
       }
