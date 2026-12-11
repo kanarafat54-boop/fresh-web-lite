@@ -11,6 +11,14 @@ assert.ok(registry.languages.some(language => language.code === "swa"));
 assert.ok(registry.languages.length >= 31);
 assert.equal(registry.sources.find(source => source.id === "sunbird-salt").accessStatus, "gated");
 assert.equal(registry.sources.find(source => source.id === "sunbird-salt-31").licenseStatus, "unverified");
+const nileTools = registry.sources.find(source => source.id === "carthigan-nile-luganda-tools-v1-1");
+assert.equal(nileTools.licenseStatus, "verified");
+assert.equal(nileTools.accessStatus, "public");
+assert.equal(nileTools.evaluationAllowed, false, "native-speaker and permission review must gate benchmark use");
+assert.equal(nileTools.trainingAllowed, false);
+assert.equal(nileTools.nativeSpeakerReviewRequired, true);
+assert.equal(nileTools.nativeSpeakerReviewStatus, "pending");
+
 
 assert.equal(computeFreshChrF("Āfrican language", "Āfrican language"), 1, "NFKC must normalize canonically equivalent Unicode text");
 assert.equal(computeFreshChrF("Luganda sample", "Luganda sample"), 1);
@@ -44,6 +52,12 @@ const blocked = evaluateFreshLowResourceLanguages(registry, [
 ], { now: "2026-12-11T00:00:00.000Z" });
 assert.equal(blocked.status, "blocked", "gated or unverified sources must not be evaluated as approved data");
 assert.ok(blocked.reasons.includes("record-1:source-not-approved-for-evaluation"));
+const nileBlocked = evaluateFreshLowResourceLanguages(registry, [
+  { ...records[0], sourceId: "carthigan-nile-luganda-tools-v1-1" },
+], { now: "2026-12-11T00:00:00.000Z" });
+assert.equal(nileBlocked.status, "blocked", "public access and Apache licensing do not bypass native-speaker and permission review");
+assert.ok(nileBlocked.reasons.includes("record-1:source-not-approved-for-evaluation"));
+
 
 const unreviewed = validateFreshLanguageEvaluationRecords(approvedFixtureManifest, [
   { ...records[0], humanReviewed: false, reviewerId: "" },
