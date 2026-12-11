@@ -6,6 +6,10 @@ const safeInt = (value, label, min = 0) => {
   if (!Number.isSafeInteger(value) || value < min) throw new Error(label + " must be an integer >= " + min + ".");
   return value;
 };
+const asSafeNumber = (value, label) => {
+  if (value > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error(label + " exceeds the safe integer range.");
+  return Number(value);
+};
 const required = (value, label) => {
   if (typeof value !== "string" || !value.trim()) throw new Error(label + " is required.");
   return value.trim();
