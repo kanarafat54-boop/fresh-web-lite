@@ -43,6 +43,14 @@ The character n-gram score is a Unicode-aware chrF-style diagnostic, not a subst
 - The public evaluation harness reports tool-selection exact match, argument exact match, no-tool false-positive rate and an East-African-clock slice. It does **not** score the `requires_confirmation` flag or verify that user approval was obtained before a consequential tool call. It is therefore not yet a permissions benchmark.
 - The generator's zero-leakage claim is author-reported. Fresh AI must independently verify split isolation before using its held-out test set.
 
+### AfriQA (license conflict; blocked)
+
+- Dataset: https://huggingface.co/datasets/masakhane/afriqa
+- Paper: https://arxiv.org/abs/2305.06897
+- The card describes 12,239 cross-lingual QA examples with train/validation/test splits and includes Swahili, but not Luganda.
+- Its machine-readable metadata says CC-BY-SA-4.0 while the README licensing section says CC 4.0 Non-Commercial. The license conflict is unresolved, so ingestion, evaluation and training remain blocked.
+- The README also leaves source-data and annotation-process details incomplete. Treat it as a promising Swahili RAG/QA candidate, not a ready benchmark.
+
 ### MasakhaNEWS and MasakhaPOS (license conflict; blocked)
 
 - MasakhaNEWS: https://huggingface.co/datasets/masakhane/masakhanews
