@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 const api = await readFile(new URL("../api/ara6/action-approval.ts", import.meta.url), "utf8");
+const routes = JSON.parse(await readFile(new URL("../vercel.json", import.meta.url), "utf8")).routes;
 const helper = await readFile(new URL("../src/core/ara6/freshActionApproval.mjs", import.meta.url), "utf8");
 const registry = await readFile(new URL("../src/core/ara6/toolRegistry.ts", import.meta.url), "utf8");
 const migration = await readFile(new URL("../supabase/migrations/20261209180000_fresh_action_approval_and_commerce.sql", import.meta.url), "utf8");
@@ -51,4 +52,7 @@ assert.ok(receiptMigration.includes("completion receipt requires matching author
 assert.ok(receiptMigration.includes("authorization receipt requires a matching consumed approval nonce"));
 assert.ok(receiptMigration.includes("n.used_at is not null"));
 assert.ok(receiptMigration.includes("revoke all on public.fresh_action_execution_receipts from public, anon, authenticated, service_role"));
+for (const alias of ["/api/ara6/actions", "/api/ara6/execute"]) {
+  assert.equal(routes.find(item => item.src === alias)?.dest, "/api/ara6/action-approval", alias + " must preserve its path through the shared approval handler");
+}
 console.log("Fresh ARA6 persisted preview, exact approval and append-only receipt route contract tests: PASS");
