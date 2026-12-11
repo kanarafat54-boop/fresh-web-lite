@@ -8,15 +8,15 @@ const makeCase = index => ({
   lengthPerturbationWinner: index % 4 === 0 ? "tie" : "A",
   identitySwapWinner: index % 4 === 0 ? "tie" : "A",
   repeatWinners: Array(3).fill(index % 4 === 0 ? "tie" : "A"),
-  humanReviewed: true, reviewerId: "reviewer-fixture", candidateIdentitiesMasked: true,
+  humanReviewed: true, reviewerId: "reviewer-fixture", reviewerRole: "domain-expert", candidateIdentitiesMasked: true,
 });
 const calibration = {
   schema: "fresh-judge-calibration-v1", judgeVersion: "fixture-judge-v1",
-  humanLabelSetHash: "fixture-label-set-sha", fixtureOnly: true,
+  humanLabelSetHash: "a".repeat(64), fixtureOnly: true,
   cases: Array.from({ length: 30 }, (_, index) => makeCase(index)),
 };
 const report = evaluateFreshJudgeCalibration(calibration);
-assert.equal(report.status, "calibrated-for-assisted-evaluation");
+assert.equal(report.status, "fixture-calibrated");
 assert.equal(report.metrics.humanAgreement, 1);
 assert.equal(report.metrics.orderInvariance, 1);
 assert.equal(report.metrics.lengthStability, 1);
