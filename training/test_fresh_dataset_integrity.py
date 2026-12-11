@@ -35,15 +35,16 @@ class FreshDatasetIntegrityTests(unittest.TestCase):
 
     def test_both_source_lineage_identifiers_are_grouped(self):
         rows = [
-            row("lineage-a", "Prompt A", "Answer A", {"sourceGroupId": "group-a", "sourceDocumentId": "document-shared"}),
-            row("lineage-b", "Prompt B", "Answer B", {"sourceGroupId": "group-b", "sourceDocumentId": "document-shared"}),
-            row("lineage-c", "Prompt C", "Answer C", {"sourceGroupId": "group-c"}),
+            row("lineage-a", "Prompt A", "Answer A", {"sourceGroupId": "group-a", "sourceDocumentId": "document-a"}),
+            row("lineage-b", "Prompt B", "Answer B", {"sourceGroupId": "group-b", "sourceDocumentId": "document-a"}),
+            row("lineage-c", "Prompt C", "Answer C", {"sourceGroupId": "group-b", "sourceDocumentId": "document-b"}),
             row("lineage-d", "Prompt D", "Answer D", {"sourceGroupId": "group-d"}),
             row("lineage-e", "Prompt E", "Answer E", {"sourceGroupId": "group-e"}),
         ]
         splits, report = assign_splits(rows)
         placements = {item["id"]: name for name, values in splits.items() for item in values}
         self.assertEqual(placements["lineage-a"], placements["lineage-b"])
+        self.assertEqual(placements["lineage-b"], placements["lineage-c"], "transitive source identifiers must remain in one split")
         self.assertEqual(report["sourceGroupOverlapCount"], 0)
 
     def test_near_duplicate_examples_are_grouped_before_split_assignment(self):
