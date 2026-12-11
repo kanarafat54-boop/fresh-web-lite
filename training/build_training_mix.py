@@ -18,6 +18,7 @@ import unicodedata
 from pathlib import Path
 
 from fresh_corpus_policy import load_authorization_registry, validate_row_authorization
+from fresh_dataset_integrity import audit_splits
 
 
 def read_rows(path: Path):
@@ -48,6 +49,7 @@ def build(recipe: dict, root: Path, registry: dict) -> tuple[list[dict], list[di
     report: dict = {"sources": {}, "skipped": []}
     seen: dict[str, str] = {}
     entries: list[tuple[dict, int, str]] = []
+    report["protectedTestRowsExcluded"] = 0
     fraction = recipe.get("validationFraction", 0.25)
     if not isinstance(fraction, (int, float)) or not 0 < fraction < 1:
         raise ValueError("validationFraction must be between zero and one")
@@ -66,6 +68,13 @@ def build(recipe: dict, root: Path, registry: dict) -> tuple[list[dict], list[di
             if src.get("maxRows") and kept >= src["maxRows"]:
                 break
             validate_row_authorization(row, registry, line_no)
+            metadata = row.get("metadata") if isinstance(row.get("metadata"), dict) else {}
+            protected_split = metadata.get("protectedSplit")
+            if protected_split not in (None, "test"):
+                raise ValueError(f"line {line_no}: only protectedSplit='test' is supported")
+            if protected_split == "test":
+                report["protectedTestRowsExcluded"] += 1
+                continue
             row_id = row.get("id")
             if not isinstance(row_id, str) or not row_id.strip():
                 raise ValueError(f"line {line_no}: example ID must be a non-empty string")
@@ -129,13 +138,24 @@ def build(recipe: dict, root: Path, registry: dict) -> tuple[list[dict], list[di
         validation_flags[-1] = True
     if all(validation_flags):
         validation_flags[0] = False
+    train_unique: list[tuple[dict, int]] = []
+    val_unique: list[dict] = []
     for (_, members), validation in zip(components, validation_flags):
         for index in members:
             row, repeat_count, _source_id = entries[index]
             if validation:
-                val.append(row)
+                val_unique.append(row)
             else:
-                train.extend([row] * repeat_count)
+                train_unique.append((row, repeat_count))
+
+    integrity_report = audit_splits({
+        "train": [row for row, _ in train_unique],
+        "validation": val_unique,
+        "test": [],
+    })
+    for row, repeat_count in train_unique:
+        train.extend([row] * repeat_count)
+    val.extend(val_unique)
 
     rnd = random.Random(recipe["seed"])
     rnd.shuffle(train)
@@ -143,7 +163,8 @@ def build(recipe: dict, root: Path, registry: dict) -> tuple[list[dict], list[di
     report["splitGrouping"] = "normalized-input-target-source-v2"
     report["splitGroupCount"] = len(components)
     report["sourceGroupCount"] = len(first_source_group)
-    report["sourceGroupOverlapCount"] = 0
+    report["sourceGroupOverlapCount"] = integrity_report["sourceGroupOverlapCount"]
+    report["integrityReport"] = integrity_report
     return train, val, report
 
 def write_gz(path: Path, rows: list[dict]) -> str:
