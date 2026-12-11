@@ -67,6 +67,25 @@ class MixTest(unittest.TestCase):
         self.assertEqual(placements["rc"], placements["rd"])
         self.assertEqual(report["sourceGroupOverlapCount"], 0)
 
+    def test_both_source_lineage_identifiers_are_grouped(self):
+        rows = [
+            row("lineage-a", "Unique prompt A", "Unique answer A"),
+            row("lineage-b", "Unique prompt B", "Unique answer B"),
+            row("lineage-c", "Unique prompt C", "Unique answer C"),
+            row("lineage-d", "Unique prompt D", "Unique answer D"),
+            row("lineage-e", "Unique prompt E", "Unique answer E"),
+        ]
+        rows[0]["metadata"].update({"sourceGroupId": "group-a", "sourceDocumentId": "document-shared"})
+        rows[1]["metadata"].update({"sourceGroupId": "group-b", "sourceDocumentId": "document-shared"})
+        with gzip.open(self.tmp / "lineage.jsonl.gz", "wt", encoding="utf-8") as fh:
+            for item in rows:
+                fh.write(json.dumps(item) + "\\n")
+        recipe = {"seed": 11, "validationFraction": 0.5, "sources": [{"id": "lineage", "path": "lineage.jsonl.gz"}]}
+        train, validation, _report = mix.build(recipe, self.tmp, REG)
+        placements = {item["id"]: "train" for item in train}
+        placements.update({item["id"]: "validation" for item in validation})
+        self.assertEqual(placements["lineage-a"], placements["lineage-b"])
+
     def test_near_duplicate_prompts_do_not_leak_across_training_splits(self):
         first = (
             "Please explain the reliable procedure for validating a training dataset before "
