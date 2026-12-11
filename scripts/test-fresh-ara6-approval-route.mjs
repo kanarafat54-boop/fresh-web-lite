@@ -31,7 +31,7 @@ assert.ok(api.includes("execution-receipt-completion-recorded"));
 assert.ok(api.includes("receipt: { authorizationRecorded, completionRecorded }"));
 assert.ok(registry.includes("Durable authorization evidence could not be recorded"));
 assert.ok(registry.includes("recordAuthorized(receiptRecord)"));
-assert.ok(registry.includes("recordResult({ ...receiptRecord, result })"));
+assert.ok(registry.includes("recordResult({ ...receiptRecord, result: withIntentEvidence })"));
 assert.ok(registry.includes("execution-receipt-completion-unrecorded"));
 assert.ok(receiptHelper.includes("outputDigest"));
 assert.ok(receiptHelper.includes("SAFE_SUMMARY_FIELDS"));
