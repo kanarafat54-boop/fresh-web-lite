@@ -74,7 +74,7 @@ async function perform(db:any,userId:string,action:string,x:Record<string,unknow
    if(action==="subscribe"&&!["subscription","api_usage"].includes(found.data.plan_kind))throw new Error("Selected plan is not a subscription or API usage plan.");
    if(action==="purchase_bandwidth"&&found.data.plan_kind!=="bandwidth")throw new Error("Selected plan is not a bandwidth package.");
    const existing=await db.from("fresh_commerce_subscriptions").select("id,plan_id,invoice_id,status,period_start,period_end").eq("owner_id",userId).eq("idempotency_key",x.idempotencyKey).maybeSingle();
-   if(existing.error)throw existing.error;if(existing.data)return{subscription:existing.data,note:"Existing idempotent purchase returned; no duplicate invoice was created."};
+   if(existing.error)throw existing.error;if(existing.data){if(existing.data.plan_id!==found.data.id)throw new Error("Idempotency key was already used for a different plan.");return{subscription:existing.data,note:"Existing idempotent purchase returned; no duplicate invoice was created."};}
    let draft:any;
    if(action==="subscribe"){
     const metadata=(found.data as any).metadata??{};
@@ -93,8 +93,8 @@ async function perform(db:any,userId:string,action:string,x:Record<string,unknow
    if(!id(x.planId)||!id(x.idempotencyKey))throw new Error("planId and idempotencyKey are required.");
    const found=await db.from("fresh_commerce_plans").select("id,owner_id,name,plan_kind,price_minor,currency,included_requests,active").eq("id",x.planId).eq("active",true).maybeSingle();
    if(found.error)throw found.error;if(!found.data||found.data.plan_kind!=="api_usage")throw new Error("An active API usage plan is required.");
-   const existing=await db.from("fresh_commerce_subscriptions").select("id,invoice_id,status").eq("owner_id",userId).eq("idempotency_key",x.idempotencyKey).maybeSingle();
-   if(existing.error)throw existing.error;if(existing.data)return{apiPlanPurchase:existing.data,note:"Existing idempotent API plan purchase returned."};
+   const existing=await db.from("fresh_commerce_subscriptions").select("id,plan_id,invoice_id,status").eq("owner_id",userId).eq("idempotency_key",x.idempotencyKey).maybeSingle();
+   if(existing.error)throw existing.error;if(existing.data){if(existing.data.plan_id!==found.data.id)throw new Error("Idempotency key was already used for a different API plan.");return{apiPlanPurchase:existing.data,note:"Existing idempotent API plan purchase returned."};}
    const invoice=await db.from("fresh_commerce_invoices").insert({seller_id:found.data.owner_id,buyer_id:userId,amount_minor:found.data.price_minor,currency:found.data.currency,description:String(found.data.name)+" API usage plan",status:"issued",verified:false,idempotency_key:String(x.idempotencyKey)}).select("id,amount_minor,currency,status").single();
    if(invoice.error)throw invoice.error;
    const r=await db.from("fresh_commerce_subscriptions").insert({owner_id:userId,plan_id:found.data.id,invoice_id:invoice.data.id,status:"pending_payment",idempotency_key:x.idempotencyKey});
