@@ -54,6 +54,13 @@ class FreshDatasetIntegrityTests(unittest.TestCase):
             audit_splits({"train": [train], "validation": [], "test": [test]})
         self.assertEqual(raised.exception.report["exactLeakageCount"], 1)
 
+    def test_cross_field_prompt_answer_leakage_fails(self):
+        train = row("train-1", "A shared phrase used as a prompt", "A different answer.")
+        test = row("test-1", "Another prompt.", "A shared phrase used as a prompt")
+        with self.assertRaisesRegex(ValueError, "exact=1") as raised:
+            audit_splits({"train": [train], "validation": [], "test": [test]})
+        self.assertEqual(raised.exception.report["exactLeakage"][0]["field"], "cross-field")
+
     def test_near_duplicate_leakage_fails(self):
         first = (
             "Please explain the reliable procedure for validating a training dataset before "
