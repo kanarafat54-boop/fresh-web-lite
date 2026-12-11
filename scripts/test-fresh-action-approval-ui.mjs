@@ -14,5 +14,5 @@ assert.match(ui, /JSON\.stringify\(preview, null, 2\)/);
 assert.match(ui, /onClick=\{confirmAndExecute\}/);
 assert.match(ui, /const approved = await post/);
 assert.match(ui, /const executed = await post/);
-assert.match(ui, /setApproval\(null\)/);
+assert.match(ui, /function cancel\(\) \{\s*setPreview\(null\); setRequestId\(null\); setTaskId\(null\); setExpiresAt\(null\);/);
 console.log("Fresh action approval UI contract tests: PASS");
