@@ -48,7 +48,6 @@ export async function runCanonicalAI(
         : {}),
     },
     body: JSON.stringify({
-      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       goal,
       route: request.researchMode ? `/search/${request.researchMode}` : "/",
       conversation: request.conversation?.slice(-8) ?? [],

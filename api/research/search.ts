@@ -1,4 +1,5 @@
 import { createVercelNodeHandler } from "../../src/server/vercelNodeAdapter.js";
+import { searchExternalImages, searchArchiveVideos } from "../../src/server/research/externalMediaSearch.js";
 import { discover, isGlobalSystem } from "../../src/core/discovery/globalDiscovery.js";
 import { synthesizeResearch, type ResearchPass } from "../../src/server/research/orchestrator.js";
 import { persistSemanticResearch } from "../../src/server/research/persistSemanticResearchV2.js";
@@ -101,6 +102,9 @@ export function GET(req: Request): Response | Promise<Response> {
 }
 
 export async function POST(req: Request): Promise<Response> {
+  const mediaRoute = new URL(req.url).searchParams.get("__fresh_research_media");
+  if (mediaRoute === "images") return searchExternalImages(req);
+  if (mediaRoute === "videos") return searchArchiveVideos(req);
   const runId = crypto.randomUUID();
   const requestStarted = Date.now();
   const dryRun = process.env.PERSISTENCE_DRY_RUN === "true";

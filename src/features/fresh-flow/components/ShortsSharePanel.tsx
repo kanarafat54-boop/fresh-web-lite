@@ -12,13 +12,15 @@ type Props = {
   signedIn: boolean;
   /** When given, messages carry a Short card with its Fresh Context facts. */
   short?: ContextShort;
+  /** The Origin mark sentence for this Short, when known. */
+  originLine?: string | null;
   onClose: () => void;
   /** Called only after a share really happened, so counts and telemetry never overstate. */
   onShared: (channel: "messages" | "copy" | "native") => void;
 };
 
 /** Share panel (spec section 6). Only destinations that have a working backend are active. */
-export default function ShortsSharePanel({ url, text, signedIn, short, onClose, onShared }: Props) {
+export default function ShortsSharePanel({ url, text, signedIn, short, originLine, onClose, onShared }: Props) {
   const [people, setPeople] = useState<Person[] | null>(null);
   const [sent, setSent] = useState<Set<string>>(new Set());
   const [note, setNote] = useState<string | null>(null);
@@ -42,7 +44,7 @@ export default function ShortsSharePanel({ url, text, signedIn, short, onClose, 
   const sendTo = async (person: Person) => {
     setBusyId(person.id); setNote(null);
     try {
-      await sendMessage(person.id, short ? encodeShortCardMessage(buildShortCard(short), url, message) : `${message.trim() ? `${message.trim()} ` : ""}${text} ${url}`);
+      await sendMessage(person.id, short ? encodeShortCardMessage(buildShortCard(short, undefined, originLine), url, message) : `${message.trim() ? `${message.trim()} ` : ""}${text} ${url}`);
       setSent((current) => new Set(current).add(person.id));
       onShared("messages");
     } catch (cause) {

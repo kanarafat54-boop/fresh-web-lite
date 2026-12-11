@@ -718,3 +718,9 @@ body.fresh-cinema .fresh-flow-video { object-fit: contain !important; background
 body.fresh-cinema .fresh-flow-scene-note { display: none; }
 .fresh-flow-voice-chip { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--st-nav-h, 64px) + 70px); z-index: 52; padding: 6px 12px; border-radius: 999px; background: rgba(10,10,14,0.85); color: #fff; border: 1px solid #f5c542; font-size: 12px; white-space: nowrap; }
 body.fresh-cinema .fresh-flow-voice-chip { display: none; }
+
+/* Origin mark: restates the file fingerprint only. */
+.fresh-flow-origin-chip { display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border-radius: 999px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; background: rgba(10,10,14,0.78); color: #fff; border: 1px solid rgba(255,255,255,0.45); }
+.fresh-flow-origin-chip.is-ok { border-color: #5fd68a; }
+.fresh-flow-origin-chip.is-note { border-color: #f5c542; }
+body.fresh-cinema .fresh-flow-origin-chip { display: none; }

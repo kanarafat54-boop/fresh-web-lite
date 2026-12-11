@@ -1,0 +1,50 @@
+name: Fresh AI PR evidence audit (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_ref:
+        description: "Branch or commit to audit (use feat/fresh-ai-colab-runs-6-9-evidence for PR #323)"
+        required: true
+        type: string
+        default: "feat/fresh-ai-colab-runs-6-9-evidence"
+
+permissions:
+  contents: read
+
+jobs:
+  verify-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out selected source ref without persisted credentials
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.target_ref }}
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+      - name: Run deterministic evidence consistency tests
+        run: |
+          python3 -m unittest training.test_fresh_run_evidence_audit
+          python3 -m unittest training.test_strict_json
+          python3 -m unittest training.test_fresh_ai_candidate_pool
+          python3 -m unittest training.test_fresh_ai_candidate_chunk_manifest
+      - name: Rebuild candidate chunk manifest as a CI artifact
+        run: python3 training/generate_fresh_ai_candidate_chunk_manifest.py --output /tmp/fresh-ai-candidate-chunk-manifest-v2.json
+      - name: Upload reconstructed candidate chunk manifest
+        uses: actions/upload-artifact@v6
+        with:
+          name: fresh-ai-candidate-chunk-manifest-v2
+          path: /tmp/fresh-ai-candidate-chunk-manifest-v2.json
+          if-no-files-found: error
+      - name: Validate document-disjoint candidate pool and source hashes
+        run: python3 training/validate_fresh_ai_candidate_pool.py
+      - name: Verify Colab registry, TypeScript exports and training-source exclusions
+        run: node --experimental-strip-types scripts/verify-fresh-ai-colab-experiments.mjs
+      - name: Validate historical evidence audit
+        run: python3 training/audit_fresh_run_evidence.py
