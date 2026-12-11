@@ -50,6 +50,8 @@ jobs:
         run: npm run test:fresh-low-resource-language-evaluation
       - name: Fresh inference efficiency measurement gate
         run: npm run test:fresh-inference-efficiency
+      - name: Fresh judge calibration integrity gate
+        run: npm run test:fresh-judge-calibration
       - name: Fresh AI untrusted-content injection-safety tests
         run: npm run test:fresh-injection-safety
       - name: Fresh AI explicit memory consent contract
