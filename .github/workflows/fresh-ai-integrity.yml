@@ -34,6 +34,8 @@ jobs:
         run: npm run test:fresh-ai
       - name: Fresh AI native system-awareness tests
         run: npm run test:fresh-system-awareness
+      - name: Fresh AI section-aware prompt budget tests
+        run: npm run test:fresh-prompt-budget
       - name: Fresh AI trusted-source registry tests
         run: npm run test:fresh-trusted-source-registry
       - name: Fresh AI learning evidence quarantine tests
