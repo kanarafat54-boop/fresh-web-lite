@@ -17,6 +17,32 @@ def _digest(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
+def near_duplicate_pairs(rows: list[dict], near_threshold: float = 0.90) -> list[tuple[int, int]]:
+    """Return deterministic row-index pairs with same-field 5-gram Jaccard overlap."""
+    if not 0 < near_threshold <= 1:
+        raise ValueError("near_threshold must be in (0, 1]")
+    pairs = set()
+    for field in ("input", "target"):
+        inverted = defaultdict(list)
+        for index, row in enumerate(rows):
+            value = normalize_text(row.get(field) if isinstance(row, dict) else None)
+            if len(value) < 64:
+                continue
+            shingles = {value[i:i + 5] for i in range(len(value) - 4)}
+            candidates = set()
+            for shingle in shingles:
+                candidates.update(inverted.get(shingle, ()))
+            for other_index in sorted(candidates):
+                other_value = normalize_text(rows[other_index].get(field))
+                other_shingles = {other_value[i:i + 5] for i in range(len(other_value) - 4)}
+                similarity = len(shingles & other_shingles) / len(shingles | other_shingles)
+                if similarity >= near_threshold:
+                    pairs.add((other_index, index))
+            for shingle in shingles:
+                inverted[shingle].append(index)
+    return sorted(pairs)
+
+
 def assign_splits(rows: list[dict]) -> tuple[dict[str, list[dict]], dict]:
     """Keep exact normalized prompt/answer overlaps in one deterministic split."""
     if len(rows) < 3:
@@ -58,17 +84,20 @@ def assign_splits(rows: list[dict]) -> tuple[dict[str, list[dict]], dict]:
                 union(index, first_input[target_key])
             first_target.setdefault(target_key, index)
 
+    for left, right in near_duplicate_pairs(rows):
+        union(left, right)
+
     grouped = defaultdict(list)
     for index, row in enumerate(rows):
         grouped[find(index)].append(row)
 
     components = []
     for members in grouped.values():
-        pins = {
-            (row.get("metadata") or {}).get("protectedSplit")
-            for row in members
-            if (row.get("metadata") or {}).get("protectedSplit")
-        }
+        pins = set()
+        for row in members:
+            metadata = row.get("metadata") if isinstance(row.get("metadata"), dict) else {}
+            if metadata.get("protectedSplit"):
+                pins.add(metadata["protectedSplit"])
         if pins - {"test"}:
             raise ValueError("only protectedSplit='test' is supported")
         component_id = _digest("fresh-split-component-v1:" + "|".join(sorted(row["id"] for row in members)))
@@ -126,7 +155,7 @@ def audit_splits(splits: dict[str, list[dict]], near_threshold: float = 0.90) ->
             if row_id in seen_ids:
                 raise ValueError(f"duplicate example ID across splits: {row_id}")
             seen_ids[row_id] = split_name
-            metadata = row.get("metadata") or {}
+            metadata = row.get("metadata") if isinstance(row.get("metadata"), dict) else {}
             if metadata.get("protectedSplit") == "test" and split_name != "test":
                 protected_violations.append({"id": row_id, "actualSplit": split_name})
             group_id = metadata.get("sourceGroupId") or metadata.get("sourceDocumentId")
