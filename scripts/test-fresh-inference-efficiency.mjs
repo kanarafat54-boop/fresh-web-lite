@@ -16,12 +16,12 @@ const candidate = {
   samples: samples(5, 80, 800_000, 70),
 };
 const summary = summarizeFreshInferenceProfile(baseline);
-assert.equal(summary.status, "measured");
+assert.equal(summary.status, "fixture");
 assert.equal(summary.sampleCount, 30);
 assert.equal(summary.cacheHitRate, 0.1);
 assert.equal(summary.decodeTokensPerSecond, 1000);
 const comparison = compareFreshInferenceProfiles(baseline, candidate);
-assert.equal(comparison.status, "comparable");
+assert.equal(comparison.status, "fixture-comparison");
 assert.equal(comparison.throughputImprovementX, 20);
 assert.equal(comparison.meets20xTarget, true);
 assert.equal(comparison.capabilityClaimAllowed, false, "synthetic fixtures can never support a capability claim");
