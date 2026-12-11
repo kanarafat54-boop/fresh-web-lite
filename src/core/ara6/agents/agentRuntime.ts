@@ -33,8 +33,11 @@ class AgentRuntime {
       requestedToolId: task.toolId,
       tools: toolRegistry.list().map(({ id, enabled }) => ({ id, enabled })),
     });
-    if (!selection.allowed || !selection.toolId) {
+    if (selection.allowed === false) {
       return { accepted: false, error: "Agent tool policy refused '" + agentId + "': " + selection.reason };
+    }
+    if (!selection.toolId) {
+      return { accepted: false, error: "Agent tool policy refused '" + agentId + "': selected tool is unavailable." };
     }
     const toolId = selection.toolId;
     const tool = toolRegistry.get(toolId);
