@@ -8,7 +8,7 @@ const TASKS = new Set([
   "code-switching","spelling-variation","transliteration","question-answering",
   "abstention","speech-transcription","speech-synthesis"
 ]);
-const normalize = (value) => String(value ?? "").normalize("NFKC").replace(/\\s+/gu, " ").trim();
+const normalize = (value) => String(value ?? "").normalize("NFKC").replace(/\s+/gu, " ").trim();
 function ngramCounts(value, n) {
   const chars = Array.from(normalize(value).toLocaleLowerCase());
   const counts = new Map();
