@@ -33,6 +33,25 @@ class FreshDatasetIntegrityTests(unittest.TestCase):
         self.assertEqual(report["exactLeakageCount"], 0)
         self.assertEqual(report["nearDuplicateCount"], 0)
 
+    def test_near_duplicate_examples_are_grouped_before_split_assignment(self):
+        first = (
+            "Please explain the reliable procedure for validating a training dataset before "
+            "model evaluation. Preserve every distinct label and prevent contamination across "
+            "protected evaluation splits."
+        )
+        second = first.replace("reliable procedure", "reliable process")
+        rows = [
+            row("near-a", first, "First distinct answer."),
+            row("near-b", second, "Second distinct answer."),
+            row("other-c", "An unrelated prompt about software testing.", "A distinct response."),
+            row("other-d", "A separate question about database indexes.", "Another distinct response."),
+            row("other-e", "Explain network latency in simple terms.", "Latency is elapsed time."),
+        ]
+        splits, report = assign_splits(rows)
+        placements = {item["id"]: name for name, values in splits.items() for item in values}
+        self.assertEqual(placements["near-a"], placements["near-b"])
+        self.assertEqual(report["nearDuplicateCount"], 0)
+
     def test_protected_test_examples_are_pinned_to_test(self):
         rows = [
             row("train-a", "Unique prompt A", "Unique answer A"),
