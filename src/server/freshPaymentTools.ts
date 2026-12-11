@@ -69,7 +69,7 @@ export function registerFreshPaymentTools() {
           const origin = new URL(appOrigin);
           if (origin.protocol !== "https:") throw new Error("Fresh public app origin must use HTTPS.");
           const provider = await adapter.createCheckout({
-            invoiceId, amountMinor: Number(invoice.data.amount_minor), currency: invoice.data.currency,
+            invoiceId, amountMinor: positiveMinor(Number(invoice.data.amount_minor), "Invoice amount"), currency: invoice.data.currency,
             buyerId: userId, sellerId: invoice.data.seller_id,
             successUrl: new URL("/billing/success", origin).toString(),
             cancelUrl: new URL("/billing/cancel", origin).toString(),
