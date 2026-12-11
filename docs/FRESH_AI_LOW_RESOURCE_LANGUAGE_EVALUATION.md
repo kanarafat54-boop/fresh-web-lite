@@ -33,6 +33,24 @@ The character n-gram score is a Unicode-aware chrF-style diagnostic, not a subst
 - It is a small diagnostic MT benchmark, not a general capability benchmark. Its card notes limitations around dialect/register coverage, code-switching and speech.
 - The license is not marked verified in the Fresh registry. Use is blocked until license and access review.
 
+
+### Nile-Luganda-Tools v1.1 (candidate; blocked pending native review)
+
+- Dataset: https://huggingface.co/datasets/carthigan-research/Nile-Luganda-Tools
+- Generator and evaluation harness: https://github.com/Carthigan-Inc/nile-luganda-tools
+- The public card and repository identify Apache-2.0 and 6,068 rows: 4,856 train, 606 validation and 606 test. It targets Luganda and Kampala Luglish, with tool-use, multi-tool, clarification and no-tool examples.
+- The card marks every v1.1 row `needs_native_review=true`. No independent native-speaker review has been verified, so the registry keeps `evaluationAllowed=false` and `trainingAllowed=false`.
+- The public evaluation harness reports tool-selection exact match, argument exact match, no-tool false-positive rate and an East-African-clock slice. It does **not** score the `requires_confirmation` flag or verify that user approval was obtained before a consequential tool call. It is therefore not yet a permissions benchmark.
+- The generator's zero-leakage claim is author-reported. Fresh AI must independently verify split isolation before using its held-out test set.
+
+### MasakhaNEWS and MasakhaPOS (license conflict; blocked)
+
+- MasakhaNEWS: https://huggingface.co/datasets/masakhane/masakhanews
+- MasakhaPOS: https://huggingface.co/datasets/masakhane/masakhapos
+- Both have public Hugging Face cards and include Luganda (`lug`) and Swahili (`swa`) splits. MasakhaNEWS offers news-topic classification; MasakhaPOS offers token-level UPOS tagging.
+- Both cards' machine-readable metadata lists `afl-3.0`, while the README licensing section says **CC 4.0 Non-Commercial**. This conflict is unresolved. The registry blocks evaluation and training until the dataset owners clarify the applicable license.
+- These tasks are useful language diagnostics, not general-purpose conversational reasoning benchmarks.
+
 ## Evaluation protocol
 
 Evaluate language/task slices separately:
