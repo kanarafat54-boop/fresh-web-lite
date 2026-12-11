@@ -225,7 +225,8 @@
     "test:fresh-evidence-reranker": "node scripts/test-fresh-evidence-reranker.mjs",
     "test:fresh-research-synthesis": "node scripts/test-fresh-research-synthesis.mjs",
     "test:fresh-low-resource-language-evaluation": "node scripts/test-fresh-low-resource-language-evaluation.mjs",
-    "test:fresh-inference-efficiency": "node scripts/test-fresh-inference-efficiency.mjs"
+    "test:fresh-inference-efficiency": "node scripts/test-fresh-inference-efficiency.mjs",
+    "test:fresh-judge-calibration": "node scripts/test-fresh-judge-calibration.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.13.0",
