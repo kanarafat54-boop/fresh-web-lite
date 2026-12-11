@@ -109,7 +109,7 @@ const duplicateExpected = { ...expected, requestId: "receipt-request-duplicate",
 const duplicateResult = await toolRegistry.executeWithApproval(
   toolId, { action: duplicateExpected.action, input: duplicateExpected.input },
   { ...context, requestId: duplicateExpected.requestId, taskId: duplicateExpected.taskId, idempotencyKey: "receipt-idempotency-already-reserved" },
-  issueFreshActionApproval({ secret, ...duplicateExpected, nonce: "receipt-duplicate-nonce-0000000000001" }),
+  await issueFreshActionApproval({ secret, ...duplicateExpected, nonce: "receipt-duplicate-nonce-0000000000001" }),
   { ...receiptStore, reserveOperationIntent: async () => false, resolveOperationIntent: async () => { throw new Error("must not resolve an unreserved intent"); } },
 );
 assert.equal(duplicateResult.status, "rejected");
@@ -131,7 +131,7 @@ const timeoutExpected = { userId: "receipt-user", toolId: timeoutToolId, action:
 const timeoutResult = await toolRegistry.executeWithApproval(
   timeoutToolId, { action: timeoutExpected.action, input: timeoutExpected.input },
   { ...context, requestId: timeoutExpected.requestId, taskId: timeoutExpected.taskId, idempotencyKey: "timeout-execution-1", timeoutMs: 5 },
-  issueFreshActionApproval({ secret, ...timeoutExpected, nonce: "receipt-timeout-nonce-000000000001" }),
+  await issueFreshActionApproval({ secret, ...timeoutExpected, nonce: "receipt-timeout-nonce-000000000001" }),
   { ...receiptStore, resolveOperationIntent: async record => { assert.equal(record.result.status, "reconciliation-required"); return true; }, recordResult: async record => { assert.equal(record.result.status, "reconciliation-required"); return true; } },
 );
 assert.equal(timeoutResult.status, "reconciliation-required");
@@ -143,7 +143,7 @@ toolRegistry.unregister(timeoutToolId);
 const missingCompletion = await toolRegistry.executeWithApproval(
   toolId, { action: expected.action, input: expected.input },
   { ...context, requestId: "receipt-request-3", taskId: "receipt-task-3", idempotencyKey: "receipt-idempotency-3" },
-  issueFreshActionApproval({ secret, ...expected, requestId: "receipt-request-3", taskId: "receipt-task-3", nonce: "receipt-nonce-00000000000000000003" }),
+  await issueFreshActionApproval({ secret, ...expected, requestId: "receipt-request-3", taskId: "receipt-task-3", nonce: "receipt-nonce-00000000000000000003" }),
   { ...receiptStore, recordResult: async () => false },
 );
 assert.equal(missingCompletion.status, "completed");
