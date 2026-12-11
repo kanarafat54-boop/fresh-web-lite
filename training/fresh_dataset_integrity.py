@@ -131,7 +131,7 @@ def audit_splits(splits: dict[str, list[dict]], near_threshold: float = 0.90) ->
                 protected_violations.append({"id": row_id, "actualSplit": split_name})
             group_id = metadata.get("sourceGroupId") or metadata.get("sourceDocumentId")
             if isinstance(group_id, str) and group_id.strip():
-                source_groups[group_id].add(split_name)
+                source_groups[normalize_text(group_id)].add(split_name)
 
             for field in ("input", "target"):
                 normalized = normalize_text(row.get(field))
