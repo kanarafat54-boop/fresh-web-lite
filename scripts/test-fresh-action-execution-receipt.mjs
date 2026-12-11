@@ -132,7 +132,7 @@ const timeoutResult = await toolRegistry.executeWithApproval(
   timeoutToolId, { action: timeoutExpected.action, input: timeoutExpected.input },
   { ...context, requestId: timeoutExpected.requestId, taskId: timeoutExpected.taskId, idempotencyKey: "timeout-execution-1", timeoutMs: 5 },
   await issueFreshActionApproval({ secret, ...timeoutExpected, nonce: "receipt-timeout-nonce-000000000001" }),
-  { ...receiptStore, resolveOperationIntent: async record => { assert.equal(record.result.status, "reconciliation-required"); return true; }, recordResult: async record => { assert.equal(record.result.status, "reconciliation-required"); return true; } },
+  { ...receiptStore, reserveOperationIntent: async () => true, resolveOperationIntent: async record => { assert.equal(record.result.status, "reconciliation-required"); return true; }, recordResult: async record => { assert.equal(record.result.status, "reconciliation-required"); return true; } },
 );
 assert.equal(timeoutResult.status, "reconciliation-required");
 assert.equal(timeoutResult.retryable, false);
