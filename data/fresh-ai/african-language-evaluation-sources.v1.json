@@ -453,6 +453,39 @@
         "Native-speaker review of Fresh AI's own task labels remains necessary."
       ],
       "note": "Potential linguistic diagnostic for Luganda and Swahili, not a general assistant benchmark. Blocked until license clarification."
+    },
+    {
+      "id": "masakhane-afriqa",
+      "name": "AfriQA",
+      "datasetUrl": "https://huggingface.co/datasets/masakhane/afriqa",
+      "paperUrl": "https://arxiv.org/abs/2305.06897",
+      "license": "Hugging Face metadata cc-by-sa-4.0; README body says CC 4.0 Non-Commercial",
+      "licenseStatus": "conflicting",
+      "accessStatus": "public",
+      "evaluationAllowed": false,
+      "trainingAllowed": false,
+      "ingestionStatus": "blocked-until-license-clarification",
+      "coverage": {
+        "text": [
+          "swa"
+        ],
+        "tasks": [
+          "cross-lingual-open-retrieval-question-answering"
+        ]
+      },
+      "size": {
+        "totalRows": 12239,
+        "train": 4333,
+        "validation": 4346,
+        "test": 3560
+      },
+      "limitations": [
+        "Hugging Face metadata says CC-BY-SA-4.0 while the README licensing section says CC 4.0 Non-Commercial.",
+        "The dataset includes Swahili but not Luganda.",
+        "The benchmark is cross-lingual QA, not a general conversational assistant benchmark.",
+        "The README has incomplete source-data and annotation-process documentation."
+      ],
+      "note": "Promising Swahili RAG/QA benchmark candidate, but blocked until license clarification and provenance review."
     }
   ],
   "policy": {
