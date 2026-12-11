@@ -51,12 +51,30 @@ toolRegistry.register({
 });
 const toolExpected = { userId: "user-1", toolId: "test-action-bound-side-effect", action: "transfer", input: { amountMinor: 500, currency: "UGX" }, requestId: "req-tool-1", taskId: "task-tool-1" };
 const toolApproval = await issueFreshActionApproval({ secret, ...toolExpected, nonce: "tool-nonce-000000000000000000001" });
+const unapprovedExecution = await toolRegistry.execute(
+  toolExpected.toolId,
+  { action: toolExpected.action, input: toolExpected.input },
+  { ...executionContext, approved: true },
+);
+assert.equal(unapprovedExecution.status, "rejected", "a model-visible tool call cannot bypass the signed approval route");
+assert.equal(sideEffectCount, 0, "unapproved execution must not invoke the side-effect handler");
+
 const toolUsed = new Set();
 const consumeToolNonce = async ({ nonceHash }) => { if (toolUsed.has(nonceHash)) return false; toolUsed.add(nonceHash); return true; };
 const executionContext = {
   agentId: "test", userId: toolExpected.userId, requestId: toolExpected.requestId,
   taskId: toolExpected.taskId, approved: true, idempotencyKey: "idempotency-test-0001",
 };
+const missingHumanGate = await toolRegistry.executeWithApproval(
+  toolExpected.toolId,
+  { action: toolExpected.action, input: toolExpected.input },
+  { ...executionContext, approved: false },
+  toolApproval,
+  { secret, consumeNonce: async () => { throw new Error("nonce must not be consumed"); } },
+);
+assert.equal(missingHumanGate.status, "rejected", "signed tokens cannot be used without the trusted approval context");
+assert.equal(sideEffectCount, 0);
+
 const approvalStore = {
   secret,
   consumeNonce: consumeToolNonce,
