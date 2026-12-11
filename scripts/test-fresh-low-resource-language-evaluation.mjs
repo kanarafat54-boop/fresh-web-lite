@@ -18,6 +18,13 @@ assert.equal(nileTools.evaluationAllowed, false, "native-speaker and permission 
 assert.equal(nileTools.trainingAllowed, false);
 assert.equal(nileTools.nativeSpeakerReviewRequired, true);
 assert.equal(nileTools.nativeSpeakerReviewStatus, "pending");
+for (const id of ["masakhane-masakhanews", "masakhane-masakhapos"]) {
+  const source = registry.sources.find(item => item.id === id);
+  assert.equal(source.licenseStatus, "conflicting");
+  assert.equal(source.evaluationAllowed, false);
+  assert.equal(source.trainingAllowed, false);
+}
+
 
 
 assert.equal(computeFreshChrF("Āfrican language", "Āfrican language"), 1, "NFKC must normalize canonically equivalent Unicode text");
@@ -57,6 +64,13 @@ const nileBlocked = evaluateFreshLowResourceLanguages(registry, [
 ], { now: "2026-12-11T00:00:00.000Z" });
 assert.equal(nileBlocked.status, "blocked", "public access and Apache licensing do not bypass native-speaker and permission review");
 assert.ok(nileBlocked.reasons.includes("record-1:source-not-approved-for-evaluation"));
+for (const id of ["masakhane-masakhanews", "masakhane-masakhapos"]) {
+  const blockedSource = evaluateFreshLowResourceLanguages(registry, [
+    { ...records[0], sourceId: id },
+  ], { now: "2026-12-11T00:00:00.000Z" });
+  assert.equal(blockedSource.status, "blocked", id + " must remain blocked until its license conflict is resolved");
+}
+
 
 
 const unreviewed = validateFreshLanguageEvaluationRecords(approvedFixtureManifest, [
