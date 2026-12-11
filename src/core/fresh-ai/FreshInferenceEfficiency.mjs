@@ -65,7 +65,7 @@ export function compareFreshInferenceProfiles(baselineProfile, candidateProfile)
   const p95LatencyReductionPercent = Number(((baseline.p95LatencyMs - candidate.p95LatencyMs) / baseline.p95LatencyMs * 100).toFixed(2));
   const peakMemoryReductionPercent = Number(((baseline.peakMemoryBytes - candidate.peakMemoryBytes) / baseline.peakMemoryBytes * 100).toFixed(2));
   const meets20xTarget = throughputX >= 20 && candidate.p95LatencyMs <= baseline.p95LatencyMs && candidate.peakMemoryBytes <= baseline.peakMemoryBytes;
-  const capabilityClaimAllowed = baseline.status === "measured" && candidate.status === "measured" && baseline.evidenceType === "measured" && candidate.evidenceType === "measured" &&
+  const evidenceEligibleForIndependentReview = baseline.status === "measured" && candidate.status === "measured" && baseline.evidenceType === "measured" && candidate.evidenceType === "measured" &&
     baseline.fixtureOnly !== true && candidate.fixtureOnly !== true &&
     typeof baseline.independentRunId === "string" && typeof candidate.independentRunId === "string" &&
     baseline.independentRunId !== candidate.independentRunId;
@@ -76,7 +76,9 @@ export function compareFreshInferenceProfiles(baselineProfile, candidateProfile)
     peakMemoryReductionPercent,
     cacheHitRateDelta: baseline.cacheHitRate === null || candidate.cacheHitRate === null ? null : Number((candidate.cacheHitRate - baseline.cacheHitRate).toFixed(6)),
     meets20xTarget,
-    capabilityClaimAllowed,
+    evidenceEligibleForIndependentReview,
+    capabilityClaimAllowed: false,
+    independentReviewRequired: meets20xTarget,
     baseline,
     candidate,
     note: "A 20x target is not a result. Capability claims require independently recorded, non-fixture runs on the same workload and environment.",
