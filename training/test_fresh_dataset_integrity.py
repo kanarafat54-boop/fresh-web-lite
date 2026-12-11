@@ -125,6 +125,14 @@ class FreshDatasetIntegrityTests(unittest.TestCase):
         self.assertEqual(raised.exception.report["sourceGroupOverlapCount"], 1)
         self.assertEqual(raised.exception.report["sourceGroupOverlaps"]["doc-7"], ["test", "train"])
 
+    def test_source_document_id_overlap_is_detected_when_group_ids_differ(self):
+        train = row("train-doc", "Question one", "Answer one", {"sourceGroupId": "group-a", "sourceDocumentId": "document-shared"})
+        test = row("test-doc", "Question two", "Answer two", {"sourceGroupId": "group-b", "sourceDocumentId": "document-shared"})
+        with self.assertRaisesRegex(ValueError, "sourceGroup=1") as raised:
+            audit_splits({"train": [train], "validation": [], "test": [test]})
+        self.assertEqual(raised.exception.report["sourceGroupOverlapCount"], 1)
+        self.assertEqual(raised.exception.report["sourceGroupOverlaps"]["document-shared"], ["test", "train"])
+
     def test_same_source_document_is_assigned_to_one_split(self):
         rows = [
             row("a", "Prompt A", "Answer A", {"sourceGroupId": "doc-shared"}),
