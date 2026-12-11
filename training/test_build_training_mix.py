@@ -67,6 +67,28 @@ class MixTest(unittest.TestCase):
         self.assertEqual(placements["rc"], placements["rd"])
         self.assertEqual(report["sourceGroupOverlapCount"], 0)
 
+    def test_near_duplicate_prompts_do_not_leak_across_training_splits(self):
+        first = (
+            "Please explain the reliable procedure for validating a training dataset before "
+            "model evaluation. Preserve every distinct label and prevent contamination across "
+            "protected evaluation splits."
+        )
+        second = first.replace("reliable procedure", "reliable process")
+        rows = [
+            {"id": "near-a", "input": first, "target": "Unique answer A.", "metadata": {"authorizationId": "hf-oasst1", "license": "Apache-2.0", "sourceType": "hf-public-dataset"}},
+            {"id": "near-b", "input": second, "target": "Unique answer B.", "metadata": {"authorizationId": "hf-oasst1", "license": "Apache-2.0", "sourceType": "hf-public-dataset"}},
+            row("other-c"), row("other-d"), row("other-e"),
+        ]
+        with gzip.open(self.tmp / "near.jsonl.gz", "wt", encoding="utf-8") as fh:
+            for item in rows:
+                fh.write(json.dumps(item) + "\n")
+        recipe = {"seed": 19, "validationFraction": 0.5, "sources": [{"id": "near", "path": "near.jsonl.gz"}]}
+        train, validation, report = mix.build(recipe, self.tmp, REG)
+        placements = {item["id"]: "train" for item in train}
+        placements.update({item["id"]: "validation" for item in validation})
+        self.assertEqual(placements["near-a"], placements["near-b"])
+        self.assertEqual(report["integrityReport"]["nearDuplicateCount"], 0)
+
     def test_conflicting_duplicate_ids_fail_closed(self):
         rows = [row("same", "first answer"), row("same", "different answer"), row("other")]
         with gzip.open(self.tmp / "conflict.jsonl.gz", "wt", encoding="utf-8") as fh:
