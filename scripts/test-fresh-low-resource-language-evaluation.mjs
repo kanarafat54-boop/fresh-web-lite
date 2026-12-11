@@ -26,8 +26,8 @@ const approvedFixtureManifest = {
   sources: [{ id: "synthetic-fixture", evaluationAllowed: true, licenseStatus: "verified", accessStatus: "approved" }],
 };
 const records = [
-  { id: "fixture-lug-1", languageCode: "lug", task: "translation", split: "test", sourceId: "synthetic-fixture", sourceGroupId: "scenario-1", humanReviewed: true, reviewerId: "native-reviewer-fixture", reviewedAt: "2026-12-10T10:00:00.000Z", prompt: "synthetic fixture only", reference: "fixture alpha", prediction: "fixture alpha", fixtureOnly: true },
-  { id: "fixture-swa-1", languageCode: "swa", task: "code-switching", split: "test", sourceId: "synthetic-fixture", sourceGroupId: "scenario-2", humanReviewed: true, reviewerId: "native-reviewer-fixture", reviewedAt: "2026-12-10T10:00:00.000Z", prompt: "synthetic fixture only", reference: "habari fixture", prediction: "habari fixture", fixtureOnly: true },
+  { id: "fixture-lug-1", languageCode: "lug", task: "translation", split: "test", sourceId: "synthetic-fixture", sourceGroupId: "scenario-1", humanReviewed: true, reviewerId: "native-reviewer-fixture", reviewerRole: "native-speaker", reviewerLanguageCode: "lug", reviewedAt: "2026-12-10T10:00:00.000Z", prompt: "synthetic fixture only", reference: "fixture alpha", prediction: "fixture alpha", fixtureOnly: true },
+  { id: "fixture-swa-1", languageCode: "swa", task: "code-switching", split: "test", sourceId: "synthetic-fixture", sourceGroupId: "scenario-2", humanReviewed: true, reviewerId: "native-reviewer-fixture", reviewerRole: "native-speaker", reviewerLanguageCode: "swa", reviewedAt: "2026-12-10T10:00:00.000Z", prompt: "synthetic fixture only", reference: "habari fixture", prediction: "habari fixture", fixtureOnly: true },
 ];
 const gate = validateFreshLanguageEvaluationRecords(approvedFixtureManifest, records, { now: "2026-12-11T00:00:00.000Z" });
 assert.equal(gate.eligible, true);
