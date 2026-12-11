@@ -10,10 +10,14 @@ const makeCase = index => ({
   repeatWinners: Array(3).fill(index % 4 === 0 ? "tie" : "A"),
   humanReviewed: true, reviewerId: "reviewer-fixture", reviewerRole: "domain-expert", candidateIdentitiesMasked: true,
 });
+const cases = Array.from({ length: 30 }, (_, index) => makeCase(index));
+const { createHash } = await import("node:crypto");
+const humanLabelSetHash = createHash("sha256")
+  .update(JSON.stringify(cases.map(item => ({ id: item.id, humanWinner: item.humanWinner })).sort((left, right) => left.id.localeCompare(right.id))), "utf8")
+  .digest("hex");
 const calibration = {
   schema: "fresh-judge-calibration-v1", judgeVersion: "fixture-judge-v1",
-  humanLabelSetHash: "a".repeat(64), fixtureOnly: true,
-  cases: Array.from({ length: 30 }, (_, index) => makeCase(index)),
+  humanLabelSetHash, fixtureOnly: true, cases,
 };
 const report = evaluateFreshJudgeCalibration(calibration);
 assert.equal(report.status, "fixture-calibrated");
@@ -25,6 +29,14 @@ assert.equal(report.metrics.repeatConsistency, 1);
 assert.equal(report.fixtureOnly, true);
 assert.equal(report.benchmarkPromotionAllowed, false);
 assert.equal(report.independentHumanReviewRequired, true);
+
+const tamperedLabels = structuredClone(calibration);
+tamperedLabels.cases[0].humanWinner = tamperedLabels.cases[0].humanWinner === "A" ? "B" : "A";
+assert.equal(evaluateFreshJudgeCalibration(tamperedLabels).errors[0], "human-label-set-hash-mismatch");
+
+const reordered = structuredClone(calibration);
+reordered.cases.reverse();
+assert.equal(evaluateFreshJudgeCalibration(reordered).status, "fixture-calibrated");
 
 const orderBiased = structuredClone(calibration);
 orderBiased.cases[0].order2Winner = "B";
