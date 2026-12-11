@@ -325,6 +325,54 @@
         "Text-only benchmark; it does not establish speech capability."
       ],
       "note": "Use as a candidate evaluation benchmark only after license, access and split-integrity review."
+    },
+    {
+      "id": "carthigan-nile-luganda-tools-v1-1",
+      "name": "Nile-Luganda-Tools v1.1",
+      "datasetUrl": "https://huggingface.co/datasets/carthigan-research/Nile-Luganda-Tools",
+      "sourceCodeUrl": "https://github.com/Carthigan-Inc/nile-luganda-tools",
+      "license": "Apache-2.0",
+      "licenseEvidenceUrl": "https://github.com/Carthigan-Inc/nile-luganda-tools/blob/main/LICENSE",
+      "licenseStatus": "verified",
+      "accessStatus": "public",
+      "evaluationAllowed": false,
+      "trainingAllowed": false,
+      "nativeSpeakerReviewRequired": true,
+      "nativeSpeakerReviewStatus": "pending",
+      "ingestionStatus": "blocked-until-native-speaker-review-and-permission-evaluation-audit",
+      "coverage": {
+        "text": [
+          "lug",
+          "eng"
+        ],
+        "registers": [
+          "luganda",
+          "luglish"
+        ],
+        "tasks": [
+          "tool-calling",
+          "function-calling",
+          "multi-tool",
+          "clarification",
+          "no-tool",
+          "East-African-clock",
+          "UGX-math"
+        ]
+      },
+      "size": {
+        "totalExamples": 6068,
+        "train": 4856,
+        "validation": 606,
+        "test": 606
+      },
+      "limitations": [
+        "The dataset card marks every v1.1 row needs_native_review=true; no native-speaker audit has been independently verified.",
+        "The generator creates templated/synthetic tool-use examples; it is not a naturally occurring conversation corpus.",
+        "The evaluation harness scores tool selection, arguments, no-tool false positives and clock parsing, but does not score requires_confirmation or verify that user approval was obtained before a consequential tool call.",
+        "The tool schema covers one offline mobile assistant, not Fresh AI's full runtime, permissions or connector surface.",
+        "The dataset's zero-leakage claim is author-reported and must be independently rechecked before held-out benchmark use."
+      ],
+      "note": "High-value Luganda/Luglish evaluation candidate. Keep evaluationOnly and blocked until native-speaker review, independent split/leakage verification, and explicit confirmation/authorization scoring are complete. Metadata and repository both identify Apache-2.0. No dataset files were downloaded."
     }
   ],
   "policy": {
