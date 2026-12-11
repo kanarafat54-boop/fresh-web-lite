@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 /**
  * Fresh AI evaluator calibration contract.
  * Human-reviewed labels are the reference; this module never promotes a benchmark automatically.
@@ -30,6 +31,15 @@ export function evaluateFreshJudgeCalibration(calibration, options = {}) {
     if (Array.isArray(item.repeatWinners) && item.repeatWinners.length >= 3 && item.repeatWinners.every(value => value === item.order1Winner)) repeatStable += 1;
   }
   if (errors.length) return { status: "invalid", errors, benchmarkPromotionAllowed: false };
+  const canonicalHumanLabels = cases
+    .map(item => ({ id: item.id, humanWinner: item.humanWinner }))
+    .sort((left, right) => left.id.localeCompare(right.id));
+  const computedHumanLabelSetHash = createHash("sha256")
+    .update(JSON.stringify(canonicalHumanLabels), "utf8")
+    .digest("hex");
+  if (calibration.humanLabelSetHash !== computedHumanLabelSetHash) {
+    return { status: "invalid", errors: ["human-label-set-hash-mismatch"], benchmarkPromotionAllowed: false };
+  }
   const count = cases.length;
   const minimumCases = Number.isInteger(options.minimumCases) ? Math.max(1, options.minimumCases) : 30;
   const minimumHumanAgreement = Number.isFinite(options.minimumHumanAgreement) ? Math.max(0, Math.min(1, options.minimumHumanAgreement)) : 0.8;
