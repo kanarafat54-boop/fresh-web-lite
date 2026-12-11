@@ -18,7 +18,7 @@ const runtime=await read("src/core/ara6/agents/agentRuntime.ts");
 const ask=await read("api/ai/ask.ts");
 const retrieval=await read("src/core/fresh-ai/FreshAIPlatformKnowledge.ts");
 const agentRuntime=await read("src/core/ara6/agents/agentRuntime.ts");
-const stream=await read("api/ai/stream.ts");
+const stream=await read("src/server/routes/ai/stream.ts");
 assert.match(kernel,/markFreshEvidenceUntrusted/);
 assert.match(retrieval,/markFreshEvidenceUntrusted\(\{/);
 assert.match(agentRuntime,/untrustedContext,/);
