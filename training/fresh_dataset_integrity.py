@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections import defaultdict
 import hashlib
 import json
+import math
 import unicodedata
 
 
@@ -23,28 +24,40 @@ def near_duplicate_pairs(rows: list[dict], near_threshold: float = 0.90) -> list
         raise ValueError("near_threshold must be in (0, 1]")
     pairs = set()
     for field in ("input", "target"):
-        inverted = defaultdict(list)
-        shingle_cache = {}
+        shingle_sets = {}
+        frequencies = defaultdict(int)
         for index, row in enumerate(rows):
             value = normalize_text(row.get(field) if isinstance(row, dict) else None)
             if len(value) < 64:
                 continue
             shingles = {value[i:i + 5] for i in range(len(value) - 4)}
-            candidates = set()
+            shingle_sets[index] = shingles
             for shingle in shingles:
-                candidates.update(inverted.get(shingle, ()))
+                frequencies[shingle] += 1
+
+        # Prefix filtering keeps exact Jaccard verification while avoiding comparisons
+        # against every row that happens to share a common character shingle.
+        prefix_index = defaultdict(list)
+        ordered_rows = sorted(shingle_sets, key=lambda index: (len(shingle_sets[index]), index))
+        for index in ordered_rows:
+            shingles = shingle_sets[index]
+            prefix_length = max(1, len(shingles) - math.ceil(near_threshold * len(shingles)) + 1)
+            prefix = sorted(shingles, key=lambda shingle: (frequencies[shingle], shingle))[:prefix_length]
+            candidates = set()
+            for shingle in prefix:
+                candidates.update(prefix_index.get(shingle, ()))
             for other_index in sorted(candidates):
-                other_shingles = shingle_cache[other_index]
+                other_shingles = shingle_sets[other_index]
                 smaller, larger = sorted((len(shingles), len(other_shingles)))
                 if smaller / larger < near_threshold:
                     continue
                 intersection = len(shingles & other_shingles)
                 similarity = intersection / (len(shingles) + len(other_shingles) - intersection)
                 if similarity >= near_threshold:
-                    pairs.add((other_index, index, field, similarity))
-            shingle_cache[index] = shingles
-            for shingle in shingles:
-                inverted[shingle].append(index)
+                    left, right = sorted((other_index, index))
+                    pairs.add((left, right, field, similarity))
+            for shingle in prefix:
+                prefix_index[shingle].append(index)
     return sorted(pairs)
 
 
