@@ -22,7 +22,7 @@ assert.doesNotMatch(route, /\.upsert\(/, "consented memories must not overwrite 
 assert.match(ask, /remember: async/);
 assert.match(ask, /freshMemoryPost/);
 assert.match(ask, /__fresh_ai_memory/);
-assert.match(ask, /export default createVercelNodeHandler\(\{ GET, POST, DELETE \}\);
+assert.match(ask, /export default createVercelNodeHandler\(\{ GET, POST, DELETE \}\);/);
 assert.match(stream, /remember: async/);
 assert.match(ask, /source: "untrusted-memory:"/);
 assert.match(stream, /source: "untrusted-memory:"/);
