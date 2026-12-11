@@ -1,31 +1,32 @@
 /**
- * Builds a bounded Fresh AI prompt while preserving the complete user request.
- * Context sections are included whole and in priority order; lower-priority
- * sections are omitted when the remaining character budget cannot fit them.
+ * Builds a bounded Fresh AI prompt while preserving mandatory instructions and
+ * the complete user request. Optional context sections are included whole and
+ * in priority order; lower-priority sections are omitted when they do not fit.
  */
 export function buildFreshBudgetedPrompt(
-  contextSections: string[],
+  requiredSections: string[],
+  optionalSections: string[],
   input: string,
   maxCharacters = 12000,
 ): string {
   const requestSection = "User request:\n" + input;
   const answerSection = "Answer:";
   const separator = "\n\n";
-  const requiredCharacters = requestSection.length + separator.length + answerSection.length;
-  const contextBudget = Math.max(0, maxCharacters - requiredCharacters - separator.length);
-  const selected: string[] = [];
-  let used = 0;
+  const assemble = (sections: string[]) => {
+    const context = sections.filter((section) => typeof section === "string" && section.length > 0).join(separator);
+    return context
+      ? [context, requestSection, answerSection].join(separator)
+      : [requestSection, answerSection].join(separator);
+  };
 
-  for (const section of contextSections) {
+  const selected = requiredSections.filter((section) => typeof section === "string" && section.length > 0);
+  let prompt = assemble(selected);
+  for (const section of optionalSections) {
     if (typeof section !== "string" || !section) continue;
-    const additional = section.length + (selected.length ? separator.length : 0);
-    if (used + additional > contextBudget) break;
+    const candidate = assemble([...selected, section]);
+    if (candidate.length > maxCharacters) break;
     selected.push(section);
-    used += additional;
+    prompt = candidate;
   }
-
-  const context = selected.join(separator);
-  return context
-    ? [context, requestSection, answerSection].join(separator)
-    : [requestSection, answerSection].join(separator);
+  return prompt;
 }
