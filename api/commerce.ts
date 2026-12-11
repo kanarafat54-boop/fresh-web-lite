@@ -5,6 +5,8 @@ import { summarizeFreshEarnings } from "../src/core/revenue/freshCommerceEngine.
 import { createFreshSubscriptionPlan,createFreshApiUsagePlan,createFreshBandwidthPackage,startFreshSubscription,buildFreshEarningsReport } from "../src/core/business/freshCommerceEngine.mjs";
 import { digestFreshActionPayload,hashFreshApprovalNonce,issueFreshActionApproval,verifyAndConsumeFreshActionApproval } from "../src/core/ara6/freshActionApproval.mjs";
 import { createFreshBandwidthNodeConsent } from "../src/core/revenue/freshBandwidthNetwork.mjs";
+import { POST as handleFreshCommerceEvents } from "../src/server/routes/commerce/events.js";
+import { POST as handleFreshCommercePartner } from "../src/server/routes/commerce/partner.js";
 type Body={operation?:string;action?:string;actionInput?:Record<string,unknown>;requestId?:string;taskId?:string;approval?:Record<string,unknown>};
 const json=(v:unknown,s=200)=>Response.json(v,{status:s,headers:{"cache-control":"no-store"}});
 function env(n:string){const v=process.env[n];if(!v)throw new Error("Missing server environment variable: "+n);return v;}
@@ -130,6 +132,9 @@ async function perform(db:any,userId:string,action:string,x:Record<string,unknow
  }
 }
 export async function POST(req:Request):Promise<Response>{
+ const routeFlags=new URL(req.url).searchParams;
+ if(routeFlags.has("__fresh_commerce_events"))return handleFreshCommerceEvents(req);
+ if(routeFlags.has("__fresh_commerce_partner"))return handleFreshCommercePartner(req);
  let body:Body;try{const raw=await req.text();if(Buffer.byteLength(raw,"utf8")>24*1024)return json({error:"Request body exceeds 24 KB."},413);body=JSON.parse(raw) as Body;}catch{return json({error:"Invalid JSON body."},400);}
  const user=await userFor(req);if(!user)return json({error:"Authentication required."},401);
  let db;try{db=admin();}catch{return json({error:"Commerce persistence is not configured."},503);}
