@@ -34,8 +34,16 @@ def assign_splits(rows: list[dict]) -> tuple[dict[str, list[dict]], dict]:
         if a != b:
             parents[b] = a
 
-    first_input, first_target = {}, {}
+    first_input, first_target, first_source_group = {}, {}, {}
     for index, row in enumerate(rows):
+        metadata = row.get("metadata") if isinstance(row.get("metadata"), dict) else {}
+        source_group = metadata.get("sourceGroupId") or metadata.get("sourceDocumentId")
+        if isinstance(source_group, str) and source_group.strip():
+            source_group = source_group.strip()
+            if source_group in first_source_group:
+                union(index, first_source_group[source_group])
+            else:
+                first_source_group[source_group] = index
         input_key, target_key = normalize_text(row.get("input")), normalize_text(row.get("target"))
         if input_key:
             if input_key in first_input:
@@ -190,11 +198,11 @@ def audit_splits(splits: dict[str, list[dict]], near_threshold: float = 0.90) ->
         "nearDuplicateMethod": "normalized-character-5gram-jaccard",
         "nearDuplicateThreshold": near_threshold,
     }
-    if exact or near_duplicates or protected_violations:
+    if exact or near_duplicates or protected_violations or overlaps:
         report["status"] = "fail"
         error = ValueError(
             f"dataset contamination detected: exact={len(exact)}, near={len(near_duplicates)}, "
-            f"protectedTest={len(protected_violations)}"
+            f"protectedTest={len(protected_violations)}, sourceGroup={len(overlaps)}"
         )
         error.report = report
         raise error
