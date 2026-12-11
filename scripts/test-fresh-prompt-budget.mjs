@@ -36,6 +36,12 @@ const constrained = buildFreshBudgetedPrompt(["Mandatory safety policy."], ["opt
 assert.ok(constrained.includes("Mandatory safety policy."), "mandatory instructions must not be dropped under a small budget");
 assert.ok(constrained.includes("User request:\npreserve this request"), "the user request must never be truncated");
 
+assert.throws(
+  () => buildFreshBudgetedPrompt([], [], "X".repeat(4001), 12000),
+  /must not exceed 4,000 characters/,
+  "prompt builder must enforce the same request-size boundary as the API route",
+);
+
 const noContext = buildFreshBudgetedPrompt([], [], "hello", 12000);
 assert.equal(noContext, "User request:\nhello\n\nAnswer:");
 
