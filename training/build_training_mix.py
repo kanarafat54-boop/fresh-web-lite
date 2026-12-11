@@ -116,7 +116,7 @@ def build(recipe: dict, root: Path, registry: dict) -> tuple[list[dict], list[di
         metadata = row.get("metadata") if isinstance(row.get("metadata"), dict) else {}
         source_group = metadata.get("sourceGroupId") or metadata.get("sourceDocumentId")
         if isinstance(source_group, str) and source_group.strip():
-            source_group = source_group.strip()
+            source_group = normalized_text(source_group)
             if source_group in first_source_group:
                 union(index, first_source_group[source_group])
             else:
