@@ -373,6 +373,86 @@
         "The dataset's zero-leakage claim is author-reported and must be independently rechecked before held-out benchmark use."
       ],
       "note": "High-value Luganda/Luglish evaluation candidate. Keep evaluationOnly and blocked until native-speaker review, independent split/leakage verification, and explicit confirmation/authorization scoring are complete. Metadata and repository both identify Apache-2.0. No dataset files were downloaded."
+    },
+    {
+      "id": "masakhane-masakhanews",
+      "name": "MasakhaNEWS",
+      "datasetUrl": "https://huggingface.co/datasets/masakhane/masakhanews",
+      "paperUrl": "https://arxiv.org/abs/2305.06897",
+      "license": "Hugging Face metadata afl-3.0; README body says CC 4.0 Non-Commercial",
+      "licenseStatus": "conflicting",
+      "accessStatus": "public",
+      "evaluationAllowed": false,
+      "trainingAllowed": false,
+      "ingestionStatus": "blocked-until-license-clarification",
+      "coverage": {
+        "text": [
+          "lug",
+          "swa"
+        ],
+        "tasks": [
+          "news-topic-classification"
+        ]
+      },
+      "size": {
+        "totalRows": 31088,
+        "lug": {
+          "train": 771,
+          "validation": 110,
+          "test": 223
+        },
+        "swa": {
+          "train": 1658,
+          "validation": 237,
+          "test": 476
+        }
+      },
+      "limitations": [
+        "Hugging Face metadata says afl-3.0 while the README licensing section says CC 4.0 Non-Commercial.",
+        "News-topic classification is not a general conversational or reasoning benchmark.",
+        "Source collection and annotation provenance require further review."
+      ],
+      "note": "Useful held-out classification candidate for Luganda and Swahili, but blocked until the dataset owner clarifies the conflicting license metadata and card text."
+    },
+    {
+      "id": "masakhane-masakhapos",
+      "name": "MasakhaPOS",
+      "datasetUrl": "https://huggingface.co/datasets/masakhane/masakhapos",
+      "paperUrl": "https://aclanthology.org/2023.acl-long.609/",
+      "license": "Hugging Face metadata afl-3.0; README body says CC 4.0 Non-Commercial",
+      "licenseStatus": "conflicting",
+      "accessStatus": "public",
+      "evaluationAllowed": false,
+      "trainingAllowed": false,
+      "ingestionStatus": "blocked-until-license-clarification",
+      "coverage": {
+        "text": [
+          "lug",
+          "swa"
+        ],
+        "tasks": [
+          "part-of-speech-tagging"
+        ]
+      },
+      "size": {
+        "totalRows": 30494,
+        "lug": {
+          "train": 733,
+          "validation": 146,
+          "test": 586
+        },
+        "swa": {
+          "train": 693,
+          "validation": 138,
+          "test": 553
+        }
+      },
+      "limitations": [
+        "Hugging Face metadata says afl-3.0 while the README licensing section says CC 4.0 Non-Commercial.",
+        "POS tagging measures token-level linguistic structure, not assistant conversation, factuality or tool-use capability.",
+        "Native-speaker review of Fresh AI's own task labels remains necessary."
+      ],
+      "note": "Potential linguistic diagnostic for Luganda and Swahili, not a general assistant benchmark. Blocked until license clarification."
     }
   ],
   "policy": {
