@@ -24,6 +24,7 @@ def near_duplicate_pairs(rows: list[dict], near_threshold: float = 0.90) -> list
     pairs = set()
     for field in ("input", "target"):
         inverted = defaultdict(list)
+        shingle_cache = {}
         for index, row in enumerate(rows):
             value = normalize_text(row.get(field) if isinstance(row, dict) else None)
             if len(value) < 64:
@@ -33,11 +34,15 @@ def near_duplicate_pairs(rows: list[dict], near_threshold: float = 0.90) -> list
             for shingle in shingles:
                 candidates.update(inverted.get(shingle, ()))
             for other_index in sorted(candidates):
-                other_value = normalize_text(rows[other_index].get(field))
-                other_shingles = {other_value[i:i + 5] for i in range(len(other_value) - 4)}
-                similarity = len(shingles & other_shingles) / len(shingles | other_shingles)
+                other_shingles = shingle_cache[other_index]
+                smaller, larger = sorted((len(shingles), len(other_shingles)))
+                if smaller / larger < near_threshold:
+                    continue
+                intersection = len(shingles & other_shingles)
+                similarity = intersection / (len(shingles) + len(other_shingles) - intersection)
                 if similarity >= near_threshold:
                     pairs.add((other_index, index, field, similarity))
+            shingle_cache[index] = shingles
             for shingle in shingles:
                 inverted[shingle].append(index)
     return sorted(pairs)
