@@ -92,14 +92,14 @@ assert.equal(verifiedSideEffect.status, "completed");
 assert.equal(sideEffectHandlerCalls, 1, "only the cryptographically verified action-bound path may invoke a side-effect handler");
 const replayedSideEffect = await toolRegistry.executeWithApproval(
   "fresh-tool-boundary-side-effect-test", { action: "perform", input: {} },
-  { agentId: "test", userId: "user-1", requestId: "request-123", taskId: "task-123", idempotencyKey: "boundary-test-idempotency-key-0001" },
+  { agentId: "test", userId: "user-1", requestId: "request-123", taskId: "task-123", approved: true, idempotencyKey: "boundary-test-idempotency-key-0001" },
   approvalToken, approvalWriter,
 );
 assert.equal(replayedSideEffect.status, "rejected");
 assert.equal(sideEffectHandlerCalls, 1, "replayed approval must not invoke the handler");
 const mismatchedSideEffect = await toolRegistry.executeWithApproval(
   "fresh-tool-boundary-side-effect-test", { action: "perform", input: { amount: 99 } },
-  { agentId: "test", userId: "user-1", requestId: "request-123", taskId: "task-123", idempotencyKey: "boundary-test-idempotency-key-0002" },
+  { agentId: "test", userId: "user-1", requestId: "request-123", taskId: "task-123", approved: true, idempotencyKey: "boundary-test-idempotency-key-0002" },
   await issueFreshActionApproval({ secret: approvalSecret, ...expectedApproval, nonce: "registry-test-nonce-000000000002" }),
   approvalWriter,
 );
