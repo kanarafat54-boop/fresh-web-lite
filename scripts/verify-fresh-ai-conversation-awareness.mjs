@@ -24,4 +24,7 @@ if (!feedback.includes("body.share === true")) fail("feedback API stores correct
 if (!ui.includes("Nothing is shared unless you press OK")) fail("UI does not ask for consent before sharing a correction");
 if (!status.includes("FRESH_UNIFIED_MODEL.weightsStatus")) fail("status endpoint does not report canonical checkpoint readiness");
 if (!ask.includes("__fresh_ai_status") || !vercel.includes('"src": "/api/ai/status"') || !vercel.includes('"dest": "/api/ai/ask?__fresh_ai_status=1"')) fail("status endpoint is not routed through the existing Vercel function");
+if (!ask.includes("freshStreamPost") || !ask.includes("__fresh_stream") || !vercel.includes('"src": "/api/ai/stream"') || !vercel.includes('"dest": "/api/ai/ask?__fresh_stream=1"')) fail("stream route is not safely multiplexed through the shared AI function");
+if (!ask.includes("freshFeedbackPost") || !vercel.includes('"src": "/api/ai/feedback"') || !vercel.includes('"dest": "/api/ai/ask?__fresh_feedback=1"')) fail("feedback route is not safely multiplexed through the shared AI function");
+if (stream.includes("createVercelNodeHandler")) fail("shared stream module must not create a duplicate serverless function");
 console.log("Fresh AI conversation awareness + knowledge retrieval + consent-gated learning contract: PASS");
