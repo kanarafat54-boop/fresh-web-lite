@@ -222,7 +222,8 @@
     "test:fresh-memory-consent": "node scripts/test-fresh-memory-consent.mjs",
     "test:fresh-action-execution-receipt": "node --experimental-strip-types --import ./scripts/register-js-to-ts.mjs scripts/test-fresh-action-execution-receipt.mjs",
     "test:fresh-action-operation-intents": "node scripts/test-fresh-action-operation-intents.mjs",
-    "test:fresh-evidence-reranker": "node scripts/test-fresh-evidence-reranker.mjs"
+    "test:fresh-evidence-reranker": "node scripts/test-fresh-evidence-reranker.mjs",
+    "test:fresh-research-synthesis": "node scripts/test-fresh-research-synthesis.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.13.0",
