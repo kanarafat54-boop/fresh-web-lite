@@ -246,7 +246,8 @@ async function conversationLedger(userId: string | null, conversationId: string 
 export async function GET(req: Request): Promise<Response> {
  const routeFlags=new URL(req.url).searchParams;
  if(routeFlags.has("__fresh_ai_memory"))return freshMemoryGet(req);
- if(routeFlags.has("__fresh_corrections"))return freshCorrectionsGet(req);
+ if(routeFlags.has("__fresh_corrections")||routeFlags.has("__fresh_feedback"))return freshCorrectionsGet(req);
+ if(routeFlags.has("__fresh_stream"))return json({error:"Method not allowed"},405);
   const url = new URL(req.url);
   if (url.searchParams.has("__fresh_ai_status")) return handleFreshAIStatus();
   if (url.searchParams.has("__fresh_machine")) return handleMachineGateway(req);
@@ -256,7 +257,9 @@ export async function GET(req: Request): Promise<Response> {
 }
 
 export async function DELETE(req: Request): Promise<Response> {
- if(new URL(req.url).searchParams.has("__fresh_ai_memory"))return freshMemoryDelete(req);
+ const routeFlags=new URL(req.url).searchParams;
+ if(routeFlags.has("__fresh_ai_memory"))return freshMemoryDelete(req);
+ if(routeFlags.has("__fresh_feedback")||routeFlags.has("__fresh_corrections")||routeFlags.has("__fresh_stream"))return json({error:"Method not allowed"},405);
   if (new URL(req.url).searchParams.has("__fresh_media_worker_path")) return handleMediaWorkerProxy(req);
   return json({ error: "Method not allowed." }, 405);
 }
