@@ -28,7 +28,7 @@ assert.match(execute,/append_fresh_action_execution_receipt/);
 assert.match(execute,/reserve_fresh_action_operation_intent/);
 assert.match(execute,/resolve_fresh_action_operation_intent/);
 assert.ok(execute.indexOf("append_fresh_action_execution_receipt")<execute.indexOf("perform(db,user.id"));
-assert.ok(execute.indexOf("reserve_fresh_action_operation_intent")<execute.indexOf("perform(db,user.id")));
+assert.ok(execute.indexOf("reserve_fresh_action_operation_intent")<execute.indexOf("perform(db,user.id"));
 assert.ok(execute.indexOf("perform(db,user.id")<execute.indexOf("resolve_fresh_action_operation_intent"));
 assert.match(receiptMigration,/append_fresh_action_execution_receipt/);
 assert.match(receiptMigration,/append-only/);
