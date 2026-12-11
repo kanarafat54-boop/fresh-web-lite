@@ -39,7 +39,7 @@ const read = (path) => fs.readFileSync(new URL(path, import.meta.url), "utf8");
 const kernel = read("../src/core/fresh-ai/FreshAIKernel.ts");
 const bridge = read("../src/core/fresh-ai/FreshARA6Bridge.ts");
 const memoryRoute = read("../api/ai/ask.ts");
-const streamRoute = read("../api/ai/stream.ts");
+const streamRoute = read("../src/server/routes/ai/stream.ts");
 assert.ok(kernel.includes("untrustedContext:context.untrustedContext"), "FreshAIKernel must forward provenance to ARA6");
 assert.ok(bridge.includes("untrustedContext: context.untrustedContext"), "ARA6 task metadata must preserve provenance");
 assert.ok(memoryRoute.includes('source: "untrusted-memory:" + (x.source ?? "fresh-ai")'), "durable memory writes must keep an untrusted provenance marker");
