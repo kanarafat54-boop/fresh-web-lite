@@ -20,4 +20,8 @@ const paid=summarizeFreshEarnings([{currency:"UGX",amountMinor:250,status:"paid"
 assert.equal(paid[0].verifiedBusinessIncomeMinor,650);
 const reversed=summarizeFreshEarnings([{currency:"UGX",amountMinor:500,status:"paid"},{currency:"UGX",amountMinor:600,status:"reversed"}]);
 assert.equal(reversed[0].verifiedBusinessIncomeMinor,0);assert.equal(reversed[0].reversedMinor,600);
+assert.equal(reversed[0].grossVerifiedMinor,500);assert.equal(reversed[0].reversalExceedsVerifiedIncome,true);
+const partialReversal=summarizeFreshEarnings([{currency:"UGX",amountMinor:1000,status:"paid"},{currency:"UGX",amountMinor:250,status:"reversed"}]);
+assert.equal(partialReversal[0].verifiedBusinessIncomeMinor,750);
+assert.equal(partialReversal[0].reversalExceedsVerifiedIncome,false);
 console.log("Fresh commerce domain tests: PASS");
