@@ -15,7 +15,7 @@ import unicodedata
 from collections import Counter
 from pathlib import Path
 
-DOCS_PREFIX = re.compile(r'^Per docs/[^\\s]+ \\(.+?\\), section ".*?": ', re.DOTALL)
+DOCS_PREFIX = re.compile(r'^Per docs/[^\s]+ \(.+?\), section ".*?": ', re.DOTALL)
 
 
 def normalize_answer(value: str) -> str:
@@ -167,7 +167,7 @@ def main() -> int:
     if args.out:
         output = Path(args.out)
         output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_text(rendered + "\\n", encoding="utf-8")
+        output.write_text(rendered + "\n", encoding="utf-8")
     print(rendered)
     if not report["passed"]:
         raise SystemExit("FRESH EVAL INTEGRITY AUDIT FAILED: repair overlaps, duplicate answer groups, invalid rows, or contamination flags before training")
