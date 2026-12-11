@@ -45,6 +45,42 @@ class FreshEvalLeakageTests(unittest.TestCase):
         self.assertFalse(result["passed"])
         self.assertEqual(result["questionOverlapCount"], 1)
 
+    def test_duplicate_evaluation_answers_fail_as_non_independent_prompts(self):
+        result = audit_rows(
+            [{"id": "train-1", "input": "Train question", "target": "Train answer."}],
+            [
+                {"id": "eval-1", "input": "Question one", "reference": "Same held-out answer."},
+                {"id": "eval-2", "input": "Question two", "reference": "Same held-out answer."},
+            ],
+        )
+        self.assertFalse(result["passed"])
+        self.assertEqual(result["duplicateEvaluationPromptCount"], 1)
+        self.assertEqual(result["uniqueEvaluationAnswers"], 1)
+
+    def test_record_id_overlap_fails(self):
+        result = audit_rows(
+            [{"id": "shared-id", "input": "Train question", "target": "Train answer."}],
+            [{"id": "shared-id", "input": "Eval question", "reference": "Eval answer."}],
+        )
+        self.assertFalse(result["passed"])
+        self.assertEqual(result["evaluationRecordIdOverlapCount"], 1)
+
+    def test_explicit_contamination_flag_fails(self):
+        result = audit_rows(
+            [{"id": "train-1", "input": "Train question", "target": "Train answer."}],
+            [{"id": "eval-1", "input": "Eval question", "reference": "Eval answer.", "metadata": {"contaminated": True}}],
+        )
+        self.assertFalse(result["passed"])
+        self.assertEqual(result["contaminationFlagCount"], 1)
+
+    def test_missing_required_fields_fail(self):
+        result = audit_rows(
+            [{"id": "train-1", "input": "Train question", "target": "Train answer."}],
+            [{"id": "eval-1", "input": "", "reference": "Eval answer."}],
+        )
+        self.assertFalse(result["passed"])
+        self.assertEqual(result["invalidRowCount"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()
