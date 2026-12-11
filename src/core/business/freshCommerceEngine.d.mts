@@ -5,7 +5,7 @@ export function quoteFreshSellerCommission(args:{grossMinor:number;platformFeeBp
 export function createFreshCreatorEarning(args:{id:string;creatorId:string;invoice:Record<string,unknown>;commission:Record<string,unknown>;createdAt?:string}):Record<string,unknown>;
 export function evaluateFreshPayoutEligibility(args:{creatorId:string;earnings:Array<Record<string,unknown>>;accountVerified:boolean;complianceClear:boolean;minimumPayoutMinor?:number;currency:string}):{creatorId:string;currency:string;eligible:boolean;amountMinor:number;earningIds:string[];reasons:string[]};
 export function createFreshApiUsagePlan(args:{id:string;name:string;includedRequests:unknown;priceMinorPer1000Requests:unknown;includedBytes:unknown;priceMinorPerGiB:unknown;currency:unknown;active?:boolean}):Record<string,unknown>;
-export function createFreshBandwidthPackage(args:{id:string;name:string;product:unknown;partnerId?:unknown;region:unknown;includedBytes:unknown;priceMinor:unknown;currency:unknown;validityDays:unknown;active?:boolean}):Record<string,unknown>;
+export function createFreshBandwidthPackage(args:{id:string;name:string;product:unknown;partnerId?:unknown;region:unknown;includedBytes:unknown;priceMinor:unknown;currency:unknown;validityDays:unknown;priceMinorPerGiB?:unknown;active?:boolean}):Record<string,unknown>;
 export function quoteFreshBusinessUsage(args:{plan:Record<string,unknown>;requests:number;bytes:number}):Record<string,unknown>;
 export function createFreshUsageEvent(args:{eventId:string;ownerId:string;meterId:string;product:string;quantity:number;unit:string;occurredAt:string}):Record<string,unknown>;
 export function reconcileFreshPayment(args:{invoice:Record<string,unknown>;payment:Record<string,unknown>}):Record<string,unknown>;
