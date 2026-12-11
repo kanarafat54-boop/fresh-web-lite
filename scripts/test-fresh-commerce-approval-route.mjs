@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 const source=await readFile(new URL("../api/commerce.ts",import.meta.url),"utf8");
-const events=await readFile(new URL("../api/commerce-events.ts",import.meta.url),"utf8");
+const events=await readFile(new URL("../src/server/routes/commerce/events.ts",import.meta.url),"utf8");
 const migration=await readFile(new URL("../supabase/migrations/20261209180000_fresh_action_approval_and_commerce.sql",import.meta.url),"utf8");
 const receiptMigration=await readFile(new URL("../supabase/migrations/20261209200000_fresh_action_execution_receipts.sql",import.meta.url),"utf8");
 const intentMigration=await readFile(new URL("../supabase/migrations/20261209210000_fresh_action_operation_intents.sql",import.meta.url),"utf8");
