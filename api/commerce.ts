@@ -1,10 +1,11 @@
 import { createClient } from "@supabase/supabase-js";
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { createVercelNodeHandler } from "../src/server/vercelNodeAdapter.js";
 import { summarizeFreshEarnings } from "../src/core/revenue/freshCommerceEngine.mjs";
 import { createFreshSubscriptionPlan,createFreshApiUsagePlan,createFreshBandwidthPackage,startFreshSubscription,buildFreshEarningsReport } from "../src/core/business/freshCommerceEngine.mjs";
 import { digestFreshActionPayload,hashFreshApprovalNonce,issueFreshActionApproval,verifyAndConsumeFreshActionApproval } from "../src/core/ara6/freshActionApproval.mjs";
 import { createFreshBandwidthNodeConsent } from "../src/core/revenue/freshBandwidthNetwork.mjs";
+import { createFreshActionExecutionReceiptEvent } from "../src/core/ara6/freshActionExecutionReceipt.mjs";
 import { POST as handleFreshCommerceEvents } from "../src/server/routes/commerce/events.js";
 import { POST as handleFreshCommercePartner } from "../src/server/routes/commerce/partner.js";
 type Body={operation?:string;action?:string;actionInput?:Record<string,unknown>;requestId?:string;taskId?:string;approval?:Record<string,unknown>};
@@ -164,8 +165,34 @@ export async function POST(req:Request):Promise<Response>{
    if(!body.action||!MUTATIONS.includes(body.action)||!body.actionInput||typeof body.actionInput!=="object"||Array.isArray(body.actionInput)||!id(body.requestId)||!id(body.taskId)||!body.approval)return json({error:"Action, exact payload, signed approval, requestId and taskId are required."},400);
    const verified=await verifyAndConsumeFreshActionApproval({secret,approval:body.approval,expected:{userId:user.id,toolId:"commerce",action:body.action,input:body.actionInput,requestId:body.requestId,taskId:body.taskId},consumeNonce:async record=>{const r=await db.rpc("consume_fresh_action_approval_nonce",{p_nonce_hash:record.nonceHash,p_user_id:record.userId,p_tool_id:record.toolId,p_action_name:record.action,p_payload_digest:record.payloadDigest,p_request_id:record.requestId,p_task_id:record.taskId,p_expires_at:record.expiresAt});return !r.error&&r.data===true;}});
    if(!verified.allowed)return json({error:verified.reason??"Approval refused."},403);
-   const result=await perform(db,user.id,body.action,body.actionInput);
-   return json({ok:true,result},201);
+   const receiptBase={p_user_id:user.id,p_request_id:body.requestId,p_task_id:body.taskId,p_tool_id:"commerce",p_action_name:body.action,p_payload_digest:verified.payloadDigest,p_nonce_hash:verified.nonceHash,p_approval_expires_at:verified.expiresAt};
+   const authorization=await db.rpc("append_fresh_action_execution_receipt",{p_id:randomUUID(),p_event_type:"authorized",...receiptBase,p_outcome:"authorized",p_summary:{approvalSource:"commerce-api",approvalVersion:1}});
+   if(authorization.error||typeof authorization.data!=="string")return json({error:"Durable authorization evidence could not be recorded; the side-effect handler was not invoked."},503);
+   const operationIntentId=randomUUID();
+   const idempotencyKeyHash=createHash("sha256").update(user.id+":commerce:"+body.action+":"+body.requestId+":"+body.taskId,"utf8").digest("hex");
+   const reserved=await db.rpc("reserve_fresh_action_operation_intent",{p_id:operationIntentId,p_user_id:user.id,p_request_id:body.requestId,p_task_id:body.taskId,p_tool_id:"commerce",p_action_name:body.action,p_payload_digest:verified.payloadDigest,p_idempotency_key_hash:idempotencyKeyHash});
+   if(reserved.error||reserved.data!==true)return json({error:"A matching operation intent already exists or durable reservation failed. The side-effect handler was not invoked; reconcile the existing intent before any new approval."},409);
+   const startedAt=Date.now();
+   let result:unknown;
+   try{
+    result=await perform(db,user.id,body.action,body.actionInput);
+   }catch(error){
+    const failure={status:"reconciliation-required",durationMs:Date.now()-startedAt,output:{error:error instanceof Error?error.message:"Commerce action failed without authoritative outcome."}};
+    const event=createFreshActionExecutionReceiptEvent(failure);
+    const resolved=await db.rpc("resolve_fresh_action_operation_intent",{p_id:operationIntentId,p_state:"reconciliation-required",p_output_digest:null,p_provider_reference:event.providerReference,p_authoritative_confirmation:false});
+    const completion=await db.rpc("append_fresh_action_execution_receipt",{p_id:event.eventId,p_event_type:"completed",...receiptBase,p_outcome:event.outcome,p_output_digest:event.outputDigest,p_provider_reference:event.providerReference,p_summary:event.summary});
+    return json({ok:false,status:"reconciliation-required",operationIntentId,authorizationReceiptId:authorization.data,operationIntentResolved:!resolved.error&&resolved.data===true,completionReceiptRecorded:!completion.error&&typeof completion.data==="string",note:"The action outcome is ambiguous. Do not retry until the underlying database/provider state is reconciled."},502);
+   }
+   const completedEvent=createFreshActionExecutionReceiptEvent({status:"completed",durationMs:Date.now()-startedAt,output:result});
+   const resolved=await db.rpc("resolve_fresh_action_operation_intent",{p_id:operationIntentId,p_state:"completed",p_output_digest:completedEvent.outputDigest,p_provider_reference:completedEvent.providerReference,p_authoritative_confirmation:false});
+   if(resolved.error||resolved.data!==true){
+    const event=createFreshActionExecutionReceiptEvent({status:"reconciliation-required",durationMs:Date.now()-startedAt,output:result});
+    const completion=await db.rpc("append_fresh_action_execution_receipt",{p_id:event.eventId,p_event_type:"completed",...receiptBase,p_outcome:event.outcome,p_output_digest:event.outputDigest,p_provider_reference:event.providerReference,p_summary:event.summary});
+    return json({ok:false,status:"reconciliation-required",result,operationIntentId,authorizationReceiptId:authorization.data,completionReceiptRecorded:!completion.error&&typeof completion.data==="string",note:"The handler returned, but the durable operation intent could not be resolved. Do not retry until reconciled."},503);
+   }
+   const completion=await db.rpc("append_fresh_action_execution_receipt",{p_id:completedEvent.eventId,p_event_type:"completed",...receiptBase,p_outcome:completedEvent.outcome,p_output_digest:completedEvent.outputDigest,p_provider_reference:completedEvent.providerReference,p_summary:completedEvent.summary});
+   if(completion.error||typeof completion.data!=="string")return json({ok:false,status:"reconciliation-required",result,operationIntentId,operationIntentResolved:true,note:"The handler returned and the operation intent was completed, but its completion receipt could not be appended. Do not retry."},503);
+   return json({ok:true,result,execution:{status:"completed",operationIntentId,authorizationReceiptId:authorization.data,completionReceiptId:completion.data,authoritativeProviderConfirmation:false}},201);
   }
   if(body.operation==="list_plans"){
    const r=await db.from("fresh_commerce_plans").select("id,plan_kind,name,currency,price_minor,interval_unit,included_requests,included_bytes,active").eq("active",true).order("created_at",{ascending:false}).limit(100);if(r.error)throw r.error;return json({ok:true,plans:r.data??[]});
