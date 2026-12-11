@@ -124,7 +124,7 @@ class FreshDatasetIntegrityTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "sourceGroup=1") as raised:
             audit_splits({"train": [train], "validation": [], "test": [test]})
         self.assertEqual(raised.exception.report["sourceGroupOverlapCount"], 1)
-        self.assertEqual(raised.exception.report["sourceGroupOverlaps"]["doc-7"], ["test", "train"])
+        self.assertEqual(raised.exception.report["sourceGroupOverlaps"]["sourceGroupId:doc-7"], ["test", "train"])
 
     def test_source_document_id_overlap_is_detected_when_group_ids_differ(self):
         train = row("train-doc", "Question one", "Answer one", {"sourceGroupId": "group-a", "sourceDocumentId": "document-shared"})
@@ -132,7 +132,13 @@ class FreshDatasetIntegrityTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "sourceGroup=1") as raised:
             audit_splits({"train": [train], "validation": [], "test": [test]})
         self.assertEqual(raised.exception.report["sourceGroupOverlapCount"], 1)
-        self.assertEqual(raised.exception.report["sourceGroupOverlaps"]["document-shared"], ["test", "train"])
+        self.assertEqual(raised.exception.report["sourceGroupOverlaps"]["sourceDocumentId:document-shared"], ["test", "train"])
+
+    def test_different_source_identifier_namespaces_do_not_collide(self):
+        train = row("train-namespace", "Question one", "Answer one", {"sourceGroupId": "shared-id"})
+        test = row("test-namespace", "Question two", "Answer two", {"sourceDocumentId": "shared-id"})
+        report = audit_splits({"train": [train], "validation": [], "test": [test]})
+        self.assertEqual(report["sourceGroupOverlapCount"], 0)
 
     def test_same_source_document_is_assigned_to_one_split(self):
         rows = [
