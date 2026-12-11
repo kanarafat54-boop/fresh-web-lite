@@ -1,4 +1,7 @@
 import { createVercelNodeHandler } from "../../src/server/vercelNodeAdapter.js";
+import { GET as freshMemoryGet, POST as freshMemoryPost, DELETE as freshMemoryDelete } from "../../src/server/routes/ai/memory.js";
+import { GET as freshCorrectionsGet, POST as freshFeedbackPost } from "../../src/server/routes/ai/feedback.js";
+import { POST as freshStreamPost } from "../../src/server/routes/ai/stream.js";
 import { createHmac } from "node:crypto";
 import { isIP } from "node:net";
 import { handleMachineGateway } from "../../src/server/machine/entry.js";
@@ -241,6 +244,9 @@ async function conversationLedger(userId: string | null, conversationId: string 
 }
 
 export async function GET(req: Request): Promise<Response> {
+ const routeFlags=new URL(req.url).searchParams;
+ if(routeFlags.has("__fresh_ai_memory"))return freshMemoryGet(req);
+ if(routeFlags.has("__fresh_corrections"))return freshCorrectionsGet(req);
   const url = new URL(req.url);
   if (url.searchParams.has("__fresh_ai_status")) return handleFreshAIStatus();
   if (url.searchParams.has("__fresh_machine")) return handleMachineGateway(req);
@@ -250,11 +256,16 @@ export async function GET(req: Request): Promise<Response> {
 }
 
 export async function DELETE(req: Request): Promise<Response> {
+ if(new URL(req.url).searchParams.has("__fresh_ai_memory"))return freshMemoryDelete(req);
   if (new URL(req.url).searchParams.has("__fresh_media_worker_path")) return handleMediaWorkerProxy(req);
   return json({ error: "Method not allowed." }, 405);
 }
 
 export async function POST(req: Request): Promise<Response> {
+ const routeFlags=new URL(req.url).searchParams;
+ if(routeFlags.has("__fresh_ai_memory"))return freshMemoryPost(req);
+ if(routeFlags.has("__fresh_feedback")||routeFlags.has("__fresh_corrections"))return freshFeedbackPost(req);
+ if(routeFlags.has("__fresh_stream"))return freshStreamPost(req);
   const postUrl = new URL(req.url);
   if (postUrl.searchParams.has("__fresh_short_download")) { const { handleShortDownload } = await import("../../src/server/shortDownload.js"); return handleShortDownload(req); }
   if (postUrl.searchParams.has("__fresh_fingerprint")) { const { handleFingerprint } = await import("../../src/server/shortFingerprint.js"); return handleFingerprint(req); }
@@ -446,4 +457,4 @@ export async function POST(req: Request): Promise<Response> {
  return json({ requestId, conversationId, answer: r.result.answer, confidence: verification.confidence, source: e.length ? "Fresh AI / retrieved sources" : "Fresh AI", evidence: e, pipeline: r.pipeline, governance, verification, persistence, image, inference: nativeInferenceState.value ? { modelId: nativeInferenceState.value.modelId, status: nativeInferenceState.value.status, checkpointId: nativeInferenceState.value.checkpointId, reason: nativeInferenceState.value.reason } : { modelId: "fresh-unified-1", status: "training-required", reason: "Native inference was not invoked." }, proof: { mode: "gateway", evidenceCount: e.length, provenance: "Fresh AI Intelligence Gateway → Fresh Unified inference (when configured) → Kernel → Truth/Reasoning → Verification", model }, intent: r.interpretation.intent, status: r.status, error: r.error, workspace: workspaceContext ?? null, astra: r.astra ?? null, model });
  } catch (error) { return json({ requestId, error: error instanceof Error ? error.message : "Fresh AI request failed" }, 500); } }
 
-export default createVercelNodeHandler({ GET, POST });
+export default createVercelNodeHandler({ GET, POST, DELETE });
