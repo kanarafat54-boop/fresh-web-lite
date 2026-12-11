@@ -122,7 +122,8 @@ def build(recipe: dict, root: Path, registry: dict) -> tuple[list[dict], list[di
             else:
                 first_source_group[source_group] = index
 
-    for left, right in near_duplicate_pairs([row for row, _, _ in entries]):
+    near_pairs = near_duplicate_pairs([row for row, _, _ in entries])
+    for left, right, _field in near_pairs:
         union(left, right)
 
     grouped: dict[int, list[int]] = {}
@@ -155,7 +156,10 @@ def build(recipe: dict, root: Path, registry: dict) -> tuple[list[dict], list[di
         "train": [row for row, _ in train_unique],
         "validation": val_unique,
         "test": [],
-    })
+    }, precomputed_near_duplicates=[
+        (entries[left][0]["id"], entries[right][0]["id"], field)
+        for left, right, field in near_pairs
+    ])
     for row, repeat_count in train_unique:
         train.extend([row] * repeat_count)
     val.extend(val_unique)
