@@ -20,3 +20,5 @@ export function createFreshPartnerAdapter({id,baseUrl,token,endpoints,authHeader
  return Object.freeze({id,quoteDataBundle:(x,o)=>request("quoteDataBundle",x,o),provisionDataBundle:(x,o)=>request("provisionDataBundle",x,o),readUsage:(x,o)=>request("readUsage",x,o),reconcile:(x,o)=>request("reconcile",x,o),requestRefund:(x,o)=>request("requestRefund",x,o)});
 }
 export function createFreshPartnerRegistry(){const map=new Map();return{register(adapter){if(!adapter||typeof adapter.id!=="string"||map.has(adapter.id))throw new Error("Invalid or duplicate partner adapter.");map.set(adapter.id,adapter);},get(id){return map.get(id)??null;},list(){return[...map.keys()];}};
+
+}
