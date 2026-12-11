@@ -63,8 +63,8 @@ class MixTest(unittest.TestCase):
         train, validation, report = mix.build(recipe, self.tmp, REG)
         placements = {item["id"]: "train" for item in train}
         placements.update({item["id"]: "validation" for item in validation})
-        self.assertEqual(placements["a"], placements["b"])
-        self.assertEqual(placements["c"], placements["d"])
+        self.assertEqual(placements["ra"], placements["rb"])
+        self.assertEqual(placements["rc"], placements["rd"])
         self.assertEqual(report["sourceGroupOverlapCount"], 0)
 
     def test_conflicting_duplicate_ids_fail_closed(self):
