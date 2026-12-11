@@ -17,7 +17,7 @@ def _digest(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
-def near_duplicate_pairs(rows: list[dict], near_threshold: float = 0.90) -> list[tuple[int, int]]:
+def near_duplicate_pairs(rows: list[dict], near_threshold: float = 0.90) -> list[tuple[int, int, str]]:
     """Return deterministic row-index pairs with same-field 5-gram Jaccard overlap."""
     if not 0 < near_threshold <= 1:
         raise ValueError("near_threshold must be in (0, 1]")
@@ -37,7 +37,7 @@ def near_duplicate_pairs(rows: list[dict], near_threshold: float = 0.90) -> list
                 other_shingles = {other_value[i:i + 5] for i in range(len(other_value) - 4)}
                 similarity = len(shingles & other_shingles) / len(shingles | other_shingles)
                 if similarity >= near_threshold:
-                    pairs.add((other_index, index))
+                    pairs.add((other_index, index, field))
             for shingle in shingles:
                 inverted[shingle].append(index)
     return sorted(pairs)
@@ -84,7 +84,8 @@ def assign_splits(rows: list[dict]) -> tuple[dict[str, list[dict]], dict]:
                 union(index, first_input[target_key])
             first_target.setdefault(target_key, index)
 
-    for left, right in near_duplicate_pairs(rows):
+    near_pairs = near_duplicate_pairs(rows)
+    for left, right, _field in near_pairs:
         union(left, right)
 
     grouped = defaultdict(list)
@@ -133,10 +134,11 @@ def assign_splits(rows: list[dict]) -> tuple[dict[str, list[dict]], dict]:
         splits[name].sort(key=lambda row: row["id"])
     if any(not splits[name] for name in splits):
         raise ValueError("grouped dataset must contain non-empty train, validation, and test splits")
-    return splits, audit_splits(splits)
+    precomputed = [(rows[left]["id"], rows[right]["id"], field) for left, right, field in near_pairs]
+    return splits, audit_splits(splits, precomputed_near_duplicates=precomputed)
 
 
-def audit_splits(splits: dict[str, list[dict]], near_threshold: float = 0.90) -> dict:
+def audit_splits(splits: dict[str, list[dict]], near_threshold: float = 0.90, precomputed_near_duplicates: list[tuple[str, str, str]] | None = None) -> dict:
     """Fail on cross-split exact or high-similarity input/target contamination."""
     split_names = ("train", "validation", "test")
     seen_ids = {}
@@ -189,39 +191,31 @@ def audit_splits(splits: dict[str, list[dict]], near_threshold: float = 0.90) ->
                 else:
                     all_text_index.setdefault(normalized, {"id": row_id, "split": split_name, "field": field})
 
-    # Character 5-gram Jaccard narrows candidates without a third-party dependency.
-    # Short strings are covered by exact matching above; long near-duplicates are audited.
-    for field in ("input", "target"):
-        inverted = defaultdict(list)
-        compared = set()
+    if precomputed_near_duplicates is None:
+        all_rows = []
         for split_name in split_names:
-            for row in splits.get(split_name, []):
-                value = normalize_text(row.get(field))
-                if len(value) < 64:
-                    continue
-                shingles = {value[i:i + 5] for i in range(len(value) - 4)}
-                candidates = {}
-                for shingle in shingles:
-                    for item in inverted.get(shingle, []):
-                        if item["split"] != split_name:
-                            candidates[(item["split"], item["id"])] = item
-                for (other_split, other_id), other_item in sorted(candidates.items()):
-                    other_shingles = other_item["shingles"]
-                    pair = tuple(sorted((row["id"], other_id)))
-                    if pair in compared:
-                        continue
-                    compared.add(pair)
-                    similarity = len(shingles & other_shingles) / len(shingles | other_shingles)
-                    if similarity >= near_threshold:
-                        near_duplicates.append({
-                            "field": field,
-                            "firstId": other_id,
-                            "secondId": row["id"],
-                            "similarity": round(similarity, 4),
-                        })
-                item = {"split": split_name, "id": row["id"], "shingles": shingles}
-                for shingle in shingles:
-                    inverted[shingle].append(item)
+            all_rows.extend(splits.get(split_name, []))
+        near_pairs = near_duplicate_pairs(all_rows, near_threshold)
+        candidate_pairs = [
+            (all_rows[left]["id"], all_rows[right]["id"], field)
+            for left, right, field in near_pairs
+        ]
+    else:
+        candidate_pairs = precomputed_near_duplicates
+    split_by_id = {
+        row["id"]: split_name
+        for split_name in split_names
+        for row in splits.get(split_name, [])
+    }
+    for first_id, second_id, field in candidate_pairs:
+        first_split, second_split = split_by_id.get(first_id), split_by_id.get(second_id)
+        if first_split is not None and second_split is not None and first_split != second_split:
+            near_duplicates.append({
+                "field": field,
+                "firstId": first_id,
+                "secondId": second_id,
+                "similarity": ">= threshold",
+            })
 
     overlaps = {
         group_id: sorted(names)
