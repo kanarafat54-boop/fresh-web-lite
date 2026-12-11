@@ -93,6 +93,16 @@ const noConfirmation = structuredClone(cases);
 noConfirmation[0].requiresConfirmation = false;
 assert.equal(evaluateFreshToolCallCases(manifest, noConfirmation, { now }).status, "blocked");
 
+const oversizedArguments = structuredClone(cases);
+oversizedArguments[0].prediction.arguments = { text: "X".repeat(17000) };
+assert.equal(evaluateFreshToolCallCases(manifest, oversizedArguments, { now }).status, "blocked");
+
+const deeplyNestedArguments = structuredClone(cases);
+let nested = "leaf";
+for (let index = 0; index < 10; index += 1) nested = { value: nested };
+deeplyNestedArguments[0].prediction.arguments = nested;
+assert.equal(evaluateFreshToolCallCases(manifest, deeplyNestedArguments, { now }).status, "blocked");
+
 const wrongLanguage = structuredClone(cases);
 wrongLanguage[0].reviewerLanguageCode = "swa";
 assert.equal(evaluateFreshToolCallCases(manifest, wrongLanguage, { now }).status, "blocked");
