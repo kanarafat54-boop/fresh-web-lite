@@ -81,9 +81,11 @@ def assign_splits(rows: list[dict]) -> tuple[dict[str, list[dict]], dict]:
     first_input, first_target, first_source_group = {}, {}, {}
     for index, row in enumerate(rows):
         metadata = row.get("metadata") if isinstance(row.get("metadata"), dict) else {}
-        source_group = metadata.get("sourceGroupId") or metadata.get("sourceDocumentId")
-        if isinstance(source_group, str) and source_group.strip():
-            source_group = normalize_text(source_group)
+        source_group_ids = {
+            normalize_text(metadata.get("sourceGroupId")),
+            normalize_text(metadata.get("sourceDocumentId")),
+        } - {""}
+        for source_group in sorted(source_group_ids):
             if source_group in first_source_group:
                 union(index, first_source_group[source_group])
             else:
@@ -178,9 +180,12 @@ def audit_splits(splits: dict[str, list[dict]], near_threshold: float = 0.90, pr
             metadata = row.get("metadata") if isinstance(row.get("metadata"), dict) else {}
             if metadata.get("protectedSplit") == "test" and split_name != "test":
                 protected_violations.append({"id": row_id, "actualSplit": split_name})
-            group_id = metadata.get("sourceGroupId") or metadata.get("sourceDocumentId")
-            if isinstance(group_id, str) and group_id.strip():
-                source_groups[normalize_text(group_id)].add(split_name)
+            group_ids = {
+                normalize_text(metadata.get("sourceGroupId")),
+                normalize_text(metadata.get("sourceDocumentId")),
+            } - {""}
+            for group_id in group_ids:
+                source_groups[group_id].add(split_name)
 
             for field in ("input", "target"):
                 normalized = normalize_text(row.get(field))
