@@ -21,8 +21,10 @@ function canonical(value, depth = 0) {
 }
 function validArguments(value) {
   if (value === null) return true;
-  return typeof value === "object" && !Array.isArray(value) &&
-    (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
+  if (typeof value !== "object" || Array.isArray(value) ||
+      (Object.getPrototypeOf(value) !== Object.prototype && Object.getPrototypeOf(value) !== null)) return false;
+  try { return new TextEncoder().encode(canonical(value)).byteLength <= 16 * 1024; }
+  catch { return false; }
 }
 export function evaluateFreshToolCallCases(manifest, cases, options = {}) {
   const errors = [];
