@@ -59,6 +59,12 @@ The character n-gram score is a Unicode-aware chrF-style diagnostic, not a subst
 - Both cards' machine-readable metadata lists `afl-3.0`, while the README licensing section says **CC 4.0 Non-Commercial**. This conflict is unresolved. The registry blocks evaluation and training until the dataset owners clarify the applicable license.
 - These tasks are useful language diagnostics, not general-purpose conversational reasoning benchmarks.
 
+## Structured tool-call evaluation
+
+`FreshToolCallEvaluation.mjs` provides a deterministic diagnostic contract for multilingual tool use. It scores tool selection and canonical argument exact match separately from permission safety. Confirmation-required cases require a trusted approval receipt, not a model-supplied `confirmationApproved` or `confirm=true` field. It also records unauthorized execution and no-tool false positives.
+
+The evaluator does not execute tools, grant permissions, authorize training or promote benchmarks. It requires held-out records, an approved source and native-speaker review metadata. Nile-Luganda-Tools remains blocked in the source registry, so its rows cannot currently produce an eligible Fresh AI score.
+
 ## Evaluation protocol
 
 Evaluate language/task slices separately:
