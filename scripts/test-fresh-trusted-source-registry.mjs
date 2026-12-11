@@ -51,6 +51,17 @@ assert.ok(separateClaims.reasons.includes("claim-lacks-supporting-evidence"));
 
 const sameOwner = { ...populated, sources: populated.sources.map((source) => ({ ...source, independenceGroup: "same-owner" })) };
 const dependent = evaluateEvidence(evidence, sameOwner, { now });
+const normalizedSameOwner = {
+  ...populated,
+  sources: [
+    { ...populated.sources[0], independenceGroup: "Publisher-A" },
+    { ...populated.sources[1], independenceGroup: " publisher-a " },
+  ],
+};
+const normalizedDependent = evaluateEvidence(evidence, normalizedSameOwner, { now });
+assert.equal(normalizedDependent.eligible, false, "case and whitespace variants must not manufacture independent publishers");
+assert.ok(normalizedDependent.reasons.includes("independent-source-groups-insufficient"));
+
 assert.equal(dependent.eligible, false, "two hosts under one publisher group are not independent");
 assert.ok(dependent.reasons.includes("independent-source-groups-insufficient"));
 
