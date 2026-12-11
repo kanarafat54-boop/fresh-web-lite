@@ -33,7 +33,7 @@ export function summarizeFreshInferenceProfile(profile) {
   const latency = samples.map(sample => sample.prefillMs + sample.decodeMs);
   const sampleCount = samples.length;
   return {
-    status: profile.fixtureOnly === true || profile.evidenceType === "synthetic-fixture" ? "fixture" : sampleCount >= 30 && profile.evidenceType === "measured" ? "measured" : sampleCount >= 30 ? "unverified" : "insufficient-samples",
+    status: sampleCount < 30 ? "insufficient-samples" : profile.fixtureOnly === true || profile.evidenceType === "synthetic-fixture" ? "fixture" : profile.evidenceType === "measured" ? "measured" : "unverified",
     sampleCount,
     workloadHash: profile.workloadHash,
     environmentFingerprint: profile.environmentFingerprint,
