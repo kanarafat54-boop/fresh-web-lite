@@ -37,7 +37,7 @@ assert.match(intentMigration,/unique \(user_id, tool_id, action_name, idempotenc
 assert.match(source,/"purchase_api_plan"/);
 assert.match(source,/existing\.data\.plan_id!==found\.data\.id/);
 assert.match(source,/Idempotency key was already used for a different API plan/);
-assert.match(paymentTools,/prior\.data\.invoice_id!==invoiceId/);
+assert.match(paymentTools,/prior\.data\.invoice_id\s*!==\s*invoiceId/);
 assert.match(paymentTools,/Idempotency key was already used for a different invoice/);
 assert.match(source,/"invoice_usage"/);
 assert.match(source,/create_fresh_usage_invoice/);
