@@ -78,7 +78,7 @@ export function compareFreshInferenceProfiles(baselineProfile, candidateProfile)
     meets20xTarget,
     evidenceEligibleForIndependentReview,
     capabilityClaimAllowed: false,
-    independentReviewRequired: meets20xTarget,
+    independentReviewRequired: meets20xTarget && evidenceEligibleForIndependentReview,
     baseline,
     candidate,
     note: "A 20x target is not a result. Capability claims require independently recorded, non-fixture runs on the same workload and environment.",
