@@ -94,7 +94,7 @@ if (!researchOrchestratorSource.includes('status: "unverified"') || !researchOrc
   throw new Error("Fresh Research must not overstate source-excerpt verification or confidence.");
 }
 const researchUiSource = fs.readFileSync("src/app/components/FreshAIUnified.tsx", "utf8");
-if (!researchUiSource.includes("Sources used") || researchUiSource.includes("Verified evidence") || !researchUiSource.includes("href={item.url}")) {
+if (!researchUiSource.includes("Sources used") || researchUiSource.includes("Verified evidence") || !researchUiSource.includes("function safeEvidenceUrl") || !researchUiSource.includes("href={href}") || !researchUiSource.includes("not independently verified")) {
   throw new Error("Fresh AI evidence UI must show source links without falsely labeling raw excerpts as verified.");
 }
 const researchAskApiSource = fs.readFileSync("api/ai/ask.ts", "utf8");
