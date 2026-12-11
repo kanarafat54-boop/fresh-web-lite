@@ -5,6 +5,7 @@ const events=await readFile(new URL("../src/server/routes/commerce/events.ts",im
 const migration=await readFile(new URL("../supabase/migrations/20261209180000_fresh_action_approval_and_commerce.sql",import.meta.url),"utf8");
 const receiptMigration=await readFile(new URL("../supabase/migrations/20261209200000_fresh_action_execution_receipts.sql",import.meta.url),"utf8");
 const intentMigration=await readFile(new URL("../supabase/migrations/20261209210000_fresh_action_operation_intents.sql",import.meta.url),"utf8");
+const routes=JSON.parse(await readFile(new URL("../vercel.json",import.meta.url),"utf8")).routes;
 const paymentTools=await readFile(new URL("../src/server/freshPaymentTools.ts",import.meta.url),"utf8");
 const previewStart=source.indexOf('if(body.operation==="prepare_action")');
 const approveStart=source.indexOf('if(body.operation==="approve_action")');
@@ -90,4 +91,6 @@ assert.match(events,/seller_net_minor:calc\.recipientShareMinor/);
 assert.match(events,/status:"earned"/);
 assert.match(events,/sourceKind==="commission"?"seller_net_minor"/);
 assert.match(events,/net_minor:earning\.amountMinor/);
+assert.equal(routes.find(route=>route.src==="/api/commerce-events")?.dest,"/api/commerce?__fresh_commerce_events=1");
+assert.equal(routes.find(route=>route.src==="/api/commerce/partner")?.dest,"/api/commerce?__fresh_commerce_partner=1");
 console.log("Fresh commerce approval and payment-integrity contract tests: PASS");
