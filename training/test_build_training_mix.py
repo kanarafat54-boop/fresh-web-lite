@@ -38,11 +38,43 @@ class MixTest(unittest.TestCase):
         train_answers = {mix.normalized_target(r) for r in t1}
         val_answers = {mix.normalized_target(r) for r in v1}
         self.assertFalse(train_answers & val_answers, "normalized answer groups leaked across train/validation")
-        self.assertEqual(rep["splitGrouping"], "normalized-target-sha256-v1")
+        self.assertEqual(rep["splitGrouping"], "normalized-input-target-source-v2")
         self.assertEqual(len(t1) // 2 + len(v1), 160)
         self.assertGreater(len(train_answers), 0)
         self.assertGreater(len(val_answers), 0)
         self.assertEqual(rep["skipped"][0]["id"], "missing")
+
+    def test_source_document_and_cross_field_groups_do_not_leak(self):
+        rows = [
+            row("a", "answer a"),
+            row("b", "answer b"),
+            row("c", "answer c"),
+            row("d", "answer d"),
+            row("e", "answer e"),
+        ]
+        rows[0]["metadata"]["sourceGroupId"] = "doc-shared"
+        rows[1]["metadata"]["sourceGroupId"] = "doc-shared"
+        rows[2]["target"] = "Cross-field shared content"
+        rows[3]["input"] = "Cross-field shared content"
+        with gzip.open(self.tmp / "groups.jsonl.gz", "wt", encoding="utf-8") as fh:
+            for item in rows:
+                fh.write(json.dumps(item) + "\n")
+        recipe = {"seed": 7, "validationFraction": 0.5, "sources": [{"id": "groups", "path": "groups.jsonl.gz"}]}
+        train, validation, report = mix.build(recipe, self.tmp, REG)
+        placements = {item["id"]: "train" for item in train}
+        placements.update({item["id"]: "validation" for item in validation})
+        self.assertEqual(placements["a"], placements["b"])
+        self.assertEqual(placements["c"], placements["d"])
+        self.assertEqual(report["sourceGroupOverlapCount"], 0)
+
+    def test_conflicting_duplicate_ids_fail_closed(self):
+        rows = [row("same", "first answer"), row("same", "different answer"), row("other")]
+        with gzip.open(self.tmp / "conflict.jsonl.gz", "wt", encoding="utf-8") as fh:
+            for item in rows:
+                fh.write(json.dumps(item) + "\n")
+        recipe = {"seed": 1, "validationFraction": 0.25, "sources": [{"id": "conflict", "path": "conflict.jsonl.gz"}]}
+        with self.assertRaisesRegex(ValueError, "conflicting duplicate example ID"):
+            mix.build(recipe, self.tmp, REG)
 
     def test_unauthorized_row_fails_closed(self):
         with self.assertRaises(ValueError):
