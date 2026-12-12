@@ -57,6 +57,7 @@ assert.equal(resolveFreshSystemTimeAnswer("What is the time?", fallback), null);
 const exactDiagnosticRequest = "Fresh AI, perform a complete, evidence-based self-diagnostic. Inspect your actual runtime, connected models, tools, memory, retrieval, training and inference status.";
 assert.equal(isFreshRuntimeDiagnosticRequest(exactDiagnosticRequest), true);
 assert.equal(isFreshRuntimeDiagnosticRequest("Create a runtime diagnostic report"), true);
+assert.equal(isFreshRuntimeDiagnosticRequest("Create a self-diagnostic report about the connected model"), true, "generic model wording must not suppress a requested diagnostic");
 assert.equal(isFreshRuntimeDiagnosticRequest("Create a 3D self-diagnostic dashboard"), false, "creative artifact requests must not be stolen by diagnostic routing");
 assert.equal(isFreshRuntimeDiagnosticRequest("Generate an image that says self-diagnostic"), false);
 assert.equal(detectFreshNativeDimension(exactDiagnosticRequest), undefined, "self-diagnostic wording must not select a native dimensional artifact");
