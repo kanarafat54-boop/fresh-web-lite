@@ -22,6 +22,31 @@ const patterns: Array<[FreshIntent, RegExp[]]> = [
   ["analyze", [/\b(analy[sz]e|compare|why|explain|difference|evaluate|review)\b/i]],
 ];
 
+// Task shape. A request to DESIGN, WRITE, PLAN or EVALUATE something is not a request to verify
+// facts about the outside world, even when its topic mentions evidence, sources, verification,
+// "now" or "current" (e.g. "design a research agent that verifies sources"). Treating those
+// words as retrieval triggers sent such requests to web research and then to an evidence refusal.
+// Genuine factual questions (news, public entities, "verify this claim") are unaffected.
+const CRAFT_VERB = /\b(?:design|architect|develop|build|create|write|draft|outline|sketch|propose|specify|define|implement|prototype|produce|prepare|generate|plan|map out|lay out)\b/i;
+const CRAFT_ARTIFACT = /\b(?:architecture|architectures|pseudo-?code|algorithm|data model|schema|protocol|state machine|sequence diagram|api design|system design|design doc|specification|blueprint|roadmap|implementation plan|migration plan|test plan|workflow|pipeline|framework|agents?|multi-?agent|orchestrat\w+|modules?|services?|components?|classes|function)\b/i;
+// "make/write/draft a plan ..." asks for a plan artifact. Bare "plan" is deliberately not a craft noun: it would also
+// match factual questions such as "what is the latest plan from the government?", which must keep requiring evidence.
+const PLAN_REQUEST = /\b(?:make|create|write|draft|build|develop|prepare|produce|give me|come up with)\s+(?:me\s+)?(?:an?|the)\s+(?:[\w-]+\s+){0,2}plan\b/i;
+// A live-world factual question that merely contains a craft word, e.g. "build a timeline of today's news".
+const EXPLICIT_LIVE_FACT = /\b(?:news|trending|what(?:'s| is) (?:happening|going on)|breaking)\b/i;
+const SELF_SUBJECT = /\b(?:your own|yourself|your (?:answers?|responses?|outputs?|limitations?|weaknesses|accuracy|quality|mistakes|errors|capabilit(?:y|ies)|abilit(?:y|ies))|you (?:can(?:not|'t)?|could(?:n't| not)|are not|aren't|have not|haven't|don't|do not|got wrong))\b/i;
+const SELF_EVAL_VERB = /\b(?:evaluate|assess|critique|critically|review|audit|grade|rate|reflect|self[- ]?evaluat\w*|self[- ]?assess\w*|be honest|honestly|tell me what you)\b/i;
+
+/** True when the request asks Fresh AI to judge its own answers or abilities (no external fact-checking involved). */
+export function isFreshSelfEvaluationRequest(text: string): boolean {
+  return SELF_EVAL_VERB.test(text) && SELF_SUBJECT.test(text);
+}
+/** True when the request asks for a designed/written technical artifact rather than a fact about the world. */
+export function isFreshCraftRequest(text: string): boolean {
+  return ((CRAFT_VERB.test(text) && CRAFT_ARTIFACT.test(text)) || PLAN_REQUEST.test(text)) && !EXPLICIT_LIVE_FACT.test(text) && !PUBLIC_ENTITY_QUESTION.test(text.trim());
+}
+const PUBLIC_ENTITY_QUESTION = /^\s*(?:who|what|when|where|why|how)\s+(?:is|was|are|were|did|does|do|has|have)\s+(?!you\b|your\b|fresh ai\b|fresh\b)[A-Z][A-Za-z0-9.-]*(?:\s+[A-Z][A-Za-z0-9.-]*)*/i;
+
 function lastUserTurn(conversation: FreshConversationTurn[]): string {
   return [...conversation].reverse().find(turn => turn.role === "user")?.content ?? "";
 }
@@ -40,8 +65,15 @@ function scoreIntent(text: string): FreshIntent {
   if (/\bwhat (can|do) you do\b|\bwhat(?:'s| is) your (ability|capabilit(?:y|ies))\b|\byour (abilities|capabilities)\b/i.test(text)) return "answer";
   // Strong task-shape signals outrank incidental words such as "evidence".
   if (/\b(?:roadmap|implementation plan|strategy|blueprint)\b/i.test(text) && /\b(?:develop|design|create|build|produce|prepare)\b/i.test(text)) return "plan";
-  if (/\b(?:critically evaluate|self[- ]?evaluation|evaluate your own|assess your own)\b/i.test(text)) return "analyze";
+  if (/\b(?:critically evaluate|self[- ]?evaluation|evaluate your own|assess your own)\b/i.test(text) || isFreshSelfEvaluationRequest(text)) return "analyze";
   if (/\b(?:engineering agent|software agent|autonomous engineering|inspect repositories|regression tests)\b/i.test(text) && /\b(?:design|build|implement|create)\b/i.test(text)) return "design";
+  if (isFreshCraftRequest(text)) {
+    // Roadmaps and plans are plans; explicit design/architecture work is design; otherwise code-shaped artifacts are code.
+    if (PLAN_REQUEST.test(text) || /\b(?:roadmap|implementation plan|migration plan|test plan|workflow)\b/i.test(text)) return "plan";
+    if (/\b(?:design|architect|architecture|blueprint|system design|protocol)\b/i.test(text)) return "design";
+    if (/\b(?:pseudo-?code|algorithm|function|class|modules?|services?|components?|schema|data model|api design)\b/i.test(text)) return "code";
+    return "design";
+  }
   let best: FreshIntent = "answer";
   let bestScore = 0;
   for (const intent of INTENTS) {
@@ -75,7 +107,8 @@ export function understandFreshGoal(input: string, conversation: FreshConversati
   const intent = forcedIntent ?? (conversational ? "chat" : scoreIntent(text));
   const needsAction = intent === "act";
   const publicEntityQuestion = /^\s*(?:who|what|when|where|why|how)\s+(?:is|was|are|were|did|does|do|has|have)\s+(?!you\b|your\b|fresh ai\b|fresh\b)[A-Z][A-Za-z0-9.-]*(?:\s+[A-Z][A-Za-z0-9.-]*)*/i.test(raw);
-  const needsEvidence = intent === "research" || publicEntityQuestion || /\b(latest|today|now|current|recent|source|sources|evidence|verify|fact[- ]?check|according to|citation|cite|proof|news|trending|happening|going on|worldwide|global|across the world|right now)\b/i.test(value);
+  const taskShapeSuppressesEvidence = forcedIntent !== "research" && (isFreshCraftRequest(raw) || isFreshSelfEvaluationRequest(raw));
+  const needsEvidence = !taskShapeSuppressesEvidence && (intent === "research" || publicEntityQuestion || /\b(latest|today|now|current|recent|source|sources|evidence|verify|fact[- ]?check|according to|citation|cite|proof|news|trending|happening|going on|worldwide|global|across the world|right now)\b/i.test(value));
   const directSelfQuestion = /\b(who are you|what are you|what can you do|what is your ability|what are your abilities|what are your capabilities)\b/i.test(raw);
   const creativeArtifactRequest = /\b(write|write me|compose|create|make)\b/i.test(raw) && /\b(song|lyrics|poem|story|letter|email|message|script)\b/i.test(raw);
   const abstractReflectiveQuestion = /\b(understand|understanding|consciousness|meaning|know|knowledge)\b/i.test(raw) && /\b(you|your|mind|understand|understanding)\b/i.test(raw);
