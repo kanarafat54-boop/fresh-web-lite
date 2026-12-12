@@ -45,17 +45,34 @@ awk -v a="$hit1" -v b="$MIN_HIT1" -v c="$hit4" -v d="$MIN_HIT4" 'BEGIN{exit !(a>
   $psql <<'SQL'
 with ranked as (
   select ev.id, ev.q, ev.ref, s.title, s.content, s.rank,
+         (regexp_match(s.content, '^Per docs/[^ ]+ \\((.+?)\\), section "(.+?)":'))[1] as document_title,
+         (regexp_match(s.content, '^Per docs/[^ ]+ \\((.+?)\\), section "(.+?)":'))[2] as section_title,
+         substring(s.title from ' \\(part [0-9]+/[0-9]+\\)
+SQL
+  exit 1
+}
+echo "PASS"
+) as part_suffix,
          row_number() over (partition by ev.id order by s.rank desc, s.title) as result_pos
   from ev cross join lateral public.search_fresh_platform_knowledge(ev.q, 4) s
 ), misses as (
   select id, max(q) as question, max(ref) as reference,
-         string_agg(result_pos || ': ' || title, E'\n' order by result_pos) as top_results
+         string_agg(result_pos || ': ' || title ||
+           ' [rank=' || round(rank::numeric, 3) ||
+           '; doc=' || coalesce(document_title, 'NULL') ||
+           '; section=' || coalesce(section_title, 'NULL') ||
+           '; part=' || coalesce(part_suffix, 'NULL') ||
+           '; flags=' ||
+             case when document_title is not null and position(lower(document_title) in lower(question)) > 0 then 'D' else '-' end ||
+             case when section_title is not null and position(lower(section_title) in lower(question)) > 0 then 'S' else '-' end ||
+             case when part_suffix is not null and position(lower(part_suffix) in lower(question)) > 0 then 'P' else '-' end || ']',
+           E'\\n' order by result_pos) as top_results
   from ranked
   group by id
   having count(*) filter (where content = ref and result_pos = 1) = 0
 )
-select 'MISS ' || id || E'\nQ=' || left(question, 180) ||
-       E'\nGOLD=' || left(reference, 180) || E'\n' || top_results
+select 'MISS ' || id || E'\\nQ=' || left(question, 180) ||
+       E'\\nGOLD=' || left(reference, 180) || E'\\n' || top_results
 from misses order by id limit 12;
 SQL
   exit 1
