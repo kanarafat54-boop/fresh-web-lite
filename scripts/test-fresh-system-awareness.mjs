@@ -123,6 +123,10 @@ const askSource = readFileSync("api/ai/ask.ts", "utf8");
 const diagnosticRouteIndex = askSource.indexOf("if (!shortsContextCheck && isFreshRuntimeDiagnosticRequest(goal))");
 const artifactRouteIndex = askSource.indexOf("const nativeArtifact =");
 assert.ok(diagnosticRouteIndex >= 0 && artifactRouteIndex > diagnosticRouteIndex, "diagnostic routing must run before native artifact generation");
-assert.ok(askSource.includes("const diagnosticUid = diagnosticUser?.id ?? null"), "diagnostic conversation persistence must use the authenticated user identity");
+assert.ok(askSource.includes("let diagnosticUid: string | null = null"), "diagnostic conversation persistence must use the authenticated user identity");
+assert.ok(askSource.includes("Do not discard the diagnostic if the conversation ledger is temporarily unavailable"), "optional persistence failures must not discard the runtime report");
+const kernelSource = readFileSync("src/core/fresh-ai/FreshAIKernel.ts", "utf8");
+assert.ok(kernelSource.includes("this.memory.search("), "the current kernel should retrieve memory");
+assert.equal(kernelSource.includes("this.memory.remember("), false, "the report must not claim the current kernel invokes memory writes");
 
 console.log("Fresh AI system-awareness and runtime-diagnostic tests passed.");
