@@ -33,6 +33,11 @@ Run only after the final train/validation mix is built, and before tokenization 
 
 A passing audit establishes only the checked split-integrity properties. It does not establish answer correctness, semantic non-contamination, safety, grounding, instruction following, or general capability. Near-duplicate answers and semantic paraphrases can evade exact normalized-text checks and require a separate semantic/manual review. Duplicate answer references are deliberately rejected because prompt count must not be mistaken for independent factual coverage.
 
+
+## Retrieval result on the independent fixture
+
+The isolated PostgreSQL 16 retrieval workflow passed on the source-disjoint 112-question fixture: **Hit@1 81.3%** and **Hit@4 100.0%**, against unchanged floors of 72% and 97%. The search v3 migration ranks exact document, section, and chunk-part matches ahead of broad document-level matches. This is a retrieval-location metric, not answer correctness, model capability, or production performance. CI run: https://github.com/kanarafat54-boop/fresh-web-lite/actions/runs/48965114360.
+
 ## Current internal-docs QA fixture
 
 The generated fixture now holds out entire source documents using a stable source-path hash, rather than hashing each answer independently. The committed snapshot contains 618 training prompt rows from 12 source documents and 112 held-out recall examples from 12 different source documents. The regenerated files have zero exact normalized-answer overlap and zero source-document overlap. These counts describe the synthetic documentation fixture only; they are not model-quality results or proof of semantic independence. CI must verify the generator and audit before this snapshot is treated as accepted.
