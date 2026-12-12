@@ -10,7 +10,11 @@ const yesNo = (value: unknown) => value === true ? "yes" : value === false ? "no
 const list = (value: unknown) => Array.isArray(value) ? value.map(record) : [];
 
 export function isFreshRuntimeDiagnosticRequest(input: string): boolean {
-  return /\b(?:self[-\s]?diagnostic|runtime diagnostic|system diagnostic|capability diagnostic)\b/i.test(input);
+  const creativeArtifactRequest = /\b(?:create|draw|render|generate|make|design)\b[\s\S]{0,80}\b(?:[1-9]\s*d|dimensional|image|picture|photo|illustration|logo|poster|artwork|portrait|wallpaper|icon|visual|drawing|graphic|mesh|sculpt|object|artifact|model|dashboard)\b/i;
+  if (creativeArtifactRequest.test(input)) return false;
+  const diagnosticIntent = /\b(?:self[-\s]?diagnostic|runtime diagnostic|system diagnostic|capability diagnostic)\b/i.test(input);
+  const asksForDiagnostic = /\b(?:perform|run|inspect|audit|report|list|show|check|explain|describe|tell me|create|generate|make)\b/i.test(input);
+  return diagnosticIntent && asksForDiagnostic;
 }
 
 export function formatFreshRuntimeDiagnostic(snapshot: unknown): string {
@@ -43,7 +47,7 @@ export function formatFreshRuntimeDiagnostic(snapshot: unknown): string {
 
   return [
     "## Fresh AI — Evidence-Based Runtime Self-Diagnostic",
-    `Snapshot generated: ${generatedAt}. This is a status/configuration report, not a benchmark or proof of intelligence.`,
+    `Snapshot generated: ${generatedAt}. Collector status: ${root.statusUnavailable === true ? "degraded; live status fields are unverified" : "available"}. This is a status/configuration report, not a benchmark or proof of intelligence.`,
     "",
     "### 1. Models currently declared",
     modelLine,
