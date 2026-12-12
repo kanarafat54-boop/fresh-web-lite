@@ -51,6 +51,7 @@ export async function retrieveFreshPlatformKnowledge(client: SupabaseClient | nu
     if (!detailResult.error && details.size === ids.length) {
       const enriched = rows.map((x) => ({ ...x, ...(details.get(x.id) ?? {}) }));
       const best = rows.reduce((m, x) => Math.max(m, Number(x.rank) || 0), 0);
+      if (best <= 0) return [];
       if (best > 0) {
         const evidence = rankFreshEvidence(searchGoal, toEvidence(enriched.filter((x) => (Number(x.rank) || 0) > 0 && (Number(x.rank) || 0) >= best * 0.6)));
         if (evidence.length) return evidence;
@@ -66,5 +67,6 @@ export async function retrieveFreshPlatformKnowledge(client: SupabaseClient | nu
     .eq("project_id", KB_PROJECT)
     .limit(200);
   if (fallback.error || !fallback.data) return [];
-  return rankFreshEvidence(searchGoal, toEvidence(fallback.data as Row[]), { limit: 4 });
+  return rankFreshEvidence(searchGoal, toEvidence(fallback.data as Row[]), { limit: 4 })
+    .filter((s) => s.score >= 2);
 }
