@@ -96,6 +96,7 @@ for (const heading of [
 ]) assert.ok(diagnostic.includes(heading), "diagnostic report must include " + heading);
 assert.match(diagnostic, /fresh-unified-1/);
 assert.match(diagnostic, /training-required/);
+assert.match(diagnostic, /Fresh Unified Neural Engine.*evaluation-required/);
 assert.match(diagnostic, /Wallet.*mode=simulation.*approval-required=yes.*side-effect=yes/);
 assert.match(diagnostic, /E2EE verification are not exposed/);
 assert.doesNotMatch(diagnostic, /at-rest E2EE verified/i, "the diagnostic must not claim unverified encryption");
@@ -104,5 +105,6 @@ const askSource = readFileSync("api/ai/ask.ts", "utf8");
 const diagnosticRouteIndex = askSource.indexOf("if (!shortsContextCheck && isFreshRuntimeDiagnosticRequest(goal))");
 const artifactRouteIndex = askSource.indexOf("const nativeArtifact =");
 assert.ok(diagnosticRouteIndex >= 0 && artifactRouteIndex > diagnosticRouteIndex, "diagnostic routing must run before native artifact generation");
+assert.ok(askSource.includes("const diagnosticUid = diagnosticUser?.id ?? null"), "diagnostic conversation persistence must use the authenticated user identity");
 
 console.log("Fresh AI system-awareness and runtime-diagnostic tests passed.");
