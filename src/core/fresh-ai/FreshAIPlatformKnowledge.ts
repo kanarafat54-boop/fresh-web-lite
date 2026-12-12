@@ -67,6 +67,6 @@ export async function retrieveFreshPlatformKnowledge(client: SupabaseClient | nu
     .eq("project_id", KB_PROJECT)
     .limit(200);
   if (fallback.error || !fallback.data) return [];
-  return rankFreshEvidence(searchGoal, toEvidence(fallback.data as Row[]), { limit: 4 })
-    .filter((s) => s.score >= 2);
+  const fallbackEvidence = rankFreshEvidence(searchGoal, toEvidence(fallback.data as Row[]), { limit: 4 }) as Array<Evidence & { score?: number }>;
+  return fallbackEvidence.filter((s) => (s.score ?? 0) >= 2);
 }
