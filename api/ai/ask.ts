@@ -336,7 +336,6 @@ export async function POST(req: Request): Promise<Response> {
         provider: "fresh-native",
         evidence: [],
         truthStatus: "RUNTIME_CONFIGURATION_SNAPSHOT",
-        verification: { method: "server-status-and-registered-runtime-inventory", verified: true },
         runtimeDiagnostic: true,
         workspace: workspaceContext,
       });
