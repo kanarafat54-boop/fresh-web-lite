@@ -5,6 +5,7 @@ import {
   formatFreshSystemAwareness,
   resolveFreshSystemTimeAnswer,
 } from "../src/core/fresh-ai/FreshSystemAwareness.ts";
+import { detectFreshNativeDimension } from "../src/core/fresh-ai/FreshNativeDimensionalEngines.ts";
 
 assert.equal(classifyFreshTemporalIntent("What is happening today?"), "current");
 assert.equal(classifyFreshTemporalIntent("What happened yesterday?"), "historical");
@@ -13,6 +14,14 @@ assert.equal(classifyFreshTemporalIntent("What time did the previous match start
 assert.equal(classifyFreshTemporalIntent("What time will the next match start?"), "relative");
 assert.equal(classifyFreshTemporalIntent("What time is it right now?"), "current");
 assert.equal(classifyFreshTemporalIntent("Explain photosynthesis"), "unspecified");
+assert.equal(classifyFreshTemporalIntent("What time zone applies to future scheduling?"), "unspecified");
+assert.equal(classifyFreshTemporalIntent("What time did the historical Apollo mission launch?"), "historical");
+
+// Diagnostic language about connected models must remain a text task, not
+// accidentally trigger the procedural 3D geometry generator.
+const diagnosticPrompt = "List every model currently connected, including model name, provider and role, and produce a complete runtime diagnostic report.";
+assert.equal(detectFreshNativeDimension(diagnosticPrompt), undefined);
+assert.equal(detectFreshNativeDimension("Create a 3D model of a sphere"), 3);
 // These lexical smoke strings only check that unsupported inputs are not misclassified; they are not language-quality tests.
 assert.equal(classifyFreshTemporalIntent("Leo"), "unspecified", "unsupported Swahili input must not be falsely classified as an English current-time request");
 assert.equal(classifyFreshTemporalIntent("Leero"), "unspecified", "unsupported Luganda input must not be falsely classified as an English current-time request");
