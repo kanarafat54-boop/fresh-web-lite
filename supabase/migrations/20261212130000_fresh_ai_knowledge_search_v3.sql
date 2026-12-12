@@ -40,7 +40,8 @@ as $$
       (select count(*) from terms t where to_tsvector('english', coalesce(c.document_title, '')) @@ t.tq)::real / greatest(c.n, 1) as doccover,
       (select count(*) from terms t where to_tsvector('english', coalesce(c.section_title, '')) @@ t.tq)::real / greatest(c.n, 1) as sectioncover,
       (c.document_title is not null and position(lower(c.document_title) in lower(coalesce(p_query, ''))) > 0) as exact_document_title,
-      (c.section_title is not null and position(lower(c.section_title) in lower(coalesce(p_query, ''))) > 0) as exact_section_title
+      (c.section_title is not null and position(lower(c.section_title) in lower(coalesce(p_query, ''))) > 0) as exact_section_title,
+      (c.part_suffix is not null and position(lower(c.part_suffix) in lower(coalesce(p_query, ''))) > 0) as exact_part_suffix
     from cand c
   )
   select s.id, s.title, s.content, s.source, s.confidence,
@@ -51,6 +52,7 @@ as $$
       + s.sectioncover * 1.25
       + case when s.exact_document_title then 2.0 else 0 end
       + case when s.exact_section_title then 2.0 else 0 end
+      + case when s.exact_part_suffix then 3.0 else 0 end
     )::real as rank
   from scored s
   order by rank desc, s.title
