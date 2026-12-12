@@ -38,7 +38,15 @@ const fill = (t, v) => t.replace("{h}", v.h).replace("{d}", v.d).replace("{p}", 
 export const normalizeKnowledgeAnswer = (value) => answerBody(value).normalize("NFKC").toLocaleLowerCase("en").replace(/\s+/g, " ").trim();
 // Hold out whole source documents, not individual chunks or answer strings.
 // This prevents related sections from one document crossing the train/eval boundary.
-const isHeldOutSource = (source) => Number.parseInt(sha(String(source).normalize("NFKC").toLowerCase(), 8), 16) / 0xffffffff < 0.5;
+const sourceBucket = (source) => {
+  let hash = 2166136261;
+  for (const character of String(source).normalize("NFKC").toLowerCase()) {
+    hash ^= character.codePointAt(0);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) / 0xffffffff;
+};
+const isHeldOutSource = (source) => sourceBucket(source) < 0.5;
 
 function parseTitle(title) {
   // "Doc: STEM — Heading (part i/n)"
