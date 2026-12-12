@@ -52,7 +52,7 @@ with ranked as (
          string_agg(result_pos || ': ' || title, E'\n' order by result_pos) as top_results
   from ranked
   group by id
-  having count(*) filter (where content = ref) = 0
+  having count(*) filter (where content = ref and result_pos = 1) = 0
 )
 select 'MISS ' || id || E'\nQ=' || left(question, 180) ||
        E'\nGOLD=' || left(reference, 180) || E'\n' || top_results
