@@ -13,7 +13,7 @@ export function isFreshRuntimeDiagnosticRequest(input: string): boolean {
   const creativeArtifactRequest = /\b(?:create|draw|render|generate|make|design)\b[\s\S]{0,80}\b(?:[1-9]\s*d|image|picture|photo|illustration|logo|poster|artwork|portrait|wallpaper|icon|visual|drawing|graphic|mesh|sculpt|dashboard)\b/i;
   if (creativeArtifactRequest.test(input)) return false;
   const diagnosticIntent = /\b(?:self[-\s]?diagnostic|(?:runtime|system|capability|technical|environment)\s+(?:self[-\s]?)?diagnostic|diagnostic(?:s)?)\b/i.test(input);
-  const asksForDiagnostic = /\b(?:perform|run|inspect|audit|report|list|show|check|explain|describe|tell me|create|generate|make)\b/i.test(input);
+  const asksForDiagnostic = /\b(?:perform|run|inspect|audit|report|list|show|check|explain|describe|tell me|create|generate|make|produce)\b/i.test(input);
   return diagnosticIntent && asksForDiagnostic;
 }
 
