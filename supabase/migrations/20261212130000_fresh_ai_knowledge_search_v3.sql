@@ -26,7 +26,8 @@ as $$
     select k.id, k.title, k.content, k.source, k.confidence::numeric as confidence,
       k.search_tsv, tsq.tq, tsq.n,
       (regexp_match(k.content, '^Per docs/[^ ]+ \((.+?)\), section "(.+?)":'))[1] as document_title,
-      (regexp_match(k.content, '^Per docs/[^ ]+ \((.+?)\), section "(.+?)":'))[2] as section_title
+      (regexp_match(k.content, '^Per docs/[^ ]+ \((.+?)\), section "(.+?)":'))[2] as section_title,
+      substring(k.title from ' \\(part [0-9]+/[0-9]+\\)$') as part_suffix
     from public.fresh_ai_knowledge k, tsq
     where tsq.tq is not null
       and k.project_id = 'fresh-web-lite-platform'
