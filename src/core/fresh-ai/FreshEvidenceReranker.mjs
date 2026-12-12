@@ -67,7 +67,7 @@ export function rankFreshEvidence(query, evidence = [], options = {}) {
     const freshness = freshnessScore(item, now);
     const confidence = Number.isFinite(Number(item.confidence)) ? clamp(Number(item.confidence)) : 0.5;
     const score = lexical * 0.7 + freshness * 0.15 + confidence * 0.15;
-    return { item, score, source: sourceKey(item.source), lexical };
+    return { item, score, source: sourceKey(item.source), lexical, rawScore: rawScores[index] };
   }).filter((candidate) => candidate.lexical > 0 && candidate.item.freshnessStatus !== "stale" && candidate.item.freshnessStatus !== "superseded" && candidate.item.freshnessStatus !== "not-yet-effective" && candidate.item.freshnessStatus !== "conflict")
     .sort((a, b) => b.score - a.score || b.lexical - a.lexical || a.item.id.localeCompare(b.item.id));
   const sourceCounts = new Map();
@@ -76,7 +76,7 @@ export function rankFreshEvidence(query, evidence = [], options = {}) {
     const count = sourceCounts.get(candidate.source) ?? 0;
     if (count >= perSourceLimit) continue;
     sourceCounts.set(candidate.source, count + 1);
-    selected.push(candidate.item);
+    selected.push({ ...candidate.item, score: Math.round(candidate.rawScore * 10_000) / 1_000 });
     if (selected.length >= maxResults) break;
   }
   return selected;
