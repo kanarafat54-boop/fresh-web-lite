@@ -79,7 +79,7 @@ const diagnostic = formatFreshRuntimeDiagnostic({
     latestCheckpointSha256: "abc123",
   },
   inference: { checkpointRegistered: false, endpointConfigured: false, tokenConfigured: false },
-  research: { endpointConfigured: false },
+  research: { externalEndpointConfigured: false, internalFallbackRoute: "/api/research/search", internalFallbackDeclared: true },
   memory: { supabaseClientConfigured: true, tableReadiness: "not-probed-by-status" },
   knowledge: { platformRows: 12, trainingExamples: 0 },
   tools: [{ id: "wallet", name: "Wallet", category: "finance", enabled: true, executionMode: "simulation", requiresApproval: true, sideEffect: true, handlerRegistered: true }],
@@ -100,6 +100,7 @@ for (const heading of [
 ]) assert.ok(diagnostic.includes(heading), "diagnostic report must include " + heading);
 assert.match(diagnostic, /fresh-unified-1/);
 assert.match(diagnostic, /training-required/);
+assert.match(diagnostic, /External research endpoint configured: no; internal fallback route: \/api\/research\/search/);
 assert.match(diagnostic, /Fresh Unified Neural Engine.*evaluation-required/);
 assert.match(diagnostic, /Wallet.*mode=simulation.*approval-required=yes.*side-effect=yes/);
 assert.match(diagnostic, /E2EE verification are not exposed/);
