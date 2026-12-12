@@ -25,9 +25,9 @@ as $$
   ), cand as (
     select k.id, k.title, k.content, k.source, k.confidence::numeric as confidence,
       k.search_tsv, tsq.tq, tsq.n,
-      (regexp_match(k.content, '^Per docs/[^ ]+ \((.+?)\), section "(.+?)":'))[1] as document_title,
-      (regexp_match(k.content, '^Per docs/[^ ]+ \((.+?)\), section "(.+?)":'))[2] as section_title,
-      substring(k.title from ' \\(part [0-9]+/[0-9]+\\)$') as part_suffix
+      split_part(split_part(k.content, '), section "', 1), ' (', 2) as document_title,
+      split_part(split_part(k.content, '), section "', 2), '":', 1) as section_title,
+      case when position(' (part ' in k.title) > 0 then ' (part ' || split_part(k.title, ' (part ', 2) else null end as part_suffix
     from public.fresh_ai_knowledge k, tsq
     where tsq.tq is not null
       and k.project_id = 'fresh-web-lite-platform'
