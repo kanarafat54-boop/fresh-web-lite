@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Replays the real knowledge migrations on a throwaway Postgres and measures how often the correct
+# Replays the real knowledge migrations on a throwaway Postgres and measures hybrid retrieval accuracy for the correct
 # docs section is retrieved for the 428 held-out Fresh questions (data/fresh-eval/). No outside AI.
 # Usage: DATABASE_URL=postgres://.../something_test bash scripts/test-fresh-knowledge-retrieval.sh
 set -euo pipefail
@@ -20,7 +20,7 @@ do $$ begin create role service_role; exception when duplicate_object then null;
 create extension if not exists pgcrypto;
 create table public.fresh_ai_knowledge(id uuid primary key default gen_random_uuid(), user_id uuid, project_id text not null, title text not null, content text not null, modality text default 'text', source text, provenance jsonb default '{}', truth_state text default 'PROBABLE', confidence numeric default 0.75, metadata jsonb default '{}', created_at timestamptz default now(), updated_at timestamptz default now());
 SQL
-for f in 20261014140300_fresh_ai_full_text_search 20261021200000_fresh_ai_platform_docs_knowledge 20261111120000_fresh_ai_knowledge_search_v2; do
+for f in 20261014140300_fresh_ai_full_text_search 20261021200000_fresh_ai_platform_docs_knowledge 20261111120000_fresh_ai_knowledge_search_v2 20261212120000_fresh_ai_hybrid_knowledge_search_v3; do
   $psql -f "supabase/migrations/$f.sql" >/dev/null
 done
 
@@ -34,7 +34,7 @@ $psql -c "\\copy ev from '$tmp' csv"
 
 result="$($psql <<'SQL'
 with r as (
-  select (select min(x.ord) from (select s.content, row_number() over (order by s.rank desc, s.title, s.id) as ord from public.search_fresh_platform_knowledge(ev.q, 4) s) x where x.content = ev.ref) as pos
+  select (select min(x.ord) from (select s.content, row_number() over (order by s.rank desc, s.title, s.id) as ord from public.search_fresh_platform_knowledge_hybrid(ev.q, 4) s) x where x.content = ev.ref) as pos
   from ev)
 select count(*)||'|'||round(avg((pos = 1)::int), 3)||'|'||round(avg((pos is not null)::int), 3) from r;
 SQL
