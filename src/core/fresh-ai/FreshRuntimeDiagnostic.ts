@@ -73,7 +73,7 @@ export function formatFreshRuntimeDiagnostic(snapshot: unknown): string {
     "- Session context: recent conversation turns are supplied to the gateway; conversation persistence uses the application conversation ledger.",
     "- In-process memory option: FreshMemoryFabric.ts stores records in a process-local Map; it is volatile and not durable across process restarts.",
     `- Persistent API memory path: Supabase client configured=${yesNo(memory.supabaseClientConfigured)}; fresh_ai_memory table readiness=${text(memory.tableReadiness)}. The API adapter scopes reads/writes by user ID and marks retrieved records untrusted.`,
-    "- The explicit saved-memory endpoint requires versioned consent. A separate API memory adapter exposes an upsert method without an explicit consent check in that helper; its active invocation and consent coupling require a separate audit.",
+    "- The explicit saved-memory endpoint requires versioned consent. A separate API memory adapter exposes an upsert method without an explicit consent check in that helper; FreshAIKernel currently calls search in its understand path, so active use of that write method is not demonstrated. Audit consent before enabling any such write path.",
     "- Conversation ledger records use fresh-e2ee-v1 pending-seal placeholders for later client-side sealing. A placeholder is not proof that encryption completed.",
     "- Implementation evidence: FreshMemoryFabric.ts, src/server/routes/ai/memory.ts and api/ai/ask.ts.",
     "- Encrypted-vault unlock state, key lifecycle and at-rest E2EE verification are not exposed by this server status response; those properties remain unverified here.",
