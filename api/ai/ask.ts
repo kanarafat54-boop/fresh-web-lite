@@ -322,8 +322,15 @@ export async function POST(req: Request): Promise<Response> {
     }
 
     if (!shortsContextCheck && isFreshRuntimeDiagnosticRequest(goal)) {
-      const statusResponse = await handleFreshAIStatus();
-      const runtimeSnapshot = await statusResponse.json() as Record<string, unknown>;
+      let runtimeSnapshot: Record<string, unknown>;
+      try {
+        const statusResponse = await handleFreshAIStatus();
+        runtimeSnapshot = statusResponse.ok
+          ? await statusResponse.json() as Record<string, unknown>
+          : { statusUnavailable: true, statusHttpStatus: statusResponse.status };
+      } catch {
+        runtimeSnapshot = { statusUnavailable: true };
+      }
       const answer = formatFreshRuntimeDiagnostic(runtimeSnapshot);
       const diagnosticUser = await auth(req);
       const diagnosticUid = diagnosticUser?.id ?? null;
