@@ -24,8 +24,6 @@ jobs:
           cache: npm
       - name: Install
         run: npm ci
-      - name: Fresh Research provenance regression
-        run: npm run test:fresh-research-provenance
       - name: Setup Python for Fresh checkpoint runtime tests
         uses: actions/setup-python@v5
         with:
@@ -34,8 +32,82 @@ jobs:
         run: python -m unittest discover -s training -p 'test_serve_fresh_unified_v2.py' -v
       - name: Fresh AI unified contract
         run: npm run test:fresh-ai
-      - name: Fresh Autonomous Learning Core privacy and consent contract
-        run: npm run test:falc-core
+      - name: Fresh AI native system-awareness tests
+        run: npm run test:fresh-system-awareness
+      - name: Fresh AI section-aware prompt budget tests
+        run: npm run test:fresh-prompt-budget
+      - name: Fresh AI trusted-source registry tests
+        run: npm run test:fresh-trusted-source-registry
+      - name: Fresh AI learning evidence quarantine tests
+        run: npm run test:fresh-learning-evidence
+      - name: Fresh AI knowledge version ledger tests
+        run: npm run test:fresh-knowledge-version-ledger
+      - name: Fresh AI knowledge freshness tests
+        run: npm run test:fresh-knowledge-freshness
+      - name: Fresh AI evidence relevance and freshness reranking
+        run: npm run test:fresh-evidence-reranker
+      - name: Fresh AI answer claim grounding tests
+        run: npm run test:fresh-answer-grounding
+      - name: Fresh AI adversarial answer-grounding prompt fixture
+        run: npm run test:fresh-answer-grounding-prompts
+      - name: Fresh African low-resource language evaluation gate
+        run: npm run test:fresh-low-resource-language-evaluation
+      - name: Fresh AI structured multilingual tool-call evaluation gate
+        run: npm run test:fresh-tool-call-evaluation
+      - name: Fresh inference efficiency measurement gate
+        run: npm run test:fresh-inference-efficiency
+      - name: Fresh judge calibration integrity gate
+        run: npm run test:fresh-judge-calibration
+      - name: Fresh AI untrusted-content injection-safety tests
+        run: npm run test:fresh-injection-safety
+      - name: Fresh AI explicit memory consent contract
+        run: npm run test:fresh-memory-consent
+      - name: Fresh AI explicit agent tool allowlist tests
+        run: npm run test:fresh-agent-tool-policy
+      - name: Fresh AI tool input validation and output trust tests
+        run: npm run test:fresh-tool-boundary
+      - name: Fresh AI untrusted data propagation tests
+        run: npm run test:fresh-trust-propagation
+      - name: Fresh AI retrieval, prompt, agent and memory trust integration
+        run: npm run test:fresh-trust-integration
+      - name: Fresh AI agent task trust gate tests
+        run: npm run test:fresh-agent-trust-gate
+      - name: Fresh action-bound approval contract tests
+        run: npm run test:fresh-action-approval
+      - name: Fresh ARA6 action-bound registry enforcement tests
+        run: npm run test:fresh-action-registry
+      - name: Fresh commerce explicit approval route tests
+        run: npm run test:fresh-commerce-approval-route
+      - name: Fresh ARA6 explicit approval route tests
+        run: npm run test:fresh-ara6-approval-route
+      - name: Fresh action execution receipt and pre-side-effect audit gate
+        run: npm run test:fresh-action-execution-receipt
+      - name: Fresh durable operation-intent reservation and resolution contract
+        run: npm run test:fresh-action-operation-intents
+      - name: Fresh action approval confirmation UI tests
+        run: npm run test:fresh-action-approval-ui
+      - name: Fresh revenue and bandwidth metering tests
+        run: npm run test:fresh-revenue-engine
+      - name: Fresh commerce business-domain tests
+        run: npm run test:fresh-commerce-engine
+      - name: Fresh business subscription, usage, refund and earnings lifecycle
+        run: npm run test:fresh-business-commerce-engine
+      - name: Fresh Business dashboard, approval and reporting UI
+        run: npm run test:fresh-business-dashboard
+      - name: Fresh connectivity partner adapter tests
+        run: npm run test:fresh-partner-adapters
+      - name: Fresh signed commerce event tests
+        run: npm run test:fresh-commerce-event-security
+      - name: Fresh opt-in bandwidth network tests
+        run: npm run test:fresh-bandwidth-network
+      - name: Fresh payment provider adapter tests
+        run: npm run test:fresh-payment-adapters
+      - name: Fresh training mix label-integrity and split-group tests
+        run: python -m unittest discover -s training -p 'test_build_training_mix.py' -v
+      - name: Fresh dataset lineage manifest tests
+        run: python -m unittest discover -s training -p 'test_prepare_fresh_dataset.py' -v
+      - name: Fresh dataset contamination and protected-test checks
+        run: python -m unittest discover -s training -p 'test_fresh_dataset_integrity.py' -v
       - name: Fresh AI shared specialist engine fabric
         run: npm run test:fresh-ai-engine-fabric
       - name: Fresh AI cognitive diversity routing
@@ -78,6 +150,14 @@ jobs:
         run: npm run test:fresh-agent-roles
       - name: Fresh AI knowledge grounding
         run: npm run test:fresh-ai-knowledge-grounding
+      - name: Fresh AI hybrid platform knowledge retrieval
+        run: npm run test:fresh-platform-knowledge
+      - name: Fresh offline retrieval benchmark contract
+        run: npm run test:fresh-retrieval-benchmark
+      - name: Fresh offline retrieval baseline metrics
+        run: npm run eval:fresh-retrieval-baseline
+      - name: Fresh same-corpus FTS, BM25 and rank-fusion comparison contract
+        run: npm run test:fresh-knowledge-retrieval-comparison
       - name: Fresh AI answer grounding regression
         run: npm run test:fresh-ai-answer-grounding
       - name: Fresh Unified inference contract

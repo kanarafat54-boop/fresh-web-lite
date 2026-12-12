@@ -4,7 +4,7 @@ const gateway = fs.readFileSync("src/core/fresh-ai/FreshAIIntelligenceGateway.ts
 const registry = fs.readFileSync("src/core/fresh-ai/FreshAICapabilityRegistry.ts", "utf8");
 const services = fs.readFileSync("src/core/fresh-ai/FreshAIServerServices.ts", "utf8");
 const workspace = fs.readFileSync("src/core/fresh-ai/FreshAIWorkspaceContext.ts", "utf8");
-const stream = fs.readFileSync("api/ai/stream.ts", "utf8");
+const stream = fs.readFileSync("src/server/routes/ai/stream.ts", "utf8");
 
 for (const required of [
   "resolveFreshAICapabilityRuntime",

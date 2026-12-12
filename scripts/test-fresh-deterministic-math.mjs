@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { resolveFreshDeterministicMath } from "../src/core/fresh-ai/FreshDeterministicMath.ts";
 
 const cases = [
+  ["1+2", "3"],
+  ["2+4=", "6"],
+  ["2 + 4 =", "6"],
   ["2 + 3 * 4", "14"],
   ["(2 + 3) * 4", "20"],
   ["0.1 + 0.2", "0.3"],

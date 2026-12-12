@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import {calculateFreshBandwidthContributorShare,createFreshBandwidthNodeConsent,validateFreshBandwidthRelayUsage} from "../src/core/revenue/freshBandwidthNetwork.mjs";
+const node=createFreshBandwidthNodeConsent({ownerId:"owner-123",nodeId:"node-123",providerId:"relay-partner",regionCode:"UG",monthlyCapBytes:100000,consentVersion:"v1",consentGranted:true,ispSharingPermitted:true,devicePermissionGranted:true});
+assert.equal(node.status,"active");
+assert.equal(validateFreshBandwidthRelayUsage({node,bytes:1000,serviceClass:"managed-cdn",monthlyUsedBytes:500}).status,"measured");
+assert.throws(()=>createFreshBandwidthNodeConsent({ownerId:"owner-123",nodeId:"node-123",providerId:"p",regionCode:"UG",monthlyCapBytes:100,consentVersion:"v1",consentGranted:true,ispSharingPermitted:false,devicePermissionGranted:true}),/ISP-plan/);
+assert.throws(()=>validateFreshBandwidthRelayUsage({node,bytes:100001,serviceClass:"managed-cdn"}),/cap/);
+assert.throws(()=>validateFreshBandwidthRelayUsage({node,bytes:10,serviceClass:"anonymous-residential-proxy"}),/allowlisted/);
+assert.throws(()=>validateFreshBandwidthRelayUsage({node:{...node,status:"disabled"},bytes:10,serviceClass:"managed-cdn"}),/not actively consented/);
+const share=calculateFreshBandwidthContributorShare({grossMinor:10001,contributorBps:5000,platformBps:2000,partnerBps:1000,currency:"UGX"});
+assert.equal(share.balanced,true);assert.equal(share.status,"allocated");assert.equal(share.contributorMinor,5000);assert.equal(share.remainderMinor,2001);
+assert.throws(()=>calculateFreshBandwidthContributorShare({grossMinor:100,contributorBps:5000,platformBps:4000,partnerBps:2000,currency:"UGX"}),/cannot exceed/);
+console.log("Fresh bandwidth network tests: PASS");

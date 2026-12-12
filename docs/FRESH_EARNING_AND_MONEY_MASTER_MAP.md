@@ -168,7 +168,37 @@ These are catalogued integration targets. Region, currency, direction, provider 
 8. Expand payment rails and markets one country/corridor at a time.
 9. Only then add issuer-backed virtual cards and later physical cards.
 
-## 8. Status vocabulary
+## 8. Business-facing commerce foundations
+
+PR #335 now contains domain rules for subscription plans, pending-payment subscriptions, seller commissions, creator earnings, API usage plans, bandwidth/connectivity/storage packages, refunds, payout eligibility, reconciliation and earnings reporting. It also contains an HTTPS-only partner adapter contract for connectivity/data bundles and infrastructure usage. No partner credentials or provider-specific API contract has been configured.
+
+A feature-branch-only migration prepares persistence for approvals, plans, subscriptions, commissions, creator earnings, usage, reconciliation, refunds and payouts. It has not been applied to any database. No live billing, refund, payout or settlement is enabled.
+
+## 9. Revenue engine foundations added in PR #335
+
+The offline revenue engine now provides:
+- Integer-minor-unit bandwidth quotes with included-byte allowances and per-GiB rates.
+- API request overage quotes with included request allowances.
+- Basis-point revenue allocation that proves platform/provider/recipient shares sum to the gross amount.
+- Stable event IDs for idempotent revenue measurement across subscription, commission, premium-tool, advertising, creator, marketplace, business-service, AI-usage and bandwidth streams.
+
+These are quote/measurement primitives only. They do not create customer charges, payment settlements, spendable earnings, or Treasury ledger entries. No default commercial price is assumed. Connectivity/data-bundle partnerships and cloud/API/storage bandwidth allowances remain separate commercial products; each needs real supplier agreements, verified usage metering, published pricing and country-level availability before sale.
+
+## Generic ARA6 action execution boundary
+
+The generic ARA6 server endpoint and commerce API both use a three-step authenticated flow: prepare returns the exact action preview only; approve issues a short-lived signed token after the client explicitly confirms that exact preview; execute verifies the token against authenticated user, tool, action, canonical payload, request ID and task ID, then atomically consumes its durable nonce before a live side-effect handler or commerce mutation. The ToolRegistry final gate independently refuses ordinary execution. The ARA6 agent orchestration path remains fail-closed for untrusted side-effect tasks; no blanket agent autonomy is enabled. This remains feature-branch code: the migration and signing secret are not configured in production, and no provider-backed live side-effect handler has been enabled.
+
+## 9. Revenue state vocabulary
+
+- **Quoted**: calculated price only; no usage or payment evidence.
+- **Measured**: verified quantity of usage; amount may remain unrated.
+- **Earned**: payable amount accrued after a customer transaction, but not yet paid to the seller/creator.
+- **Paid**: provider confirms payment to the recipient, with provider payout reference and paid timestamp.
+- **Settled**: settlement/reconciliation confirms final funds movement.
+
+Only provider-confirmed paid or settled entries count toward verified business income. Allocation calculations never imply payment. Bandwidth relay usage requires an active verified connectivity/bandwidth partner connection.
+
+## 10. Status vocabulary
 
 Use these labels in future project tracking:
 - **Implemented**: code exists and its tests pass.
@@ -179,3 +209,38 @@ Use these labels in future project tracking:
 - **Blocked**: dependent on credentials, provider, legal approval, model readiness, or another prerequisite.
 
 Never convert a planned or sandbox feature into a live earning claim.
+
+
+## 9. FA-R10 feature-branch implementation status (review only)
+
+The following implementation is being developed on the feat/fresh-ai-native-system-awareness-v1 feature branch. Code in this section is not proof of a live payment service or a production database migration.
+
+### Security and trust boundaries
+- Sensitive ARA6 actions use server-created previews, a canonical payload digest, short-lived signed approval tokens, and a durable one-time nonce.
+- Nonce consumption is bound in the database to the authenticated user, tool ID, action name, payload digest, request ID, task ID, and exact expiry. The database consumes the matching nonce atomically.
+- Eligible side-effect tools are checked against their current registry policy before execution. A caller-supplied approved=true flag is not an approval record.
+- Retrieved evidence, conversation context, memory records, prompt context, and agent hand-offs are marked or enveloped as untrusted. Memory writes are marked untrusted and are not promoted to trusted instructions by storage.
+- These controls reduce risk at the covered boundaries; they do not prove that every external provider, legacy route, or future tool is protected. New side-effect tools must be registered behind the same approval boundary and tested for bypasses.
+
+### Commercial capabilities in the feature branch
+- Subscription plan creation, publication, subscription creation, cancellation, and payment-gated activation.
+- Marketplace commission allocation with platform fee and seller net recorded separately.
+- Creator earning recognition, payout state transitions, and payout reporting.
+- API usage plans and bandwidth packages, including cloud/API/storage/connectivity usage measurement.
+- Metered usage rating and invoice creation against an active paid plan. Included allowances persist across incremental invoices in the same usage period.
+- Partner adapters for data-bundle quotes, provisioning, usage reads, reconciliation, and refund requests. Adapters require documented provider endpoint mappings and credentials; no carrier is assumed to be connected.
+- Payment adapters for checkout, subscription cancellation, refunds, payouts, payment lookup, and reconciliation.
+- Provider-signed payment events advance invoices and linked usage from paid to settled. Usage cannot be marked paid through an unlinked usage-only event.
+- Refund and payout settlement use provider references and exact amount/currency matching.
+- Payout eligibility is calculated atomically against earned balances, existing reservations, reviewed identity/compliance status, and the configured minimum. A request is not a payout.
+- Payout requests distinguish submitted, paid, and settled states. Provider settlement is replay-safe; held requests await review but do not reserve available balances. Payout history exposes provider references and settlement timestamps.
+- Earnings reporting separates quoted, measured, invoiced, paid, settled, and refunded amounts, keeps currencies separate, paginates ledger reads, and reports when a configured read cap makes a report incomplete.
+- A mobile-responsive Fresh Business dashboard is registered at `/business`, with separate revenue-stream summaries for seller commissions, creator earnings, and bandwidth contributors; plans and subscriptions; partner connection requests; data-bundle quote and usage reads; approved provisioning, reconciliation and partner refunds; seller invoices; usage invoicing; refund requests; payout eligibility and payout history. All side-effect forms use the commerce preview/approve/execute route or the generic ARA6 action-approval route. Read-only partner outputs are labelled untrusted and quote-only.
+
+### Live-operation gates
+- The feature-branch migration has not been applied to production. No production database was changed as part of this work.
+- Payment and connectivity providers still require real merchant/partner agreements, provider-specific credentials, webhook secrets, account onboarding, and verified endpoint mappings.
+- The payout-verification table is service-role-only. Identity and compliance flags must be populated by a trusted review or verification process with source and review timestamp; users cannot self-approve.
+- No real checkout, carrier bundle, refund, or payout should be executed until provider onboarding, compliance, reconciliation, and explicit action approval are in place.
+- A provider quote is not a charge; measured usage is not an invoice; an issued invoice is not payment; a paid invoice is not settlement. Only verified paid invoices and verified settled cash are actual business-income evidence. Refunds and reversals reduce the corresponding net amount.
+- Treasury remains the authoritative wallet/ledger boundary. The commerce records must be reconciled into Treasury before any amount is described as spendable wallet balance.

@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";
+import {createFreshPaymentProviderAdapter,createFreshPaymentProviderRegistry} from "../src/core/revenue/freshPaymentAdapters.mjs";
+const endpoints={createCheckout:{path:"/v2/checkout",method:"POST"},cancelSubscription:{path:"/v2/subscriptions/cancel",method:"POST"},createRefund:{path:"/v2/refunds",method:"POST"},createPayout:{path:"/v2/payouts",method:"POST"},fetchPayment:{path:"/v2/payments",method:"GET"},reconcile:{path:"/v2/reconcile",method:"POST"}};
+assert.throws(()=>createFreshPaymentProviderAdapter({id:"p",baseUrl:"http://provider.example",token:"1234567890123456",endpoints,verifyWebhookSignature:()=>true}),/HTTPS/);
+assert.throws(()=>createFreshPaymentProviderAdapter({id:"p",baseUrl:"https://provider.example",token:"1234567890123456",endpoints}),/signature verification/);
+const calls=[],adapter=createFreshPaymentProviderAdapter({id:"test-pay",baseUrl:"https://provider.example",token:"1234567890123456",endpoints,verifyWebhookSignature:({signature})=>signature==="verified",fetchImpl:async(url,init)=>{calls.push({url:String(url),init});return{ok:true,json:async()=>({ok:true})};}});
+assert.equal((await adapter.createCheckout({amount:10})).ok,true);assert.equal(calls[0].url,"https://provider.example/v2/checkout");
+assert.equal(await adapter.verifyWebhook({signature:"verified"}),true);
+const registry=createFreshPaymentProviderRegistry();registry.register(adapter);assert.equal(registry.get("test-pay"),adapter);
+console.log("Fresh payment provider adapter tests: PASS");

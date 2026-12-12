@@ -32,6 +32,9 @@ export class FreshMemoryFabric implements FreshMemoryStore {
   async remember(record: FreshMemoryRecord): Promise<void> {
     this.records.set(record.id, {
       ...record,
+      trust: "untrusted",
+      trustStage: "memory-write",
+      trustSource: record.source ?? "fresh-ai",
       provenance: {
         source: record.source ?? "fresh-ai",
         capturedAt: record.createdAt,

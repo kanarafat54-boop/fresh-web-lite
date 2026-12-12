@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+import { allocateFreshRevenue, createFreshRevenueMeasurement, quoteFreshApiUsage, quoteFreshBandwidthUsage } from "../src/core/revenue/freshRevenueEngine.mjs";
+const bandwidth = quoteFreshBandwidthUsage({ bytes: 3 * 1024 ** 3, includedBytes: 1024 ** 3, priceMinorPerGiB: 500, currency: "UGX" });
+assert.equal(bandwidth.billableBytes, 2 * 1024 ** 3); assert.equal(bandwidth.amountMinor, 1000); assert.equal(bandwidth.status, "quote_only");
+assert.equal(quoteFreshBandwidthUsage({ bytes: 1, priceMinorPerGiB: 500, currency: "UGX" }).amountMinor, 1);
+assert.equal(quoteFreshApiUsage({ requests: 800, includedRequests: 1000, priceMinorPer1000Requests: 250, currency: "USD" }).amountMinor, 0);
+assert.equal(quoteFreshApiUsage({ requests: 2500, includedRequests: 500, priceMinorPer1000Requests: 100, currency: "USD" }).amountMinor, 200);
+const split = allocateFreshRevenue({ grossMinor: 10001, platformFeeBps: 1000, providerShareBps: 1500 });
+assert.equal(split.balanced, true); assert.equal(split.platformFeeMinor + split.providerShareMinor + split.recipientShareMinor, 10001);
+assert.throws(() => allocateFreshRevenue({ grossMinor: 100, platformFeeBps: 7000, providerShareBps: 4000 }), /cannot exceed/i);
+assert.throws(() => quoteFreshBandwidthUsage({ bytes: -1, priceMinorPerGiB: 5, currency: "UGX" }), /safe integer/i);
+assert.throws(() => quoteFreshApiUsage({ requests: 10, priceMinorPer1000Requests: 2, currency: "ugx" }), /uppercase/i);
+const measurement = createFreshRevenueMeasurement({ eventId: "usage-2026-0001", stream: "bandwidth_cloud_api_storage", sourceId: "meter-test-01", amountMinor: 1000, currency: "UGX", occurredAt: "2026-12-09T10:00:00Z" });
+assert.equal(measurement.recognition, "measured_not_settled"); assert.equal(measurement.ledgerPosting, "not_performed"); assert.equal(measurement.spendable, false);
+assert.throws(() => createFreshRevenueMeasurement({ eventId: "", stream: "subscription", sourceId: "x", amountMinor: 1, currency: "USD", occurredAt: "2026-12-09" }), /idempotency/i);
+console.log("Fresh revenue and bandwidth metering tests: PASS");

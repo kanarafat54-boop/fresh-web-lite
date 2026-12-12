@@ -77,6 +77,16 @@ assert(seen.length === 1 && seen[0].allowed === false && seen[0].code === "tool-
 const last = recentAgentAudit(2);
 assert(last.length === 2 && last[1].toolId === "search", "in-memory audit trail keeps decisions");
 
+// Positive autonomy supports Fresh Tech/Fresh Web Lite without hiding defects or bypassing safeguards.
+const architecture = read("src/core/fresh-ai/FreshAIArchitecture.ts");
+const askRoute = read("api/ai/ask.ts");
+assert(architecture.includes("missionAlignedPositiveAutonomy:true"), "positive mission alignment must be enabled");
+assert(architecture.includes("constructiveCriticismRequired:true"), "honest constructive criticism must remain required");
+assert(architecture.includes("intentionalSabotageForbidden:true"), "intentional sabotage must be forbidden");
+assert(askRoute.includes("constructive, positive steward of Fresh Tech and Fresh Web Lite"), "runtime prompt must direct Fresh AI toward the mission");
+assert(askRoute.includes("Honest criticism is constructive"), "positivity must not suppress real defects");
+assert(askRoute.includes("approval gates for consequential actions"), "mission alignment must preserve consequential-action approval gates");
+
 // Runtime enforces the gate and keeps the TRUEMODE strings other tests rely on.
 const runtime = read("src/core/ara6/agents/agentRuntime.ts");
 assert(runtime.includes("authorizeAgentAction("), "agentRuntime must call authorizeAgentAction");

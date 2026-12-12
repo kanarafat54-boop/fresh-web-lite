@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import {createFreshPartnerAdapter,createFreshPartnerRegistry} from "../src/core/revenue/freshPartnerAdapters.mjs";
+import {readFile} from "node:fs/promises";
+const endpoints={quoteDataBundle:{path:"/documented/bundles/quote",method:"POST"},provisionDataBundle:{path:"/documented/bundles/provision",method:"POST"},readUsage:{path:"/documented/usage",method:"GET"},reconcile:{path:"/documented/settlements",method:"POST"},requestRefund:{path:"/documented/refunds",method:"POST"}};
+assert.throws(()=>createFreshPartnerAdapter({id:"p",baseUrl:"http://example.com",token:"0123456789012345",endpoints}),/HTTPS/);
+assert.throws(()=>createFreshPartnerAdapter({id:"p",baseUrl:"https://example.com",token:"0123456789012345"}),/endpoint mappings/);
+assert.throws(()=>createFreshPartnerAdapter({id:"p",baseUrl:"https://example.com",token:"0123456789012345",endpoints:{...endpoints,provisionDataBundle:{path:"/bad",method:"GET"}}}),/must use POST/);
+const calls=[],a=createFreshPartnerAdapter({id:"demo",baseUrl:"https://partner.example/",token:"0123456789012345",authHeaderName:"x-api-key",authScheme:"",endpoints,fetchImpl:async(url,init)=>{calls.push({url:String(url),init});return{ok:true,json:async()=>({status:"quoted"})};}});
+assert.equal((await a.quoteDataBundle({country:"UG"})).status,"quoted");assert.equal(calls[0].url,"https://partner.example/documented/bundles/quote");assert.equal(calls[0].init.headers["x-api-key"],"0123456789012345");
+await a.readUsage({subscriber:"abc"});assert.equal(calls[1].url,"https://partner.example/documented/usage?subscriber=abc");assert.equal(calls[1].init.body,undefined);
+const controller=new AbortController();await a.provisionDataBundle({idempotencyKey:"partner-request-01"},{signal:controller.signal});assert.equal(calls[2].init.headers["idempotency-key"],"partner-request-01");assert.equal(calls[2].init.signal,controller.signal);
+const route=await readFile(new URL("../src/server/routes/commerce/partner.ts",import.meta.url),"utf8");assert.match(route,/fresh_partner_connections/);assert.match(route,/status","active"/);assert.match(route,/consume_fresh_action_approval_nonce/);
+const r=createFreshPartnerRegistry();r.register(a);assert.equal(r.get("demo"),a);assert.deepEqual(r.list(),["demo"]);console.log("Fresh partner adapter tests: PASS");
