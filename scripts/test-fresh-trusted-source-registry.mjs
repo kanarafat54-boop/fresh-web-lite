@@ -49,6 +49,14 @@ assert.equal(separateClaims.eligible, false, "a claim with only contradictory ev
 assert.equal(separateClaims.contradictionDetected, false, "different claims must not be conflated as a contradiction");
 assert.ok(separateClaims.reasons.includes("claim-lacks-supporting-evidence"));
 
+// Independent sources cannot be pooled across unrelated claims.
+const pooledClaims = evaluateEvidence([
+  { ...evidence[0], stance: "supports", claimKey: "claim-one" },
+  { ...evidence[1], stance: "supports", claimKey: "claim-two" },
+], populated, { now });
+assert.equal(pooledClaims.eligible, false, "each claim must meet its own independent-source threshold");
+assert.ok(pooledClaims.reasons.includes("claim-independent-source-groups-insufficient"));
+
 const sameOwner = { ...populated, sources: populated.sources.map((source) => ({ ...source, independenceGroup: "same-owner" })) };
 const dependent = evaluateEvidence(evidence, sameOwner, { now });
 const normalizedSameOwner = {
