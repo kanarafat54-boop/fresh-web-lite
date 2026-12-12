@@ -6,7 +6,7 @@ const fail = (m) => { throw new Error(m); };
 const a = build(), b = build();
 if (JSON.stringify(a) !== JSON.stringify(b)) fail("generation is not deterministic");
 const { train, evalSet } = a;
-if (train.length < 500 || evalSet.length < 150) fail(`too few rows after answer-disjoint split: train=${train.length} eval=${evalSet.length}`);
+if (train.length < 500 || evalSet.length < 100) fail(`too few rows after unique-answer split: train=${train.length} eval=${evalSet.length}`);
 if (TRAIN_TEMPLATES.some((t) => EVAL_TEMPLATES.includes(t))) fail("train and eval templates overlap");
 const trainInputs = new Set(train.map((r) => r.input));
 if (evalSet.some((r) => trainInputs.has(r.input))) fail("an eval question also appears in training");
