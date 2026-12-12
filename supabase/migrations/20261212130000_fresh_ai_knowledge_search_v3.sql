@@ -56,7 +56,7 @@ as $$
       + case when s.exact_part_suffix then 3.0 else 0 end
     )::real as rank
   from scored s
-  order by rank desc, s.title
+  order by s.exact_document_title desc, s.exact_section_title desc, s.exact_part_suffix desc, rank desc, s.title
   limit least(greatest(coalesce(p_limit, 4), 1), 10);
 $$;
 
