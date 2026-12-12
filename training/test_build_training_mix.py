@@ -10,8 +10,16 @@ REG = {"hf-oasst1": {"status": "eligible", "trainingPermission": "verified", "de
                      "evidenceRef": "x", "license": "Apache-2.0"}}
 
 
-def row(i, target=None):
-    return {"id": f"r{i}", "input": f"question {i}", "target": target or f"unique answer {i} with sufficient words",
+def row(i, *values):
+    if len(values) == 0:
+        input_text, target = f"question {i}", f"unique answer {i} with sufficient words"
+    elif len(values) == 1:
+        input_text, target = f"question {i}", values[0]
+    elif len(values) == 2:
+        input_text, target = values
+    else:
+        raise TypeError("row() accepts an id, optional target, or input and target")
+    return {"id": f"r{i}", "input": input_text, "target": target,
             "metadata": {"authorizationId": "hf-oasst1", "license": "Apache-2.0", "sourceType": "hf-public-dataset"}}
 
 
@@ -80,7 +88,7 @@ class MixTest(unittest.TestCase):
         rows[2]["metadata"].update({"sourceGroupId": "group-b", "sourceDocumentId": "document-b"})
         with gzip.open(self.tmp / "lineage.jsonl.gz", "wt", encoding="utf-8") as fh:
             for item in rows:
-                fh.write(json.dumps(item) + "\\n")
+                fh.write(json.dumps(item) + "\n")
         recipe = {"seed": 11, "validationFraction": 0.5, "sources": [{"id": "lineage", "path": "lineage.jsonl.gz"}]}
         train, validation, _report = mix.build(recipe, self.tmp, REG)
         placements = {item["id"]: "train" for item in train}
