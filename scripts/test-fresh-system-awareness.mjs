@@ -127,6 +127,7 @@ const artifactRouteIndex = askSource.indexOf("const nativeArtifact =");
 assert.ok(diagnosticRouteIndex >= 0 && artifactRouteIndex > diagnosticRouteIndex, "diagnostic routing must run before native artifact generation");
 assert.ok(askSource.includes("let diagnosticUid: string | null = null"), "diagnostic conversation persistence must use the authenticated user identity");
 assert.ok(askSource.includes("Do not discard the diagnostic if the conversation ledger is temporarily unavailable"), "optional persistence failures must not discard the runtime report");
+assert.ok(askSource.includes("conversationId = (await conversationLedger(diagnosticUid") && askSource.includes(")) ?? null;"), "optional conversation IDs must be normalized for strict TypeScript");
 const clockBranchIndex = askSource.indexOf("if (nativeTimeAnswer) {");
 const clockLedgerIndex = askSource.indexOf("await conversationLedger(uid, b.conversationId, route, workspaceContext, model, goal, requestId, [], nativeTimeAnswer)", clockBranchIndex);
 assert.ok(clockBranchIndex >= 0 && clockLedgerIndex > clockBranchIndex, "clock answers must be persisted before their early return");
