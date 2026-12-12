@@ -51,7 +51,7 @@ function deduplicateSources(sources: ResearchEvidence[]): ResearchEvidence[] {
   for (const source of sources) {
     const url = canonicalUrl(source.url);
     if (!url) continue;
-    const normalized = { ...source, url: source.url.trim() };
+    const normalized = { ...source, url };
     const existing = byCanonicalUrl.get(url);
     if (!existing) {
       byCanonicalUrl.set(url, normalized);
