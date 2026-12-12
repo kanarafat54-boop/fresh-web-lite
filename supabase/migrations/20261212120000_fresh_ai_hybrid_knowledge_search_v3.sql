@@ -17,20 +17,53 @@ language sql
 stable
 set search_path = ''
 as $$
-  with q as (
+  with raw as (
+    select distinct w
+    from regexp_split_to_table(lower(coalesce(p_query, '')), '[^[:alnum:]]+') as w
+    where length(w) > 1
+      and w not in ('fresh','lite','web','tell','show','about','please')
+  ),
+  english_terms as (
+    select w, to_tsquery('english', quote_literal(w)) as tq
+    from raw
+    where to_tsvector('english', w) <> ''::tsvector
+  ),
+  simple_terms as (
+    select w, to_tsquery('simple', quote_literal(w)) as tq
+    from raw
+    where w not in (
+      'a','an','and','are','as','at','be','been','being','but','by','can','could',
+      'did','do','does','for','from','had','has','have','he','her','his','how',
+      'i','if','in','into','is','it','its','may','might','more','most','of','on',
+      'or','our','she','should','so','than','that','the','their','them','then',
+      'there','these','they','this','those','to','was','we','were','what','when',
+      'where','which','who','why','will','with','would','you','your',
+      'na','ya','kwa','wa','la','za','ni','mu','ku','nga','era','nti'
+    )
+  ),
+  english_q as (
     select
-      websearch_to_tsquery('english', coalesce(p_query, '')) as english_query,
-      websearch_to_tsquery('simple', coalesce(p_query, '')) as simple_query
+      (select to_tsquery('english', string_agg(quote_literal(w), ' | ')) from english_terms) as tq,
+      (select count(*)::real from english_terms) as n
+  ),
+  simple_q as (
+    select
+      (select to_tsquery('simple', string_agg(quote_literal(w), ' | ')) from simple_terms) as tq,
+      (select count(*)::real from simple_terms) as n
   ),
   english_scored as (
     select k.id, k.title,
-      ts_rank_cd(k.search_tsv, q.english_query, 1 | 4) as relevance
+      (ts_rank_cd(k.search_tsv, q.tq, 1 | 4) * 2
+        + (select count(*)::real from english_terms t where k.search_tsv @@ t.tq) / greatest(q.n, 1)
+        + (select count(*)::real from english_terms t where to_tsvector('english', k.title) @@ t.tq) / greatest(q.n, 1) * 0.75
+        + case when position(lower(k.title) in lower(coalesce(p_query, ''))) > 0 then 0.5 else 0 end
+      ) as relevance
     from public.fresh_ai_knowledge k
-    cross join q
-    where numnode(q.english_query) > 0
+    cross join english_q q
+    where q.tq is not null
       and k.project_id = 'fresh-web-lite-platform'
       and k.user_id is null
-      and k.search_tsv @@ q.english_query
+      and k.search_tsv @@ q.tq
   ),
   english_ranked as (
     select id, row_number() over (order by relevance desc, title, id) as rank_pos
@@ -40,13 +73,17 @@ as $$
   ),
   simple_scored as (
     select k.id, k.title,
-      ts_rank_cd(k.search_simple, q.simple_query, 1 | 4) as relevance
+      (ts_rank_cd(k.search_simple, q.tq, 1 | 4) * 2
+        + (select count(*)::real from simple_terms t where k.search_simple @@ t.tq) / greatest(q.n, 1)
+        + (select count(*)::real from simple_terms t where to_tsvector('simple', k.title) @@ t.tq) / greatest(q.n, 1) * 0.75
+        + case when position(lower(k.title) in lower(coalesce(p_query, ''))) > 0 then 0.5 else 0 end
+      ) as relevance
     from public.fresh_ai_knowledge k
-    cross join q
-    where numnode(q.simple_query) > 0
+    cross join simple_q q
+    where q.tq is not null
       and k.project_id = 'fresh-web-lite-platform'
       and k.user_id is null
-      and k.search_simple @@ q.simple_query
+      and k.search_simple @@ q.tq
   ),
   simple_ranked as (
     select id, row_number() over (order by relevance desc, title, id) as rank_pos
