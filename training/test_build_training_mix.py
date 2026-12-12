@@ -93,8 +93,8 @@ class MixTest(unittest.TestCase):
         train, validation, _report = mix.build(recipe, self.tmp, REG)
         placements = {item["id"]: "train" for item in train}
         placements.update({item["id"]: "validation" for item in validation})
-        self.assertEqual(placements["lineage-a"], placements["lineage-b"])
-        self.assertEqual(placements["lineage-b"], placements["lineage-c"], "transitive source identifiers must remain in one split")
+        self.assertEqual(placements["rlineage-a"], placements["rlineage-b"])
+        self.assertEqual(placements["rlineage-b"], placements["rlineage-c"], "transitive source identifiers must remain in one split")
 
     def test_near_duplicate_prompts_do_not_leak_across_training_splits(self):
         first = (
