@@ -54,7 +54,11 @@ const unstable = structuredClone(calibration);
 unstable.cases[0].repeatWinners[2] = "B";
 assert.equal(evaluateFreshJudgeCalibration(unstable).status, "fixture-calibration-failed");
 
-const tooSmall = { ...calibration, cases: calibration.cases.slice(0, 10) };
+const tooSmallCases = calibration.cases.slice(0, 10);
+const tooSmallHash = createHash("sha256")
+  .update(JSON.stringify(tooSmallCases.map(item => ({ id: item.id, humanWinner: item.humanWinner })).sort((left, right) => left.id < right.id ? -1 : left.id > right.id ? 1 : 0)), "utf8")
+  .digest("hex");
+const tooSmall = { ...calibration, cases: tooSmallCases, humanLabelSetHash: tooSmallHash };
 assert.equal(evaluateFreshJudgeCalibration(tooSmall).status, "insufficient-samples");
 
 const unreviewed = structuredClone(calibration);
