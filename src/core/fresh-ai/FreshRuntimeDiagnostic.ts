@@ -79,7 +79,7 @@ export function formatFreshRuntimeDiagnostic(snapshot: unknown): string {
     "- Encrypted-vault unlock state, key lifecycle and at-rest E2EE verification are not exposed by this server status response; those properties remain unverified here.",
     "",
     "### 5. Retrieval, research and source verification",
-    `- Research endpoint configured: ${yesNo(research.endpointConfigured)}; platform knowledge rows: ${typeof knowledge.platformRows === "number" ? knowledge.platformRows : "not available"}; training examples: ${typeof knowledge.trainingExamples === "number" ? knowledge.trainingExamples : "not available"}.`,
+    `- External research endpoint configured: ${yesNo(research.externalEndpointConfigured)}; internal fallback route: ${text(research.internalFallbackRoute)} (declared=${yesNo(research.internalFallbackDeclared)}, health not probed); platform knowledge rows: ${typeof knowledge.platformRows === "number" ? knowledge.platformRows : "not available"}; training examples: ${typeof knowledge.trainingExamples === "number" ? knowledge.trainingExamples : "not available"}.`,
     "- Implementation evidence: api/ai/ask.ts, FreshAIIntelligenceGateway.ts and FreshAnswerGrounding.mjs.",
     "- The request path filters retrieved source URLs to HTTP(S) and records claim/source alignment. Source alignment is not independent proof of factual correctness.",
     "",
