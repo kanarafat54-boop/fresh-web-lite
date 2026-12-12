@@ -148,6 +148,8 @@ jobs:
         run: npm run test:fresh-agent-roles
       - name: Fresh AI knowledge grounding
         run: npm run test:fresh-ai-knowledge-grounding
+      - name: Fresh AI hybrid platform knowledge retrieval
+        run: npm run test:fresh-platform-knowledge
       - name: Fresh offline retrieval benchmark contract
         run: npm run test:fresh-retrieval-benchmark
       - name: Fresh offline retrieval baseline metrics
