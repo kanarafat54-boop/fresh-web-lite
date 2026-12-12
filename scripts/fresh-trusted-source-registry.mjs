@@ -73,18 +73,26 @@ export function evaluateEvidence(evidence, registry, { now = Date.now(), claimKe
   }
   const groups = new Set(matched.map((item) => item.independenceGroup));
   if (groups.size < registry.policy.minimumIndependentSourceGroups) reasons.push("independent-source-groups-insufficient");
-  // Evidence must explicitly state its stance. A claim supported only by
-  // contradictory sources (or with no stance) is never eligible.
-  const stancesByClaim = new Map();
+  // Each claim must independently meet the corroboration threshold. Two
+  // unrelated one-source claims must not pool publishers to pass one batch.
+  const evidenceByClaim = new Map();
   for (const item of matched) {
-    if (!["supports", "contradicts"].includes(item.stance)) {
-      reasons.push("evidence-stance-missing-or-invalid");
-      continue;
-    }
-    if (!stancesByClaim.has(item.claimKey)) stancesByClaim.set(item.claimKey, new Set());
-    stancesByClaim.get(item.claimKey).add(item.stance);
+    if (!evidenceByClaim.has(item.claimKey)) evidenceByClaim.set(item.claimKey, []);
+    evidenceByClaim.get(item.claimKey).push(item);
   }
-  for (const stances of stancesByClaim.values()) {
+  for (const claimEvidence of evidenceByClaim.values()) {
+    const claimGroups = new Set(claimEvidence.map((item) => item.independenceGroup));
+    if (claimGroups.size < registry.policy.minimumIndependentSourceGroups) {
+      reasons.push("claim-independent-source-groups-insufficient");
+    }
+    const stances = new Set();
+    for (const item of claimEvidence) {
+      if (!["supports", "contradicts"].includes(item.stance)) {
+        reasons.push("evidence-stance-missing-or-invalid");
+        continue;
+      }
+      stances.add(item.stance);
+    }
     if (!stances.has("supports")) reasons.push("claim-lacks-supporting-evidence");
     if (stances.has("supports") && stances.has("contradicts")) reasons.push("material-contradiction-detected");
   }
