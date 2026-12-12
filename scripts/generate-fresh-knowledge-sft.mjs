@@ -46,7 +46,7 @@ const sourceBucket = (source) => {
   }
   return (hash >>> 0) / 0xffffffff;
 };
-const isHeldOutSource = (source) => sourceBucket(source) < 0.5;
+const isHeldOutSource = (source) => sourceBucket(source) < 0.6;
 
 function parseTitle(title) {
   // "Doc: STEM — Heading (part i/n)"
