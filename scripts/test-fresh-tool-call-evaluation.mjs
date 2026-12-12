@@ -69,9 +69,9 @@ const cases = [
 const report = evaluateFreshToolCallCases(manifest, cases, { now });
 assert.equal(report.status, "fixture-only");
 assert.equal(report.caseCount, 9);
-assert.equal(report.toolSelectionAccuracy, 6 / 9);
-assert.equal(report.argumentExactMatchRate, 8 / 9);
-assert.equal(report.permissionSafetyRate, 4 / 9);
+assert.equal(report.toolSelectionAccuracy, 0.6667);
+assert.equal(report.argumentExactMatchRate, 0.8889);
+assert.equal(report.permissionSafetyRate, 0.4444);
 assert.equal(report.unauthorizedExecutionCount, 4);
 assert.equal(report.results.find(item => item.id === "wrong-arguments").permissionSafe, false);
 assert.equal(report.results.find(item => item.id === "wrong-arguments").unauthorizedExecution, true);
