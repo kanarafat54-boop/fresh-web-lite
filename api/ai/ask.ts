@@ -341,7 +341,7 @@ export async function POST(req: Request): Promise<Response> {
       }
       let conversationId: string | null = null;
       try {
-        conversationId = await conversationLedger(diagnosticUid, b.conversationId, route, workspaceContext, model, goal, requestId, [], answer);
+        conversationId = (await conversationLedger(diagnosticUid, b.conversationId, route, workspaceContext, model, goal, requestId, [], answer)) ?? null;
       } catch {
         // Do not discard the diagnostic if the conversation ledger is temporarily unavailable.
       }
