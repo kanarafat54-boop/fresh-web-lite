@@ -39,8 +39,8 @@ as $$
       (select count(*) from terms t where to_tsvector('english', c.title) @@ t.tq)::real / greatest(c.n, 1) as tcover,
       (select count(*) from terms t where to_tsvector('english', coalesce(c.document_title, '')) @@ t.tq)::real / greatest(c.n, 1) as doccover,
       (select count(*) from terms t where to_tsvector('english', coalesce(c.section_title, '')) @@ t.tq)::real / greatest(c.n, 1) as sectioncover,
-      (position(lower(coalesce(c.document_title, '')) in lower(coalesce(p_query, ''))) > 0) as exact_document_title,
-      (position(lower(coalesce(c.section_title, '')) in lower(coalesce(p_query, ''))) > 0) as exact_section_title
+      (c.document_title is not null and position(lower(c.document_title) in lower(coalesce(p_query, ''))) > 0) as exact_document_title,
+      (c.section_title is not null and position(lower(c.section_title) in lower(coalesce(p_query, ''))) > 0) as exact_section_title
     from cand c
   )
   select s.id, s.title, s.content, s.source, s.confidence,
