@@ -18,7 +18,7 @@ if (!engines.includes("Fresh Native 3D Geometry Engine") || !engines.includes("G
 if (!ask.includes("platformKnowledge") || !ask.includes("generateFreshAIImage")) fail("ask endpoint lost platform retrieval or image generation");
 if (!ask.includes("No external AI model API was required")) fail("native artifact reply lost its independence statement");
 if (!stream.includes("retrieveFreshPlatformKnowledge(service(), x)")) fail("stream endpoint does not retrieve platform knowledge");
-if (!knowledge.includes("search_fresh_platform_knowledge") || !knowledge.includes("simple word matching")) fail("shared knowledge retrieval or its fallback is missing");
+if (!knowledge.includes("search_fresh_platform_knowledge_hybrid") || !knowledge.includes("rankFreshEvidence")) fail("shared hybrid knowledge retrieval or its Unicode-aware BM25 fallback is missing");
 if (!feedback.includes("fresh_ai_preference_pairs") || !feedback.includes("safety_checked: false")) fail("feedback API does not quarantine shared corrections");
 if (!feedback.includes("body.share === true")) fail("feedback API stores corrections without explicit consent");
 if (!ui.includes("Nothing is shared unless you press OK")) fail("UI does not ask for consent before sharing a correction");
