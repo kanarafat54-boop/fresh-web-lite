@@ -105,6 +105,7 @@
     "test:fresh-research-rate-limit": "node scripts/test-fresh-research-rate-limit.mjs",
     "test:fresh-ai-conversation-awareness": "node scripts/verify-fresh-ai-conversation-awareness.mjs",
     "test:fresh-ai-knowledge-grounding": "node scripts/verify-fresh-ai-knowledge-grounding.mjs",
+    "test:fresh-platform-knowledge": "node --experimental-strip-types --import ./scripts/register-js-to-ts.mjs scripts/test-fresh-platform-knowledge.mjs",
     "test:fresh-ai-answer-grounding": "node scripts/verify-fresh-ai-answer-grounding.mjs",
     "prepare:fresh-learning-candidates": "node scripts/prepare-fresh-learning-candidates.mjs",
     "test:fresh-learning-candidates": "node scripts/test-fresh-learning-candidates.mjs",
