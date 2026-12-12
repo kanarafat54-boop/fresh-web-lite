@@ -8,6 +8,7 @@ import {
 } from "../src/core/fresh-ai/FreshSystemAwareness.ts";
 import { detectFreshNativeDimension } from "../src/core/fresh-ai/FreshNativeDimensionalEngines.ts";
 import { formatFreshRuntimeDiagnostic, isFreshRuntimeDiagnosticRequest } from "../src/core/fresh-ai/FreshRuntimeDiagnostic.ts";
+import { understandFreshGoal } from "../src/core/fresh-ai/FreshGoalUnderstanding.ts";
 
 assert.equal(classifyFreshTemporalIntent("What is happening today?"), "current");
 assert.equal(classifyFreshTemporalIntent("What happened yesterday?"), "historical");
@@ -59,6 +60,11 @@ assert.equal(isFreshRuntimeDiagnosticRequest(exactDiagnosticRequest), true);
 assert.equal(isFreshRuntimeDiagnosticRequest("Create a runtime diagnostic report"), true);
 assert.equal(isFreshRuntimeDiagnosticRequest("Create a self-diagnostic report about the connected model"), true, "generic model wording must not suppress a requested diagnostic");
 assert.equal(isFreshRuntimeDiagnosticRequest("Create a 3D self-diagnostic dashboard"), false, "creative artifact requests must not be stolen by diagnostic routing");
+assert.equal(isFreshRuntimeDiagnosticRequest("Produce a technical diagnostic of your actual running Fresh AI environment."), true, "plain-language technical diagnostic requests must route to the runtime report");
+assert.equal(understandFreshGoal("Develop an evidence-driven research roadmap for Fresh AI to investigate capabilities beyond current state-of-the-art AI systems.").intent, "plan", "a requested roadmap is a planning artifact even when it mentions evidence and research");
+assert.equal(understandFreshGoal("Design an autonomous engineering agent for Fresh Tech. Include evidence-based completion reporting and regression tests.").intent, "design", "engineering-agent design must not be misrouted into external research");
+assert.equal(understandFreshGoal("Critically evaluate your own current capabilities using actual available evidence.").intent, "analyze", "self-evaluation must remain an analysis task");
+
 assert.equal(isFreshRuntimeDiagnosticRequest("Generate an image that says self-diagnostic"), false);
 assert.equal(detectFreshNativeDimension(exactDiagnosticRequest), undefined, "self-diagnostic wording must not select a native dimensional artifact");
 assert.equal(detectFreshNativeDimension("Create a 3D model of a sphere"), 3, "explicit 3D creation must remain supported");
@@ -127,6 +133,9 @@ const artifactRouteIndex = askSource.indexOf("const nativeArtifact =");
 assert.ok(diagnosticRouteIndex >= 0 && artifactRouteIndex > diagnosticRouteIndex, "diagnostic routing must run before native artifact generation");
 assert.ok(askSource.includes("let diagnosticUid: string | null = null"), "diagnostic conversation persistence must use the authenticated user identity");
 assert.ok(askSource.includes("Do not discard the diagnostic if the conversation ledger is temporarily unavailable"), "optional persistence failures must not discard the runtime report");
+assert.ok(askSource.includes('r.interpretation.intent === "research"'), "only explicit research intent or external factual questions should require external source URLs");
+assert.ok(!askSource.includes("r.interpretation.needsEvidence) && sourceEvidence.length === 0"), "incidental evidence wording must not suppress design, planning or analysis answers");
+
 assert.ok(askSource.includes("conversationId = (await conversationLedger(diagnosticUid") && askSource.includes(")) ?? null;"), "optional conversation IDs must be normalized for strict TypeScript");
 const clockBranchIndex = askSource.indexOf("if (nativeTimeAnswer) {");
 const clockLedgerIndex = askSource.indexOf("await conversationLedger(uid, b.conversationId, route, workspaceContext, model, goal, requestId, [], nativeTimeAnswer)", clockBranchIndex);
