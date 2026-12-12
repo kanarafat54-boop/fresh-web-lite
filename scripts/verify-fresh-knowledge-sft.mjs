@@ -10,6 +10,11 @@ if (train.length < 500 || evalSet.length < 100) fail(`too few rows after unique-
 if (TRAIN_TEMPLATES.some((t) => EVAL_TEMPLATES.includes(t))) fail("train and eval templates overlap");
 const trainInputs = new Set(train.map((r) => r.input));
 if (evalSet.some((r) => trainInputs.has(r.input))) fail("an eval question also appears in training");
+const trainSources = new Set(train.map((r) => r.metadata?.source).filter((source) => typeof source === "string" && source.trim()));
+const evalSources = new Set(evalSet.map((r) => r.source).filter((source) => typeof source === "string" && source.trim()));
+if (trainSources.size !== train.length / TRAIN_TEMPLATES.length) fail("training source metadata is incomplete or repeated unexpectedly");
+if (evalSources.size !== evalSet.length) fail("evaluation source metadata is missing or duplicated");
+if ([...evalSources].some((source) => trainSources.has(source))) fail("a source document appears in both training and evaluation");
 const trainAnswers = new Set(train.map((r) => normalizeKnowledgeAnswer(r.target)));
 if (evalSet.some((r) => trainAnswers.has(normalizeKnowledgeAnswer(r.reference)))) fail("an evaluation answer also appears in training");
 
