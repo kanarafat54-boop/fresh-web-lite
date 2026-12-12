@@ -19,6 +19,7 @@ import { inferFreshUnified, type FreshUnifiedInferenceResult } from "../../src/c
 import { resolveFreshDeterministicMath } from "../../src/core/fresh-ai/FreshDeterministicMath.js";
 import { analyzeFreshEnglish } from "../../src/core/fresh-ai/FreshNativeEnglish.js";
 import { createFreshSystemAwareness, formatFreshSystemAwareness, resolveFreshSystemTimeAnswer } from "../../src/core/fresh-ai/FreshSystemAwareness.js";
+import { formatFreshRuntimeDiagnostic, isFreshRuntimeDiagnosticRequest } from "../../src/core/fresh-ai/FreshRuntimeDiagnostic.js";
 import { buildFreshBudgetedPrompt } from "../../src/core/fresh-ai/FreshPromptBudget.js";
 import "../../src/core/ara6/agents/defaultAgents.js";
 export const config = { maxDuration: 60 };
@@ -318,6 +319,27 @@ export async function POST(req: Request): Promise<Response> {
     }
     if (deterministicMath?.kind === "error") {
       return json({ requestId, error: deterministicMath.error, answer: deterministicMath.error, intent: "answer", status: "invalid-expression", model: "fresh-deterministic-kernel", truthStatus: "UNRESOLVED", proof: { mode: "DETERMINISTIC_PARSE_ERROR", expression: deterministicMath.expression }, workspace: workspaceContext }, 400);
+    }
+
+    if (!shortsContextCheck && isFreshRuntimeDiagnosticRequest(goal)) {
+      const statusResponse = await handleFreshAIStatus();
+      const runtimeSnapshot = await statusResponse.json() as Record<string, unknown>;
+      const answer = formatFreshRuntimeDiagnostic(runtimeSnapshot);
+      const conversationId = await conversationLedger(uid, b.conversationId, route, workspaceContext, model, goal, requestId, [], answer);
+      return json({
+        requestId,
+        conversationId,
+        answer,
+        intent: "answer",
+        status: "completed",
+        model: "fresh-runtime-diagnostic",
+        provider: "fresh-native",
+        evidence: [],
+        truthStatus: "RUNTIME_CONFIGURATION_SNAPSHOT",
+        verification: { method: "server-status-and-registered-runtime-inventory", verified: true },
+        runtimeDiagnostic: true,
+        workspace: workspaceContext,
+      });
     }
 
     const nativeArtifact = shortsContextCheck ? null : generateFreshNativeDimensionalArtifact(goal);
