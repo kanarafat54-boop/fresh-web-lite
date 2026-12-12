@@ -70,7 +70,11 @@ export async function handleFreshAIStatus(): Promise<Response> {
       endpointConfigured: Boolean(process.env.FRESH_UNIFIED_INFERENCE_URL?.trim()),
       tokenConfigured: Boolean(process.env.FRESH_UNIFIED_INFERENCE_TOKEN?.trim()),
     },
-    research: { endpointConfigured: Boolean(process.env.FRESH_RESEARCH_URL?.trim()) },
+    research: {
+      externalEndpointConfigured: Boolean(process.env.FRESH_RESEARCH_URL?.trim()),
+      internalFallbackRoute: "/api/research/search",
+      internalFallbackDeclared: true,
+    },
     memory: { supabaseClientConfigured: Boolean(c), tableReadiness: "not-probed-by-status" },
     tools,
     engineInventory,
