@@ -63,6 +63,19 @@ def _row_ids(rows: list[dict], split: str) -> tuple[list[str], list[str]]:
     return ids, invalid + [f"{split}: duplicate id {value}" for value in duplicates]
 
 
+def _source_groups(rows: list[dict]) -> tuple[set[str], int]:
+    groups: set[str] = set()
+    missing = 0
+    for row in rows:
+        metadata = row.get("metadata") if isinstance(row.get("metadata"), dict) else {}
+        value = row.get("source") or metadata.get("source") or row.get("source_id") or metadata.get("source_id")
+        if isinstance(value, str) and value.strip():
+            groups.add(value.strip())
+        else:
+            missing += 1
+    return groups, missing
+
+
 def _contamination_flags(rows: list[dict], split: str) -> list[str]:
     flags = []
     keys = {"contaminated", "is_contaminated", "known_contamination", "leakage_detected"}
@@ -113,6 +126,11 @@ def audit_rows(train_rows: list[dict], eval_rows: list[dict], validation_rows: l
     validation_inputs = {norm_input(row) for row in validation_rows} - {""}
     input_overlap = sorted(eval_inputs & (train_inputs | validation_inputs))
     contamination = _contamination_flags(train_rows, "train") + _contamination_flags(eval_rows, "recall-eval") + _contamination_flags(validation_rows, "validation")
+    train_sources, train_source_missing = _source_groups(train_rows)
+    eval_sources, eval_source_missing = _source_groups(eval_rows)
+    validation_sources, validation_source_missing = _source_groups(validation_rows)
+    source_audit_applicable = train_source_missing == 0 and eval_source_missing == 0 and validation_source_missing == 0
+    source_overlap = sorted(eval_sources & (train_sources | validation_sources)) if source_audit_applicable else []
 
     return {
         "schema": "fresh-eval-integrity-audit-v2",
@@ -127,6 +145,10 @@ def audit_rows(train_rows: list[dict], eval_rows: list[dict], validation_rows: l
         "validationAnswerOverlapCount": len(validation_overlap),
         "questionOverlapCount": len(input_overlap),
         "evaluationRecordIdOverlapCount": len(identity_overlap),
+        "sourceGroupAuditApplicable": source_audit_applicable,
+        "sourceGroupOverlapCount": len(source_overlap),
+        "sourceGroupOverlapSamples": source_overlap[:10],
+        "sourceGroupMissingCount": train_source_missing + eval_source_missing + validation_source_missing,
         "invalidRowCount": len(invalid_rows),
         "identityErrorCount": len(identity_errors),
         "contaminationFlagCount": len(contamination),
@@ -138,7 +160,7 @@ def audit_rows(train_rows: list[dict], eval_rows: list[dict], validation_rows: l
         "invalidRowSamples": invalid_rows[:10],
         "identityErrorSamples": identity_errors[:10],
         "contaminationFlagSamples": contamination[:10],
-        "passed": not (overlap or validation_overlap or input_overlap or identity_overlap or invalid_rows or identity_errors or contamination or duplicate_eval_answers),
+        "passed": not (overlap or validation_overlap or input_overlap or identity_overlap or source_overlap or invalid_rows or identity_errors or contamination or duplicate_eval_answers),
     }
 
 
