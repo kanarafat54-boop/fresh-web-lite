@@ -38,6 +38,10 @@ function scoreIntent(text: string): FreshIntent {
   for (const [intent, rules] of patterns) for (const rule of rules) if (rule.test(text)) scores.set(intent, (scores.get(intent) ?? 0) + 1);
   if (/^\s*(hi|hello|hey|hiya|yo|good morning|good afternoon|good evening)\b/i.test(text)) scores.set("chat", 100);
   if (/\bwhat (can|do) you do\b|\bwhat(?:'s| is) your (ability|capabilit(?:y|ies))\b|\byour (abilities|capabilities)\b/i.test(text)) return "answer";
+  // Strong task-shape signals outrank incidental words such as "evidence".
+  if (/\b(?:roadmap|implementation plan|strategy|blueprint)\b/i.test(text) && /\b(?:develop|design|create|build|produce|prepare)\b/i.test(text)) return "plan";
+  if (/\b(?:critically evaluate|self[- ]?evaluation|evaluate your own|assess your own)\b/i.test(text)) return "analyze";
+  if (/\b(?:engineering agent|software agent|autonomous engineering|inspect repositories|regression tests)\b/i.test(text) && /\b(?:design|build|implement|create)\b/i.test(text)) return "design";
   let best: FreshIntent = "answer";
   let bestScore = 0;
   for (const intent of INTENTS) {
