@@ -7,7 +7,6 @@
 // IMPORTANT: split by normalized answer content BEFORE generating question templates. Splitting
 // question phrasings alone leaks identical reference answers across train and evaluation.
 import fs from "node:fs";
-import crypto from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { collect } from "./generate-fresh-knowledge-from-docs.mjs";
@@ -33,7 +32,16 @@ export const EVAL_TEMPLATES = [
 
 const STOP = new Set("about after again against because before being between could doing during each every first fresh from have having into more most other should since still such than that their them then there these they this those through under until very were what when where which while with would your docs section".split(" "));
 
-const sha = (s, n = 16) => crypto.createHash("sha256").update(s).digest("hex").slice(0, n);
+// Stable non-cryptographic IDs only; provenance and file integrity use SHA-256 elsewhere.
+const stableIdHash = (value) => {
+  let left = 2166136261, right = 0x9e3779b9;
+  for (const character of String(value)) {
+    const code = character.codePointAt(0);
+    left = Math.imul(left ^ code, 16777619);
+    right = Math.imul(right ^ code, 2246822519);
+  }
+  return (left >>> 0).toString(16).padStart(8, "0") + (right >>> 0).toString(16).padStart(8, "0");
+};
 const fill = (t, v) => t.replace("{h}", v.h).replace("{d}", v.d).replace("{p}", v.p);
 export const normalizeKnowledgeAnswer = (value) => answerBody(value).normalize("NFKC").toLocaleLowerCase("en").replace(/\s+/g, " ").trim();
 // Hold out whole source documents, not individual chunks or answer strings.
@@ -82,7 +90,7 @@ export function build(chunks = collect()) {
       for (const [i, tpl] of TRAIN_TEMPLATES.entries()) {
         const input = fill(tpl, vars);
         train.push({
-          id: `fresh-docs-qa-${sha(input + it.c.hash)}`, input, target: it.c.content,
+          id: `fresh-docs-qa-${stableIdHash(input + it.c.source + it.c.content + i)}`, input, target: it.c.content,
           metadata: { authorizationId: AUTH_ID, sourceType: "internal-synthetic", license: "internal-synthetic", system: SYSTEM, source: it.c.source, template: i, kind: "fresh-docs-qa" },
         });
       }
@@ -95,7 +103,7 @@ export function build(chunks = collect()) {
     seenEvalAnswers.add(answerKey);
     const templateIndex = 0;
     const input = fill(EVAL_TEMPLATES[templateIndex], vars);
-    evalSet.push({ id: `fresh-recall-${sha(input + it.c.hash)}`, input, reference: it.c.content, keywords, source: it.c.source, template: templateIndex });
+    evalSet.push({ id: `fresh-recall-${stableIdHash(input + it.c.source + it.c.content)}`, input, reference: it.c.content, keywords, source: it.c.source, template: templateIndex });
   }
   return { train, evalSet };
 }
