@@ -56,6 +56,9 @@ assert.equal(resolveFreshSystemTimeAnswer("What is the time?", fallback), null);
 
 const exactDiagnosticRequest = "Fresh AI, perform a complete, evidence-based self-diagnostic. Inspect your actual runtime, connected models, tools, memory, retrieval, training and inference status.";
 assert.equal(isFreshRuntimeDiagnosticRequest(exactDiagnosticRequest), true);
+assert.equal(isFreshRuntimeDiagnosticRequest("Create a runtime diagnostic report"), true);
+assert.equal(isFreshRuntimeDiagnosticRequest("Create a 3D self-diagnostic dashboard"), false, "creative artifact requests must not be stolen by diagnostic routing");
+assert.equal(isFreshRuntimeDiagnosticRequest("Generate an image that says self-diagnostic"), false);
 assert.equal(detectFreshNativeDimension(exactDiagnosticRequest), undefined, "self-diagnostic wording must not select a native dimensional artifact");
 assert.equal(detectFreshNativeDimension("Create a 3D model of a sphere"), 3, "explicit 3D creation must remain supported");
 
@@ -100,6 +103,18 @@ assert.match(diagnostic, /Fresh Unified Neural Engine.*evaluation-required/);
 assert.match(diagnostic, /Wallet.*mode=simulation.*approval-required=yes.*side-effect=yes/);
 assert.match(diagnostic, /E2EE verification are not exposed/);
 assert.doesNotMatch(diagnostic, /at-rest E2EE verified/i, "the diagnostic must not claim unverified encryption");
+
+const secretSentinel = "FRESH_DIAGNOSTIC_TEST_SECRET_9f21";
+const scrubbed = formatFreshRuntimeDiagnostic({
+  model: { id: "fresh-unified-1", provider: "Fresh", weights: "training-required", apiKey: secretSentinel },
+  tools: [{ id: "safe-tool", name: "Safe Tool", enabled: true, handlerRegistered: true, token: secretSentinel }],
+  engineInventory: [{ id: "safe-engine", name: "Safe Engine", state: "configuration-required", executable: false, reason: "not configured", apiToken: secretSentinel }],
+});
+assert.doesNotMatch(scrubbed, new RegExp(secretSentinel), "unlisted credentials and token fields must never be serialized");
+
+const degraded = formatFreshRuntimeDiagnostic({ statusUnavailable: true });
+assert.match(degraded, /Collector status: degraded/);
+assert.ok(degraded.includes("8. Capability status"), "degraded snapshots must still return the full diagnostic structure");
 
 const askSource = readFileSync("api/ai/ask.ts", "utf8");
 const diagnosticRouteIndex = askSource.indexOf("if (!shortsContextCheck && isFreshRuntimeDiagnosticRequest(goal))");
