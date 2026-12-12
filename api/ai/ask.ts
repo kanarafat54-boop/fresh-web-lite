@@ -462,7 +462,7 @@ export async function POST(req: Request): Promise<Response> {
         return false;
       }
     });
-    if ((FRESH_EXTERNAL_FACT_QUESTION.test(goal.trim()) || r.interpretation.needsEvidence) && sourceEvidence.length === 0) {
+    if ((FRESH_EXTERNAL_FACT_QUESTION.test(goal.trim()) || r.interpretation.intent === "research") && sourceEvidence.length === 0) {
       r.result.answer = "I couldn't verify this answer from usable external sources right now. The available evidence did not include a valid source link, so I won't present an unsupported factual summary. Please try the research again shortly.";
     }
     const conversationId = shortsContextCheck ? null : await conversationLedger(uid, b.conversationId, route, workspaceContext, model, goal, requestId, evidence, r.result.answer || "");
