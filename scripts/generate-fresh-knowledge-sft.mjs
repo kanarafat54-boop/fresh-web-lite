@@ -1,4 +1,4 @@
-// Builds Fresh-knowledge fine-tune data and an answer-disjoint held-out evaluation set
+// Builds Fresh-knowledge fine-tune data and a source- and answer-disjoint held-out evaluation set
 // from the allowlisted product docs. No outside AI is used: questions come from fixed templates
 // and answers are the docs' own text (with their "Per docs/<file>" citation).
 //
