@@ -65,6 +65,23 @@ class FreshEvalLeakageTests(unittest.TestCase):
         self.assertFalse(result["passed"])
         self.assertEqual(result["evaluationRecordIdOverlapCount"], 1)
 
+    def test_source_document_overlap_fails(self):
+        result = audit_rows(
+            [{"id": "train-1", "input": "Train question", "target": "Train answer.", "metadata": {"source": "docs/shared.md"}}],
+            [{"id": "eval-1", "input": "Eval question", "reference": "Eval answer.", "source": "docs/shared.md"}],
+        )
+        self.assertFalse(result["passed"])
+        self.assertTrue(result["sourceGroupAuditApplicable"])
+        self.assertEqual(result["sourceGroupOverlapCount"], 1)
+
+    def test_disjoint_source_documents_pass(self):
+        result = audit_rows(
+            [{"id": "train-1", "input": "Train question", "target": "Train answer.", "metadata": {"source": "docs/train.md"}}],
+            [{"id": "eval-1", "input": "Eval question", "reference": "Eval answer.", "source": "docs/eval.md"}],
+        )
+        self.assertTrue(result["passed"])
+        self.assertEqual(result["sourceGroupOverlapCount"], 0)
+
     def test_explicit_contamination_flag_fails(self):
         result = audit_rows(
             [{"id": "train-1", "input": "Train question", "target": "Train answer."}],
