@@ -59,7 +59,7 @@ export function detectFreshEvidenceConflicts(evidence = []) {
     groups.set(item.conflictGroupId, group);
   }
   return [...groups.entries()].flatMap(([conflictGroupId, items]) => {
-    const distinctClaims = new Set(items.map((item) => item.claim.normalize("NFKC").toLowerCase().replace(/\\s+/gu, " ")));
+    const distinctClaims = new Set(items.map((item) => item.claim.normalize("NFKC").toLowerCase().replace(/\s+/gu, " ")));
     return distinctClaims.size > 1 ? [{
       conflictGroupId,
       evidenceIds: items.map((item) => item.id).filter(Boolean),
