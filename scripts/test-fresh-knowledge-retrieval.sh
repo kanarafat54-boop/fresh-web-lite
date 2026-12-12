@@ -40,5 +40,24 @@ SQL
 )"
 IFS='|' read -r n hit1 hit4 <<<"$result"
 echo "questions=$n hit@1=$hit1 hit@4=$hit4 (floors: $MIN_HIT1 / $MIN_HIT4)"
-awk -v a="$hit1" -v b="$MIN_HIT1" -v c="$hit4" -v d="$MIN_HIT4" 'BEGIN{exit !(a>=b && c>=d)}' || { echo "FAIL: retrieval below floor" >&2; exit 1; }
+awk -v a="$hit1" -v b="$MIN_HIT1" -v c="$hit4" -v d="$MIN_HIT4" 'BEGIN{exit !(a>=b && c>=d)}' || {
+  echo "FAIL: retrieval below floor; first 12 misses and top results:" >&2
+  $psql <<'SQL'
+with ranked as (
+  select ev.id, ev.q, ev.ref, s.title, s.content, s.rank,
+         row_number() over (partition by ev.id order by s.rank desc, s.title) as result_pos
+  from ev cross join lateral public.search_fresh_platform_knowledge(ev.q, 4) s
+), misses as (
+  select id, max(q) as question, max(ref) as reference,
+         string_agg(result_pos || ': ' || title, E'\n' order by result_pos) as top_results
+  from ranked
+  group by id
+  having count(*) filter (where content = ref) = 0
+)
+select 'MISS ' || id || E'\nQ=' || left(question, 180) ||
+       E'\nGOLD=' || left(reference, 180) || E'\n' || top_results
+from misses order by id limit 12;
+SQL
+  exit 1
+}
 echo "PASS"
