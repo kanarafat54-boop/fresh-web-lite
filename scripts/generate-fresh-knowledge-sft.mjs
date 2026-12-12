@@ -64,6 +64,7 @@ export function build(chunks = collect()) {
   for (const it of items) for (const w of new Set(it.body.toLowerCase().match(/[a-z][a-z-]{5,}/g) || [])) df.set(w, (df.get(w) || 0) + 1);
   const idf = new Map([...df].map(([w, n]) => [w, Math.log(1 + items.length / n)]));
   const train = [], evalSet = [];
+  const seenEvalAnswers = new Set();
   for (const it of items) {
     const heldOut = isHeldOutAnswer(it.c.content);
     const vars = { h: it.h, d: it.d, p: it.part ? ` (part ${it.part})` : "" };
@@ -79,10 +80,12 @@ export function build(chunks = collect()) {
     }
     const keywords = keywordsFor(it.body, idf);
     if (keywords.length < 3) continue;
-    EVAL_TEMPLATES.forEach((tpl, i) => {
-      const input = fill(tpl, vars);
-      evalSet.push({ id: `fresh-recall-${sha(input + it.c.hash)}`, input, reference: it.c.content, keywords, source: it.c.source, template: i });
-    });
+    const answerKey = normalizeKnowledgeAnswer(it.c.content);
+    if (seenEvalAnswers.has(answerKey)) continue;
+    seenEvalAnswers.add(answerKey);
+    const templateIndex = Number.parseInt(sha(answerKey, 8), 16) % EVAL_TEMPLATES.length;
+    const input = fill(EVAL_TEMPLATES[templateIndex], vars);
+    evalSet.push({ id: `fresh-recall-${sha(input + it.c.hash)}`, input, reference: it.c.content, keywords, source: it.c.source, template: templateIndex });
   }
   return { train, evalSet };
 }
