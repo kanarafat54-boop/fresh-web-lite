@@ -332,9 +332,19 @@ export async function POST(req: Request): Promise<Response> {
         runtimeSnapshot = { statusUnavailable: true };
       }
       const answer = formatFreshRuntimeDiagnostic(runtimeSnapshot);
-      const diagnosticUser = await auth(req);
-      const diagnosticUid = diagnosticUser?.id ?? null;
-      const conversationId = await conversationLedger(diagnosticUid, b.conversationId, route, workspaceContext, model, goal, requestId, [], answer);
+      let diagnosticUid: string | null = null;
+      try {
+        const diagnosticUser = await auth(req);
+        diagnosticUid = diagnosticUser?.id ?? null;
+      } catch {
+        // A status report remains useful if optional conversation persistence auth is unavailable.
+      }
+      let conversationId: string | null = null;
+      try {
+        conversationId = await conversationLedger(diagnosticUid, b.conversationId, route, workspaceContext, model, goal, requestId, [], answer);
+      } catch {
+        // Do not discard the diagnostic if the conversation ledger is temporarily unavailable.
+      }
       return json({
         requestId,
         conversationId,
