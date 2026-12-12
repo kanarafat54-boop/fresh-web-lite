@@ -45,7 +45,7 @@ if (!activeAskApi.includes('u.protocol === "https:" || u.protocol === "http:"') 
   throw new Error("Research claims must be tied to a valid HTTP(S) source URL before entering Fresh AI evidence.");
 }
 if (!activeAskApi.includes("const sourceEvidence = evidence.filter") ||
-    !activeAskApi.includes("r.interpretation.needsEvidence) && sourceEvidence.length === 0") ||
+    !activeAskApi.includes("r.interpretation.intent === \"research\") && sourceEvidence.length === 0") ||
     !activeAskApi.includes("I couldn't verify this answer from usable external sources right now.") ||
     !activeAskApi.includes("url: item.source")) {
   throw new Error("Evidence-seeking answers must fail closed without valid external URLs and preserve source links for the UI.");

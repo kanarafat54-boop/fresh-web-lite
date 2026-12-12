@@ -105,13 +105,19 @@ export function parseEnvelope(content: string): FreshSecureEnvelope {
   return parsed;
 }
 
-export async function deriveMasterKeyFromPassphrase(
-  passphrase: string,
-  options?: { salt?: Uint8Array; kid?: string; iterations?: number },
-): Promise<{ material: FreshMasterKeyMaterial; salt: Uint8Array; iterations: number }> {
+/** Non-extractable PBKDF2 input key, so a session can derive envelope keys without keeping the passphrase. */
+export async function importPassphraseKey(passphrase: string): Promise<CryptoKey> {
   if (!passphrase || passphrase.length < 8) {
     throw new Error("Passphrase must be at least 8 characters");
   }
+  return getSubtle().importKey("raw", textEncoder.encode(passphrase), "PBKDF2", false, ["deriveKey"]);
+}
+
+export async function deriveMasterKeyFromPassphrase(
+  passphrase: string | CryptoKey,
+  options?: { salt?: Uint8Array; kid?: string; iterations?: number },
+): Promise<{ material: FreshMasterKeyMaterial; salt: Uint8Array; iterations: number }> {
+  const baseKey = typeof passphrase === "string" ? await importPassphraseKey(passphrase) : passphrase;
   const subtle = getSubtle();
   const salt = options?.salt ?? randomBytes(16);
   const iterations = options?.iterations ?? FRESH_PBKDF2_ITERATIONS;
@@ -119,13 +125,6 @@ export async function deriveMasterKeyFromPassphrase(
     options?.kid ??
     `fresh-mk-${bytesToBase64(randomBytes(8)).replace(/[+/=]/g, "").slice(0, 12)}`;
 
-  const baseKey = await subtle.importKey(
-    "raw",
-    textEncoder.encode(passphrase),
-    "PBKDF2",
-    false,
-    ["deriveKey"],
-  );
   const key = await subtle.deriveKey(
     { name: "PBKDF2", salt, iterations, hash: "SHA-256" },
     baseKey,

@@ -14,11 +14,15 @@ import {
   deriveMasterKeyFromPassphrase,
   generateMasterKey,
   encryptText,
+  importPassphraseKey,
+  parseEnvelope,
   looksLikeEncryptedPayload,
 } from "./FreshE2EE.js";
 
 const SESSION_FLAG = "fresh_vault_unlocked";
 const KDF_STORAGE_KEY = "fresh_vault_kdf_v1";
+/** Envelope parameters come from the server, so cap the work they can demand. */
+const MAX_ENVELOPE_ITERATIONS = 1_000_000;
 
 export type VaultStatus = {
   unlocked: boolean;
@@ -63,6 +67,8 @@ class FreshSecureVaultImpl {
   private mode: VaultStatus["mode"] = "locked";
   private saltB64: string | null = null;
   private iterations: number | null = null;
+  private passphraseKey: CryptoKey | null = null;
+  private envelopeKeys = new Map<string, Promise<FreshMasterKeyMaterial>>();
 
   constructor() {
     assertFreshE2EEContract();
@@ -91,17 +97,20 @@ class FreshSecureVaultImpl {
     const kid = stored && !existingSaltB64 ? stored.kid : undefined;
     const iterations = stored && !existingSaltB64 ? stored.iterations : undefined;
 
+    const passphraseKey = await importPassphraseKey(passphrase);
     const {
       material,
       salt: usedSalt,
       iterations: usedIterations,
-    } = await deriveMasterKeyFromPassphrase(passphrase, {
+    } = await deriveMasterKeyFromPassphrase(passphraseKey, {
       salt: saltBytes,
       kid,
       iterations,
     });
 
     this.material = material;
+    this.passphraseKey = passphraseKey;
+    this.envelopeKeys.clear();
     this.mode = "passphrase";
     this.saltB64 = bytesToBase64(usedSalt);
     this.iterations = usedIterations;
@@ -118,6 +127,8 @@ class FreshSecureVaultImpl {
 
   async unlockEphemeral(): Promise<VaultStatus> {
     this.material = await generateMasterKey();
+    this.passphraseKey = null;
+    this.envelopeKeys.clear();
     this.mode = "ephemeral";
     this.saltB64 = null;
     this.iterations = null;
@@ -128,6 +139,8 @@ class FreshSecureVaultImpl {
 
   lock(): void {
     this.material = null;
+    this.passphraseKey = null;
+    this.envelopeKeys.clear();
     this.mode = "locked";
     this.saltB64 = null;
     this.iterations = null;
@@ -161,12 +174,32 @@ class FreshSecureVaultImpl {
     payload: string,
     purpose: FreshE2EEPurpose,
   ): Promise<{ text: string; encrypted: boolean }> {
-    return decryptOrLegacy(payload, this.material, purpose);
+    return decryptOrLegacy(payload, await this.materialFor(payload), purpose);
   }
 
   async openStrict(payload: string, purpose: FreshE2EEPurpose): Promise<string> {
     if (!this.material) throw new Error("Vault is locked");
-    return decryptText(payload, this.material, purpose);
+    return decryptText(payload, (await this.materialFor(payload))!, purpose);
+  }
+
+  /**
+   * History sealed on another device or deployment used a different salt. Each envelope carries
+   * its own salt and iteration count, so the same passphrase can re-derive the key that sealed it.
+   */
+  private async materialFor(payload: string): Promise<FreshMasterKeyMaterial | null> {
+    const passphraseKey = this.passphraseKey;
+    if (!passphraseKey || !looksLikeEncryptedPayload(payload)) return this.material;
+    const { salt, kid, iterations } = parseEnvelope(payload);
+    if (salt === this.saltB64 && kid === this.material?.kid) return this.material;
+    if (iterations > MAX_ENVELOPE_ITERATIONS) return this.material;
+    const cacheKey = `${kid}:${salt}:${iterations}`;
+    let derived = this.envelopeKeys.get(cacheKey);
+    if (!derived) {
+      derived = deriveMasterKeyFromPassphrase(passphraseKey, { salt: base64ToBytes(salt), kid, iterations })
+        .then((result) => result.material);
+      this.envelopeKeys.set(cacheKey, derived);
+    }
+    return derived;
   }
 
   isEncrypted(content: string): boolean {

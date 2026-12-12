@@ -187,19 +187,14 @@ export default function FreshAIUnified() {
     setVaultBusy(true);
     setVaultMessage(null);
     try {
-      if (vaultPassphrase.trim().length >= 8) {
-        await conversationService.unlockVault(vaultPassphrase.trim());
-        setVaultPassphrase("");
-        const st = freshSecureVault.status();
-        setVaultMessage(
-          st.hasStoredKdf
-            ? "Vault unlocked with saved key params — prior sealed history can decrypt."
-            : "Vault unlocked — history can be sealed at rest (key params saved on this device).",
-        );
-      } else {
-        await conversationService.unlockEphemeral();
-        setVaultMessage("Ephemeral vault unlocked for this session only (not for long-term sealed history).");
+      // A temporary key cannot be re-created, so anything sealed with it is lost on reload.
+      if (vaultPassphrase.trim().length < 8) {
+        setVaultMessage("Enter a passphrase of at least 8 characters. Use the same one later to read your history.");
+        return;
       }
+      await conversationService.unlockVault(vaultPassphrase.trim());
+      setVaultPassphrase("");
+      setVaultMessage("Vault unlocked. History sealed with this passphrase can be read; other entries stay encrypted.");
       setVaultUnlocked(true);
     } catch (reason) {
       setVaultMessage(reason instanceof Error ? reason.message : "Unable to unlock vault.");
@@ -560,7 +555,7 @@ export default function FreshAIUnified() {
             <input
               type="password"
               autoComplete="current-password"
-              placeholder="Passphrase (8+ chars) or leave empty for session key"
+              placeholder="Passphrase (8+ characters)"
               value={vaultPassphrase}
               onChange={(event) => setVaultPassphrase(event.target.value)}
               disabled={vaultBusy}
