@@ -83,7 +83,7 @@ export function build(chunks = collect()) {
     const answerKey = normalizeKnowledgeAnswer(it.c.content);
     if (seenEvalAnswers.has(answerKey)) continue;
     seenEvalAnswers.add(answerKey);
-    const templateIndex = Number.parseInt(sha(answerKey, 8), 16) % EVAL_TEMPLATES.length;
+    const templateIndex = 0;
     const input = fill(EVAL_TEMPLATES[templateIndex], vars);
     evalSet.push({ id: `fresh-recall-${sha(input + it.c.hash)}`, input, reference: it.c.content, keywords, source: it.c.source, template: templateIndex });
   }
