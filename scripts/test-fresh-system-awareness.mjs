@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   classifyFreshTemporalIntent,
   createFreshSystemAwareness,
@@ -6,6 +7,7 @@ import {
   resolveFreshSystemTimeAnswer,
 } from "../src/core/fresh-ai/FreshSystemAwareness.ts";
 import { detectFreshNativeDimension } from "../src/core/fresh-ai/FreshNativeDimensionalEngines.ts";
+import { formatFreshRuntimeDiagnostic, isFreshRuntimeDiagnosticRequest } from "../src/core/fresh-ai/FreshRuntimeDiagnostic.ts";
 
 assert.equal(classifyFreshTemporalIntent("What is happening today?"), "current");
 assert.equal(classifyFreshTemporalIntent("What happened yesterday?"), "historical");
@@ -52,4 +54,55 @@ assert.equal(resolveFreshSystemTimeAnswer("What is the time", kampala), "The cur
 assert.equal(resolveFreshSystemTimeAnswer("What is today's date?", kampala), "Today's date is 2026-12-01 (Africa/Kampala).");
 assert.equal(resolveFreshSystemTimeAnswer("What is the time?", fallback), null);
 
-console.log("Fresh AI system-awareness tests passed.");
+const exactDiagnosticRequest = "Fresh AI, perform a complete, evidence-based self-diagnostic. Inspect your actual runtime, connected models, tools, memory, retrieval, training and inference status.";
+assert.equal(isFreshRuntimeDiagnosticRequest(exactDiagnosticRequest), true);
+assert.equal(detectFreshNativeDimension(exactDiagnosticRequest), undefined, "self-diagnostic wording must not select a native dimensional artifact");
+assert.equal(detectFreshNativeDimension("Create a 3D model of a sphere"), 3, "explicit 3D creation must remain supported");
+
+const diagnostic = formatFreshRuntimeDiagnostic({
+  generatedAt: "2026-12-12T11:00:00.000Z",
+  outsideProviderKeysPresent: 0,
+  externalAnswerProviderEnabled: false,
+  model: {
+    id: "fresh-unified-1",
+    provider: "Fresh-owned, provider-independent inference boundary",
+    role: "canonical Fresh Unified multimodal model identity",
+    weights: "training-required",
+    latestTrainingRunId: "fresh-unified-1-run3",
+    latestTrainingStatus: "completed-not-promoted",
+    latestTrainingParameters: 49947136,
+    latestTrainingPerplexity: 41.96,
+    latestCheckpointSha256: "abc123",
+  },
+  inference: { checkpointRegistered: false, endpointConfigured: false, tokenConfigured: false },
+  research: { endpointConfigured: false },
+  memory: { supabaseClientConfigured: true, tableReadiness: "not-probed-by-status" },
+  knowledge: { platformRows: 12, trainingExamples: 0 },
+  tools: [{ id: "wallet", name: "Wallet", category: "finance", enabled: true, executionMode: "simulation", requiresApproval: true, sideEffect: true, handlerRegistered: true }],
+  powers: [{ name: "reasoning", enabled: true, wiring: "implemented" }],
+  engineInventory: [{ id: "fresh-unified", name: "Fresh Unified Neural Engine", state: "evaluation-required", executable: false, reason: "No verified serving endpoint." }],
+});
+for (const heading of [
+  "1. Models currently declared",
+  "2. Reasoning and problem-solving",
+  "3. Registered tools and permissions",
+  "4. Memory and encrypted vault",
+  "5. Retrieval, research and source verification",
+  "6. Code execution, builds and experiments",
+  "7. Training, checkpoint and inference",
+  "8. Capability status",
+  "Five highest-priority engineering weaknesses",
+  "Prioritized acceptance tests",
+]) assert.ok(diagnostic.includes(heading), "diagnostic report must include " + heading);
+assert.match(diagnostic, /fresh-unified-1/);
+assert.match(diagnostic, /training-required/);
+assert.match(diagnostic, /Wallet.*mode=simulation.*approval-required=yes.*side-effect=yes/);
+assert.match(diagnostic, /E2EE verification are not exposed/);
+assert.doesNotMatch(diagnostic, /at-rest E2EE verified/i, "the diagnostic must not claim unverified encryption");
+
+const askSource = readFileSync("api/ai/ask.ts", "utf8");
+const diagnosticRouteIndex = askSource.indexOf("if (!shortsContextCheck && isFreshRuntimeDiagnosticRequest(goal))");
+const artifactRouteIndex = askSource.indexOf("const nativeArtifact =");
+assert.ok(diagnosticRouteIndex >= 0 && artifactRouteIndex > diagnosticRouteIndex, "diagnostic routing must run before native artifact generation");
+
+console.log("Fresh AI system-awareness and runtime-diagnostic tests passed.");
