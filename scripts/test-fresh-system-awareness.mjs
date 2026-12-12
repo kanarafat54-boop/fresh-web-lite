@@ -102,6 +102,9 @@ assert.match(diagnostic, /training-required/);
 assert.match(diagnostic, /Fresh Unified Neural Engine.*evaluation-required/);
 assert.match(diagnostic, /Wallet.*mode=simulation.*approval-required=yes.*side-effect=yes/);
 assert.match(diagnostic, /E2EE verification are not exposed/);
+assert.match(diagnostic, /process-local Map/);
+assert.match(diagnostic, /upsert method without an explicit consent check/);
+assert.match(diagnostic, /pending-seal placeholders/);
 assert.doesNotMatch(diagnostic, /at-rest E2EE verified/i, "the diagnostic must not claim unverified encryption");
 
 const secretSentinel = "FRESH_DIAGNOSTIC_TEST_SECRET_9f21";
