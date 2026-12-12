@@ -1,4 +1,4 @@
-// Builds Fresh-knowledge fine-tune data and an answer-disjoint held-out evaluation set
+// Builds Fresh-knowledge fine-tune data and a source- and answer-disjoint held-out evaluation set
 // from the allowlisted product docs. No outside AI is used: questions come from fixed templates
 // and answers are the docs' own text (with their "Per docs/<file>" citation).
 //
@@ -7,7 +7,6 @@
 // IMPORTANT: split by normalized answer content BEFORE generating question templates. Splitting
 // question phrasings alone leaks identical reference answers across train and evaluation.
 import fs from "node:fs";
-import crypto from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { collect } from "./generate-fresh-knowledge-from-docs.mjs";
@@ -33,10 +32,29 @@ export const EVAL_TEMPLATES = [
 
 const STOP = new Set("about after again against because before being between could doing during each every first fresh from have having into more most other should since still such than that their them then there these they this those through under until very were what when where which while with would your docs section".split(" "));
 
-const sha = (s, n = 16) => crypto.createHash("sha256").update(s).digest("hex").slice(0, n);
+// Stable non-cryptographic IDs only; provenance and file integrity use SHA-256 elsewhere.
+const stableIdHash = (value) => {
+  let left = 2166136261, right = 0x9e3779b9;
+  for (const character of String(value)) {
+    const code = character.codePointAt(0);
+    left = Math.imul(left ^ code, 16777619);
+    right = Math.imul(right ^ code, 2246822519);
+  }
+  return (left >>> 0).toString(16).padStart(8, "0") + (right >>> 0).toString(16).padStart(8, "0");
+};
 const fill = (t, v) => t.replace("{h}", v.h).replace("{d}", v.d).replace("{p}", v.p);
 export const normalizeKnowledgeAnswer = (value) => answerBody(value).normalize("NFKC").toLocaleLowerCase("en").replace(/\s+/g, " ").trim();
-const isHeldOutAnswer = (answer) => Number.parseInt(sha(normalizeKnowledgeAnswer(answer), 8), 16) / 0xffffffff < 0.5;
+// Hold out whole source documents, not individual chunks or answer strings.
+// This prevents related sections from one document crossing the train/eval boundary.
+const sourceBucket = (source) => {
+  let hash = 2166136261;
+  for (const character of String(source).normalize("NFKC").toLowerCase()) {
+    hash ^= character.codePointAt(0);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0) / 0xffffffff;
+};
+const isHeldOutSource = (source) => sourceBucket(source) < 0.6;
 
 function parseTitle(title) {
   // "Doc: STEM — Heading (part i/n)"
@@ -64,14 +82,15 @@ export function build(chunks = collect()) {
   for (const it of items) for (const w of new Set(it.body.toLowerCase().match(/[a-z][a-z-]{5,}/g) || [])) df.set(w, (df.get(w) || 0) + 1);
   const idf = new Map([...df].map(([w, n]) => [w, Math.log(1 + items.length / n)]));
   const train = [], evalSet = [];
+  const seenEvalAnswers = new Set();
   for (const it of items) {
-    const heldOut = isHeldOutAnswer(it.c.content);
+    const heldOut = isHeldOutSource(it.c.source);
     const vars = { h: it.h, d: it.d, p: it.part ? ` (part ${it.part})` : "" };
     if (!heldOut) {
       for (const [i, tpl] of TRAIN_TEMPLATES.entries()) {
         const input = fill(tpl, vars);
         train.push({
-          id: `fresh-docs-qa-${sha(input + it.c.hash)}`, input, target: it.c.content,
+          id: `fresh-docs-qa-${stableIdHash(input + it.c.source + it.c.content + i)}`, input, target: it.c.content,
           metadata: { authorizationId: AUTH_ID, sourceType: "internal-synthetic", license: "internal-synthetic", system: SYSTEM, source: it.c.source, template: i, kind: "fresh-docs-qa" },
         });
       }
@@ -79,10 +98,12 @@ export function build(chunks = collect()) {
     }
     const keywords = keywordsFor(it.body, idf);
     if (keywords.length < 3) continue;
-    EVAL_TEMPLATES.forEach((tpl, i) => {
-      const input = fill(tpl, vars);
-      evalSet.push({ id: `fresh-recall-${sha(input + it.c.hash)}`, input, reference: it.c.content, keywords, source: it.c.source, template: i });
-    });
+    const answerKey = normalizeKnowledgeAnswer(it.c.content);
+    if (seenEvalAnswers.has(answerKey)) continue;
+    seenEvalAnswers.add(answerKey);
+    const templateIndex = 0;
+    const input = fill(EVAL_TEMPLATES[templateIndex], vars);
+    evalSet.push({ id: `fresh-recall-${stableIdHash(input + it.c.source + it.c.content)}`, input, reference: it.c.content, keywords, source: it.c.source, template: templateIndex });
   }
   return { train, evalSet };
 }

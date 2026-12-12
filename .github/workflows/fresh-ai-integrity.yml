@@ -84,6 +84,8 @@ jobs:
         run: npm run test:fresh-unified-inference
       - name: Fresh docs knowledge pipeline
         run: npm run test:fresh-docs-knowledge
+      - name: Fresh Knowledge SFT and held-out integrity (no training)
+        run: npm run test:fresh-knowledge-sft
       - name: Repository lint
         run: npm run lint
       - name: Fresh correction review gate

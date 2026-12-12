@@ -6,10 +6,15 @@ const fail = (m) => { throw new Error(m); };
 const a = build(), b = build();
 if (JSON.stringify(a) !== JSON.stringify(b)) fail("generation is not deterministic");
 const { train, evalSet } = a;
-if (train.length < 500 || evalSet.length < 150) fail(`too few rows after answer-disjoint split: train=${train.length} eval=${evalSet.length}`);
+if (train.length < 500 || evalSet.length < 100) fail(`too few rows after unique-answer split: train=${train.length} eval=${evalSet.length}`);
 if (TRAIN_TEMPLATES.some((t) => EVAL_TEMPLATES.includes(t))) fail("train and eval templates overlap");
 const trainInputs = new Set(train.map((r) => r.input));
 if (evalSet.some((r) => trainInputs.has(r.input))) fail("an eval question also appears in training");
+const trainSources = new Set(train.map((r) => r.metadata?.source).filter((source) => typeof source === "string" && source.trim()));
+const evalSources = new Set(evalSet.map((r) => r.source).filter((source) => typeof source === "string" && source.trim()));
+if (train.some((row) => typeof row.metadata?.source !== "string" || !row.metadata.source.trim())) fail("training source metadata is incomplete");
+if (evalSet.some((row) => typeof row.source !== "string" || !row.source.trim())) fail("evaluation source metadata is incomplete");
+if ([...evalSources].some((source) => trainSources.has(source))) fail("a source document appears in both training and evaluation");
 const trainAnswers = new Set(train.map((r) => normalizeKnowledgeAnswer(r.target)));
 if (evalSet.some((r) => trainAnswers.has(normalizeKnowledgeAnswer(r.reference)))) fail("an evaluation answer also appears in training");
 
@@ -26,7 +31,7 @@ const onDisk = (p) => (fs.existsSync(p) ? fs.readFileSync(p, "utf8") : fail(`${p
 const expectTrain = train.map((r) => JSON.stringify(r)).join("\n") + "\n";
 const expectEval = evalSet.map((r) => JSON.stringify(r)).join("\n") + "\n";
 if (onDisk(TRAIN_OUT) !== expectTrain || onDisk(EVAL_OUT) !== expectEval) fail("committed data is stale: re-run node scripts/generate-fresh-knowledge-sft.mjs");
-console.log(`Fresh knowledge SFT data: PASS (${train.length} train rows, ${evalSet.length} answer-disjoint held-out recall questions)`);
+console.log(`Fresh knowledge SFT data: PASS (${train.length} train rows, ${evalSet.length} source- and answer-disjoint held-out recall questions)`);
 
 const splitTest = spawnSync("python3", ["training/test_build_training_mix.py"], { encoding: "utf8" });
 if (splitTest.status !== 0) fail(splitTest.stderr || splitTest.stdout || "training split regression tests failed");

@@ -17,6 +17,7 @@ function canonicalUrl(raw: string): string {
   try {
     const url = new URL(raw);
     if (url.protocol !== "https:" && url.protocol !== "http:") return raw.trim();
+    if (url.protocol === "http:") url.protocol = "https:";
     url.hostname = url.hostname.toLowerCase().replace(/^www\./, "");
     url.hash = "";
     for (const key of [...url.searchParams.keys()]) if (TRACKING_PARAMS.test(key)) url.searchParams.delete(key);

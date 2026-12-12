@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Replays the real knowledge migrations on a throwaway Postgres and measures how often the correct
-# docs section is retrieved for the 428 held-out Fresh questions (data/fresh-eval/). No outside AI.
+# docs section is retrieved for the source-disjoint held-out Fresh questions (data/fresh-eval/). No outside AI.
 # Usage: DATABASE_URL=postgres://.../something_test bash scripts/test-fresh-knowledge-retrieval.sh
 set -euo pipefail
 : "${DATABASE_URL:?set DATABASE_URL to a throwaway database whose name ends in _test}"
@@ -19,7 +19,7 @@ do $$ begin create role service_role; exception when duplicate_object then null;
 create extension if not exists pgcrypto;
 create table public.fresh_ai_knowledge(id uuid primary key default gen_random_uuid(), user_id uuid, project_id text not null, title text not null, content text not null, modality text default 'text', source text, provenance jsonb default '{}', truth_state text default 'PROBABLE', confidence numeric default 0.75, metadata jsonb default '{}', created_at timestamptz default now(), updated_at timestamptz default now());
 SQL
-for f in 20261014140300_fresh_ai_full_text_search 20261021200000_fresh_ai_platform_docs_knowledge 20261111120000_fresh_ai_knowledge_search_v2; do
+for f in 20261014140300_fresh_ai_full_text_search 20261021200000_fresh_ai_platform_docs_knowledge 20261111120000_fresh_ai_knowledge_search_v2 20261212130000_fresh_ai_knowledge_search_v3; do
   $psql -f "supabase/migrations/$f.sql" >/dev/null
 done
 
@@ -40,5 +40,32 @@ SQL
 )"
 IFS='|' read -r n hit1 hit4 <<<"$result"
 echo "questions=$n hit@1=$hit1 hit@4=$hit4 (floors: $MIN_HIT1 / $MIN_HIT4)"
-awk -v a="$hit1" -v b="$MIN_HIT1" -v c="$hit4" -v d="$MIN_HIT4" 'BEGIN{exit !(a>=b && c>=d)}' || { echo "FAIL: retrieval below floor" >&2; exit 1; }
+awk -v a="$hit1" -v b="$MIN_HIT1" -v c="$hit4" -v d="$MIN_HIT4" 'BEGIN{exit !(a>=b && c>=d)}' || {
+  echo "FAIL: retrieval below floor; first 12 misses and top results:" >&2
+  $psql <<'SQL'
+with ranked as (
+  select ev.id, ev.q, ev.ref, s.title, s.content, s.rank,
+         split_part(split_part(s.content, '), section "', 1), ' (', 2) as document_title,
+         split_part(split_part(s.content, '), section "', 2), '":', 1) as section_title,
+         case when position(' (part ' in s.title) > 0 then ' (part ' || split_part(s.title, ' (part ', 2) else null end as part_suffix,
+         row_number() over (partition by ev.id order by s.rank desc, s.title) as result_pos
+  from ev cross join lateral public.search_fresh_platform_knowledge(ev.q, 4) s
+), misses as (
+  select id, max(q) as question, max(ref) as reference,
+         string_agg(result_pos || ': ' || title || ' [rank=' || round(rank::numeric, 3) ||
+           '; doc=' || coalesce(document_title, 'NULL') || '; section=' || coalesce(section_title, 'NULL') ||
+           '; part=' || coalesce(part_suffix, 'NULL') ||
+           '; flags=' || case when position(lower(document_title) in lower(question)) > 0 then 'D' else '-' end ||
+           case when position(lower(section_title) in lower(question)) > 0 then 'S' else '-' end ||
+           case when part_suffix is not null and position(lower(part_suffix) in lower(question)) > 0 then 'P' else '-' end || ']', E'\n' order by result_pos) as top_results
+  from ranked
+  group by id
+  having count(*) filter (where content = ref and result_pos = 1) = 0
+)
+select 'MISS ' || id || E'\nQ=' || left(question, 180) ||
+       E'\nGOLD=' || left(reference, 180) || E'\n' || top_results
+from misses order by id limit 12;
+SQL
+  exit 1
+}
 echo "PASS"
