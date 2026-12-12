@@ -20,9 +20,9 @@ try {
   const { synthesizeResearch, canonicalResearchUrl } = await import(pathToFileURL(modulePath).href);
 
   assert.equal(
-    canonicalResearchUrl("http://www.example.test/story/?utm_source=mail#top"),
+    canonicalResearchUrl("https://www.example.test:443/story/?utm_source=mail#top"),
     "https://example.test/story",
-    "canonicalization must drop tracking parameters, fragments, www, and default ports",
+    "canonicalization must drop tracking parameters, fragments, www, and default ports without changing the source scheme",
   );
 
   const result = synthesizeResearch([
@@ -31,7 +31,7 @@ try {
       { title: "Other page", url: "https://example.test/other", snippet: "A second statement from the same publisher.", provider: "Tavily" },
     ] },
     { answer: "Same page repeated in pass two.", sources: [
-      { title: "Story duplicate", url: "http://example.test/story#section", snippet: "Duplicate content should not inflate evidence.", provider: "Tavily" },
+      { title: "Story duplicate", url: "https://example.test/story#section", snippet: "Duplicate content should not inflate evidence.", provider: "Tavily" },
       { title: "Independent report", url: "https://independent.test/story", snippet: "A separate publisher offers a distinct report.", provider: "Tavily" },
     ] },
   ]);
