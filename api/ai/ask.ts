@@ -325,7 +325,9 @@ export async function POST(req: Request): Promise<Response> {
       const statusResponse = await handleFreshAIStatus();
       const runtimeSnapshot = await statusResponse.json() as Record<string, unknown>;
       const answer = formatFreshRuntimeDiagnostic(runtimeSnapshot);
-      const conversationId = await conversationLedger(uid, b.conversationId, route, workspaceContext, model, goal, requestId, [], answer);
+      const diagnosticUser = await auth(req);
+      const diagnosticUid = diagnosticUser?.id ?? null;
+      const conversationId = await conversationLedger(diagnosticUid, b.conversationId, route, workspaceContext, model, goal, requestId, [], answer);
       return json({
         requestId,
         conversationId,
