@@ -43,3 +43,28 @@ export function summarizeFreshGrounding(claims) {
     correctnessAssessedCount: safe.filter((claim) => claim.correctness === "assessed").length,
   };
 }
+
+/**
+ * Reports only conflicts explicitly grouped by upstream evidence resolution.
+ * This avoids guessing that unrelated or merely differently worded claims disagree.
+ */
+export function detectFreshEvidenceConflicts(evidence = []) {
+  const groups = new Map();
+  for (const item of Array.isArray(evidence) ? evidence : []) {
+    if (!item || typeof item.conflictGroupId !== "string" || !item.conflictGroupId.trim()) continue;
+    const claim = String(item.claim ?? "").trim();
+    if (!claim) continue;
+    const group = groups.get(item.conflictGroupId) ?? [];
+    group.push({ id: item.id, source: item.source, claim });
+    groups.set(item.conflictGroupId, group);
+  }
+  return [...groups.entries()].flatMap(([conflictGroupId, items]) => {
+    const distinctClaims = new Set(items.map((item) => item.claim.normalize("NFKC").toLowerCase().replace(/\\s+/gu, " ")));
+    return distinctClaims.size > 1 ? [{
+      conflictGroupId,
+      evidenceIds: items.map((item) => item.id).filter(Boolean),
+      claims: items,
+      status: "conflicting-evidence",
+    }] : [];
+  });
+}
