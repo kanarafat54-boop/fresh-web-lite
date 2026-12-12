@@ -31,7 +31,7 @@ const onDisk = (p) => (fs.existsSync(p) ? fs.readFileSync(p, "utf8") : fail(`${p
 const expectTrain = train.map((r) => JSON.stringify(r)).join("\n") + "\n";
 const expectEval = evalSet.map((r) => JSON.stringify(r)).join("\n") + "\n";
 if (onDisk(TRAIN_OUT) !== expectTrain || onDisk(EVAL_OUT) !== expectEval) fail("committed data is stale: re-run node scripts/generate-fresh-knowledge-sft.mjs");
-console.log(`Fresh knowledge SFT data: PASS (${train.length} train rows, ${evalSet.length} answer-disjoint held-out recall questions)`);
+console.log(`Fresh knowledge SFT data: PASS (${train.length} train rows, ${evalSet.length} source- and answer-disjoint held-out recall questions)`);
 
 const splitTest = spawnSync("python3", ["training/test_build_training_mix.py"], { encoding: "utf8" });
 if (splitTest.status !== 0) fail(splitTest.stderr || splitTest.stdout || "training split regression tests failed");
