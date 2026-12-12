@@ -48,6 +48,8 @@ jobs:
         run: npm run test:fresh-evidence-reranker
       - name: Fresh AI withheld-answer sources and vault history recovery
         run: npm run test:fresh-evidence-and-history
+      - name: Fresh AI answer integrity (no leaked instructions, task-shape routing, honest fallbacks)
+        run: npm run test:fresh-answer-integrity
       - name: Fresh AI answer claim grounding tests
         run: npm run test:fresh-answer-grounding
       - name: Fresh AI adversarial answer-grounding prompt fixture
