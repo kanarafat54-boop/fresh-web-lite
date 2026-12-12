@@ -36,7 +36,9 @@ const STOP = new Set("about after again against because before being between cou
 const sha = (s, n = 16) => crypto.createHash("sha256").update(s).digest("hex").slice(0, n);
 const fill = (t, v) => t.replace("{h}", v.h).replace("{d}", v.d).replace("{p}", v.p);
 export const normalizeKnowledgeAnswer = (value) => answerBody(value).normalize("NFKC").toLocaleLowerCase("en").replace(/\s+/g, " ").trim();
-const isHeldOutAnswer = (answer) => Number.parseInt(sha(normalizeKnowledgeAnswer(answer), 8), 16) / 0xffffffff < 0.5;
+// Hold out whole source documents, not individual chunks or answer strings.
+// This prevents related sections from one document crossing the train/eval boundary.
+const isHeldOutSource = (source) => Number.parseInt(sha(String(source).normalize("NFKC").toLowerCase(), 8), 16) / 0xffffffff < 0.5;
 
 function parseTitle(title) {
   // "Doc: STEM — Heading (part i/n)"
@@ -66,7 +68,7 @@ export function build(chunks = collect()) {
   const train = [], evalSet = [];
   const seenEvalAnswers = new Set();
   for (const it of items) {
-    const heldOut = isHeldOutAnswer(it.c.content);
+    const heldOut = isHeldOutSource(it.c.source);
     const vars = { h: it.h, d: it.d, p: it.part ? ` (part ${it.part})` : "" };
     if (!heldOut) {
       for (const [i, tpl] of TRAIN_TEMPLATES.entries()) {
