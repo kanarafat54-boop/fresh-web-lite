@@ -97,17 +97,15 @@ class FreshRuntime:
 
         context = int(self.spec["contextLength"])
         selected = [item for item in required if item]
-        prompt = assemble(selected)
-        if len(encode(prompt, self.merges)) + 2 >= context:
-            raise PromptTooLong("Mandatory prompt and complete user request exceed model context")
-        for section in optional:
-            if not section:
-                continue
-            candidate = assemble(selected + [section])
-            if len(encode(candidate, self.merges)) + 2 >= context:
-                break
-            selected.append(section)
-            prompt = candidate
+        selected_optional = [item for item in optional if item]
+        prompt = assemble(selected + selected_optional)
+        while len(encode(prompt, self.merges)) + 2 >= context:
+            if not selected_optional:
+                raise PromptTooLong("Mandatory prompt and complete user request exceed model context")
+            # Optional sections are ordered by priority; remove the lowest-priority
+            # whole section first, preserving the complete user request and policy.
+            selected_optional.pop()
+            prompt = assemble(selected + selected_optional)
         return prompt
 
     def generate(self, prompt: str, max_new_tokens: int) -> str:
