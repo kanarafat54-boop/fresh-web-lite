@@ -14,6 +14,11 @@ export type FreshUnifiedInferenceRequest = {
   input: string;
   checkpointId?: string | null;
   maxTokens?: number;
+  promptSections?: {
+    required: string[];
+    optional: string[];
+    userRequest: string;
+  };
 };
 export type FreshUnifiedInferenceResult = {
   modelId: "fresh-unified-1";
@@ -123,7 +128,8 @@ export async function inferFreshUnified(request: FreshUnifiedInferenceRequest): 
         modelId: FRESH_UNIFIED_MODEL.id,
         checkpointId,
         modality: request.modality,
-        input,
+        input: request.promptSections?.userRequest ?? input,
+        ...(request.promptSections ? { promptSections: request.promptSections } : {}),
         maxTokens: Math.min(1024, Math.max(1, Math.floor(request.maxTokens ?? 512))),
       }),
       signal: controller.signal,
