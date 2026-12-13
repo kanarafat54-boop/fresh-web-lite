@@ -23,6 +23,9 @@ const SESSION_FLAG = "fresh_vault_unlocked";
 const KDF_STORAGE_KEY = "fresh_vault_kdf_v1";
 /** Envelope parameters come from the server, so cap the work they can demand. */
 const MAX_ENVELOPE_ITERATIONS = 1_000_000;
+/** Known plaintext sealed under the derived key, so a mistyped passphrase is rejected instead of silently accepted. */
+const KEY_CHECK_PLAINTEXT = "fresh-vault-key-check-v1";
+const KEY_CHECK_PURPOSE: FreshE2EEPurpose = "fresh-ai-preference";
 
 export type VaultStatus = {
   unlocked: boolean;
@@ -31,7 +34,7 @@ export type VaultStatus = {
   hasStoredKdf: boolean;
 };
 
-type StoredKdf = { saltB64: string; kid: string; iterations: number };
+type StoredKdf = { saltB64: string; kid: string; iterations: number; check?: string };
 
 function readStoredKdf(): StoredKdf | null {
   if (typeof localStorage === "undefined") return null;
@@ -44,7 +47,12 @@ function readStoredKdf(): StoredKdf | null {
       typeof parsed.kid === "string" &&
       typeof parsed.iterations === "number"
     ) {
-      return { saltB64: parsed.saltB64, kid: parsed.kid, iterations: parsed.iterations };
+      return {
+        saltB64: parsed.saltB64,
+        kid: parsed.kid,
+        iterations: parsed.iterations,
+        ...(typeof parsed.check === "string" ? { check: parsed.check } : {}),
+      };
     }
   } catch {
     /* ignore corrupt storage */
@@ -108,6 +116,19 @@ class FreshSecureVaultImpl {
       iterations,
     });
 
+    // Reusing this device's stored parameters: a wrong passphrase derives a different key, and sealing new
+    // history with it would make that history unreadable under the right passphrase. Reject it before any state changes.
+    const reusingStored = stored !== null && !existingSaltB64;
+    if (reusingStored && stored.check) {
+      let valid = false;
+      try {
+        valid = (await decryptText(stored.check, material, KEY_CHECK_PURPOSE)) === KEY_CHECK_PLAINTEXT;
+      } catch {
+        valid = false;
+      }
+      if (!valid) throw new Error("Incorrect vault passphrase. Nothing was changed; try again with the passphrase you used before.");
+    }
+
     this.material = material;
     this.passphraseKey = passphraseKey;
     this.envelopeKeys.clear();
@@ -115,10 +136,18 @@ class FreshSecureVaultImpl {
     this.saltB64 = bytesToBase64(usedSalt);
     this.iterations = usedIterations;
 
+    // New vault: record a check value. Legacy storage without one is upgraded only after a real envelope
+    // decrypts (see confirmPassphrase), because writing it now could lock in a mistyped passphrase.
+    const check = reusingStored
+      ? stored.check
+      : existingSaltB64
+        ? undefined
+        : await encryptText(KEY_CHECK_PLAINTEXT, material, KEY_CHECK_PURPOSE, { saltB64: this.saltB64, iterations: usedIterations });
     writeStoredKdf({
       saltB64: this.saltB64,
       kid: material.kid,
       iterations: usedIterations,
+      ...(check ? { check } : {}),
     });
 
     if (typeof sessionStorage !== "undefined") sessionStorage.setItem(SESSION_FLAG, "1");
@@ -174,12 +203,35 @@ class FreshSecureVaultImpl {
     payload: string,
     purpose: FreshE2EEPurpose,
   ): Promise<{ text: string; encrypted: boolean }> {
-    return decryptOrLegacy(payload, await this.materialFor(payload), purpose);
+    const result = await decryptOrLegacy(payload, await this.materialFor(payload), purpose);
+    if (result.encrypted) await this.confirmPassphrase();
+    return result;
   }
 
   async openStrict(payload: string, purpose: FreshE2EEPurpose): Promise<string> {
     if (!this.material) throw new Error("Vault is locked");
-    return decryptText(payload, (await this.materialFor(payload))!, purpose);
+    const text = await decryptText(payload, (await this.materialFor(payload))!, purpose);
+    await this.confirmPassphrase();
+    return text;
+  }
+
+  /**
+   * An authenticated decrypt just succeeded, which proves the passphrase is the one that sealed real history.
+   * Upgrade legacy storage (no check value) so later wrong-passphrase unlocks are rejected.
+   */
+  private async confirmPassphrase(): Promise<void> {
+    if (this.mode !== "passphrase" || !this.material || !this.saltB64 || !this.iterations) return;
+    const stored = readStoredKdf();
+    if (!stored || stored.check || stored.saltB64 !== this.saltB64 || stored.kid !== this.material.kid) return;
+    try {
+      const check = await encryptText(KEY_CHECK_PLAINTEXT, this.material, KEY_CHECK_PURPOSE, {
+        saltB64: this.saltB64,
+        iterations: this.iterations,
+      });
+      writeStoredKdf({ ...stored, check });
+    } catch {
+      /* best effort: storage may be full or unavailable */
+    }
   }
 
   /**

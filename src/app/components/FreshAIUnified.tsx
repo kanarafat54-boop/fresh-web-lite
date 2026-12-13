@@ -148,7 +148,7 @@ export default function FreshAIUnified() {
         if (cancelled) return;
         setTurns(opened.map((turn) => ({ role: turn.role, content: turn.content, createdAt: turn.createdAt })));
         const hasUnreadableEncrypted = opened.some((turn) =>
-          turn.encrypted && turn.content === "[Encrypted — unlock vault to read]",
+          turn.encrypted && turn.content.startsWith("[Encrypted"),
         );
         // Do not mark history complete while locked or while an ephemeral/wrong key
         // leaves sealed turns unreadable. A later vault unlock must retry decryption.
@@ -212,7 +212,7 @@ export default function FreshAIUnified() {
 
   async function sealRecentTurns(userText: string, assistantText: string, activeConversationId: string | null, token: string | undefined) {
     if (!freshSecureVault.status().unlocked) {
-      setVaultMessage("Vault is locked; this exchange was not sealed for at-rest storage.");
+      setVaultMessage("Vault is locked, so this exchange was not saved to your history and cannot be recovered later. Unlock the vault before sending to keep history.");
       return;
     }
     if (!activeConversationId || !token || !assistantText) {
