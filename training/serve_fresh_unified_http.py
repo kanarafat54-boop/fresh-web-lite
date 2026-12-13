@@ -17,7 +17,7 @@ from serve_fresh_unified import (
     BOS, EOS, SEP, BYTE_OFFSET, decode_token_ids, validate_artifacts,
 )
 
-MAX_BODY_BYTES = 32 * 1024
+MAX_BODY_BYTES = 64 * 1024
 MAX_NEW_TOKENS = 128
 
 
