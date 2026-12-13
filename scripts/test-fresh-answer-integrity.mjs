@@ -60,6 +60,9 @@ for (const factual of [
   "Prepare a briefing on the new service tax announced by the government.",
   "Draft a statement about the module of the election commission.",
   "Write a function that fetches the latest news and caches it.",
+  "Which companies build AI agents? Cite sources.",
+  "Verify whether OpenAI will develop an agent framework, with sources.",
+  "Build me a list of the current MTN Uganda services with sources.",
 ]) assert.equal(isFreshCraftRequest(factual), false, `must not be treated as a craft request: ${factual}`);
 for (const craft of ["Build a research agent that cites sources.", "Develop a framework for evaluating answers.", "Write a function that parses CSV rows.", ARCHITECTURE, ROADMAP]) {
   assert.equal(isFreshCraftRequest(craft), true, `should be a craft request: ${craft}`);

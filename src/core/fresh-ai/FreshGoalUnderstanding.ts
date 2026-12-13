@@ -47,12 +47,16 @@ const SELF_EVAL_VERB = /\b(?:evaluate|assess|critique|critically|review|audit|gr
 export function isFreshSelfEvaluationRequest(text: string): boolean {
   return SELF_EVAL_VERB.test(text) && SELF_SUBJECT.test(text);
 }
+// A question about the world, or an instruction to cite or verify, is factual even if it mentions building something.
+// "an agent that cites sources" describes the artifact, so only the imperative forms count.
+const FACT_QUESTION_FORM = /^\s*(?:who|which|where|when|is|are|does|did|has|have|verify|fact[- ]?check)\b/i;
+const PROOF_DEMAND = /(?:^|[.?!,;]\s*|\band\s+)(?:please\s+)?(?:cite|verify|fact[- ]?check)\b|\b(?:with|include|provide|add|give)\s+(?:me\s+)?(?:the\s+|your\s+|primary\s+)?(?:sources|citations|references)\b/i;
 /** True when the request asks for a designed/written technical artifact rather than a fact about the world. */
 export function isFreshCraftRequest(text: string): boolean {
   const craftShape = (CRAFT_VERB_ANY.test(text) && CRAFT_ARTIFACT_STRONG.test(text))
     || (CRAFT_VERB_ENGINEERING.test(text) && CRAFT_ARTIFACT_WEAK.test(text))
     || PLAN_REQUEST.test(text);
-  return craftShape && !WORLD_FACT_SIGNAL.test(text) && !EXPLICIT_LIVE_FACT.test(text) && !PUBLIC_ENTITY_QUESTION.test(text.trim());
+  return craftShape && !FACT_QUESTION_FORM.test(text) && !PROOF_DEMAND.test(text) && !WORLD_FACT_SIGNAL.test(text) && !EXPLICIT_LIVE_FACT.test(text) && !PUBLIC_ENTITY_QUESTION.test(text.trim());
 }
 const PUBLIC_ENTITY_QUESTION = /^\s*(?:who|what|when|where|why|how)\s+(?:is|was|are|were|did|does|do|has|have)\s+(?!you\b|your\b|fresh ai\b|fresh\b)[A-Z][A-Za-z0-9.-]*(?:\s+[A-Z][A-Za-z0-9.-]*)*/i;
 

@@ -81,3 +81,18 @@ export function rankFreshEvidence(query, evidence = [], options = {}) {
   }
   return selected;
 }
+
+const REQUEST_WORDS = new Set("investigate research verify latest newest recent advances advance provide include give list show find sources source references links evidence publication dates please about study studies paper papers explain summarize summary report happen happens happened happening news today current currently right now tell".split(" "));
+const stem = (term) => term.length > 3 && term !== "news" ? term.replace(/s$/, "") : term;
+// "uganda" and "ugandan" are the same subject; very short terms must match exactly.
+const sameSubject = (a, b) => a === b || (Math.min(a.length, b.length) >= 5 && (a.startsWith(b) || b.startsWith(a)));
+/**
+ * Drop search results that share no subject word with the question. It only judges questions with at least two
+ * subject words, and keeps everything when nothing matches (for example a question in another language).
+ */
+export function filterFreshRelevantSources(query, sources = []) {
+  const subject = [...new Set(tokenize(query).filter((term) => !REQUEST_WORDS.has(term)).map(stem))];
+  if (subject.length < 2) return sources;
+  const relevant = sources.filter((source) => tokenize(`${source.title ?? ""} ${source.snippet ?? ""}`).map(stem).some((term) => subject.some((wanted) => sameSubject(wanted, term))));
+  return relevant.length ? relevant : sources;
+}

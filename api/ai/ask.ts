@@ -20,6 +20,7 @@ import { resolveFreshDeterministicMath } from "../../src/core/fresh-ai/FreshDete
 import { analyzeFreshEnglish } from "../../src/core/fresh-ai/FreshNativeEnglish.js";
 import { createFreshSystemAwareness, formatFreshSystemAwareness, resolveFreshSystemTimeAnswer } from "../../src/core/fresh-ai/FreshSystemAwareness.js";
 import { formatFreshRuntimeDiagnostic, isFreshRuntimeDiagnosticRequest } from "../../src/core/fresh-ai/FreshRuntimeDiagnostic.js";
+import { filterFreshRelevantSources } from "../../src/core/fresh-ai/FreshEvidenceReranker.mjs";
 import { buildFreshBudgetedPrompt } from "../../src/core/fresh-ai/FreshPromptBudget.js";
 import "../../src/core/ara6/agents/defaultAgents.js";
 export const config = { maxDuration: 60 };
@@ -177,13 +178,13 @@ async function research(goal: string, request: Request): Promise<Evidence[]> {
       headers.set("x-fresh-research-client-signature", signature);
     }
     const r = await fetch(endpoint, { method: "POST", headers, signal: ac.signal, body: JSON.stringify({ query: goal, mode, maxSources: 10 }) });
-    if (!r.ok) return [];
+    if (!r.ok) { console.warn("FRESH_AI research request failed", { status: r.status }); return []; }
     const p = await r.json() as { claims?: Array<{ id?: string; text?: string; confidence?: number; sourceUrls?: string[] }>; sources?: Array<{ title?: string; url?: string; snippet?: string; publishedAt?: string }>; runId?: string };
     const sources = (p.sources ?? []).filter((source) => {
       if (!source.url) return false;
       try { const u = new URL(source.url); return u.protocol === "https:" || u.protocol === "http:"; } catch { return false; }
     });
-    const sourceByUrl = new Map(sources.map((source) => [source.url as string, source]));
+    const sourceByUrl = new Map(filterFreshRelevantSources(goal, sources).map((source) => [source.url as string, source]));
     const claims = (p.claims ?? []).filter((claim) => typeof claim.text === "string" && claim.text.trim());
     const groundedClaims = claims.flatMap((claim, index) => {
       // Do not silently attach a different source when those declared URLs are invalid or absent from the returned source list.
@@ -197,8 +198,8 @@ async function research(goal: string, request: Request): Promise<Evidence[]> {
       return [{ id: claim.id || `research-${p.runId || "run"}-${index + 1}`, source: sourceUrl, claim: claim.text as string, observedAt: source.publishedAt, confidence: typeof claim.confidence === "number" ? claim.confidence : .7 }];
     });
     if (groundedClaims.length) return groundedClaims;
-    return sources.filter((source) => source.snippet || source.title).map((source, index) => ({ id: `research-${p.runId || "run"}-${index + 1}`, source: source.url as string, claim: source.snippet || source.title as string, observedAt: source.publishedAt, confidence: .6 }));
-  } catch { return []; } finally { clearTimeout(timer); }
+    return [...sourceByUrl.values()].filter((source) => source.snippet || source.title).map((source, index) => ({ id: `research-${p.runId || "run"}-${index + 1}`, source: source.url as string, claim: source.snippet || source.title as string, observedAt: source.publishedAt, confidence: .6 }));
+  } catch (error) { console.warn("FRESH_AI research request errored", { name: error instanceof Error ? error.name : "unknown" }); return []; } finally { clearTimeout(timer); }
 }
 function memory(userId: string | null) { const c = service(); return { search: async (q: string, scope?: FreshMemoryRecord["scope"]): Promise<FreshMemoryRecord[]> => { if (!c || !userId) return []; let query = c.from("fresh_ai_memory").select("id,content,scope,created_at,source").eq("user_id", userId).order("updated_at", { ascending: false }).limit(32); if (scope) query = query.eq("scope", scope); const r = await query, words = q.toLowerCase().split(/\s+/).filter(x => x.length > 3); return (r.data ?? []).filter((x: MemoryRow) => !words.length || words.some(w => x.content.toLowerCase().includes(w))).slice(0, 8).map((x: MemoryRow) => ({ id: x.id, content: x.content, scope: x.scope, createdAt: x.created_at, source: x.source, trust: "untrusted", trustStage: "memory-retrieval", trustSource: x.source })) as FreshMemoryRecord[]; }, remember: async (x: FreshMemoryRecord) => { if (!c || !userId) return; const r = await c.from("fresh_ai_memory").upsert({ id: x.id, user_id: userId, scope: x.scope, content: x.content, source: "untrusted-memory:" + (x.source ?? "fresh-ai"), created_at: x.createdAt, updated_at: new Date().toISOString() }); if (r.error) throw new Error(`Fresh AI memory persistence failed: ${r.error.message}`); } }; }
 // Fresh AI is provider-independent: this endpoint calls no outside AI model.
@@ -217,7 +218,7 @@ async function platformKnowledge(goal: string): Promise<Awaited<ReturnType<typeo
 }
 
 async function persistPipeline(requestId: string, userId: string | null, pipeline: any[]) { const c = service(); if (!pipeline.length) return { configured: false, inserted: 0, error: "No pipeline events were produced" }; if (!c) { const status = getFreshAIPersistenceStatus(); return { configured: false, inserted: 0, error: status.reason || "Fresh AI server persistence is not configured", environment: status.environment }; } const rows = pipeline.map(x => ({ request_id: requestId, user_id: userId, stage: x.stage, status: x.status, started_at: x.startedAt, completed_at: x.completedAt ?? null, detail: x.detail ?? null, metrics: x.metrics ?? {} })); const r = await c.from("fresh_ai_pipeline_events").insert(rows); if (r.error) return { configured: true, inserted: 0, error: r.error.message }; return { configured: true, inserted: rows.length }; }
-async function loadConversation(userId: string | null, conversationId?: string) { const c = service(); if (!c || !userId || !conversationId) return { id: null as string | null, turns: [] as FreshConversationTurn[] }; const owner = await c.from("fresh_ai_conversations").select("id").eq("id", conversationId).eq("user_id", userId).maybeSingle(); if (!owner.data) return { id: null as string | null, turns: [] as FreshConversationTurn[] }; const r = await c.from("fresh_ai_conversation_turns").select("role,content,created_at").eq("conversation_id", conversationId).eq("user_id", userId).in("role", ["user", "assistant"]).order("created_at", { ascending: true }).limit(40); return { id: conversationId, turns: (r.data ?? []).filter((x: any) => typeof x.content === "string" && !x.content.startsWith("fresh-e2ee-v1:")).map((x: any) => ({ role: x.role, content: x.content, createdAt: x.created_at })) as FreshConversationTurn[] }; }
+async function loadConversation(userId: string | null, conversationId?: string) { const c = service(); if (!c || !userId || !conversationId) return { id: null as string | null, turns: [] as FreshConversationTurn[] }; const owner = await c.from("fresh_ai_conversations").select("id").eq("id", conversationId).eq("user_id", userId).maybeSingle(); if (!owner.data) return { id: null as string | null, turns: [] as FreshConversationTurn[] }; const r = await c.from("fresh_ai_conversation_turns").select("role,content,created_at").eq("conversation_id", conversationId).eq("user_id", userId).in("role", ["user", "assistant"]).order("created_at", { ascending: false }).limit(40); return { id: conversationId, turns: [...(r.data ?? [])].reverse().filter((x: any) => typeof x.content === "string" && !x.content.startsWith("fresh-e2ee-v1:")).map((x: any) => ({ role: x.role, content: x.content, createdAt: x.created_at })) as FreshConversationTurn[] }; }
 async function conversationLedger(userId: string | null, conversationId: string | undefined, route: string, workspace: FreshAIWorkspaceContext, model: string, goal: string, requestId: string, evidence: Evidence[], answer: string) {
   const c = service();
   if (!c || !userId) return conversationId ?? null;
@@ -491,7 +492,7 @@ export async function POST(req: Request): Promise<Response> {
     }
 
  const persistence = await persistPipeline(requestId, uid, r.pipeline);
- const e = sourceEvidence.map((item) => ({ title: item.sourceTitle || item.claim.slice(0, 160), url: item.source, snippet: item.sourceSnippet || item.claim, publishedAt: item.sourcePublishedAt || item.observedAt, provider: item.sourceProvider || "Fresh AI", kind: item.sourceKind || "web" as const }));
+ const e = [...new Map(sourceEvidence.map((item) => [item.source, item])).values()].map((item) => ({ title: item.sourceTitle || item.claim.slice(0, 160), url: item.source, snippet: item.sourceSnippet || item.claim, publishedAt: item.sourcePublishedAt || item.observedAt, provider: item.sourceProvider || "Fresh AI", kind: item.sourceKind || "web" as const }));
  const canonicalUrls = new Set(e.map((item) => { const url = new URL(item.url); url.hash = ""; url.hostname = url.hostname.toLowerCase().replace(/^www\./, ""); return url.toString(); }));
  const domains = new Set(e.map((item) => new URL(item.url).hostname.toLowerCase().replace(/^www\./, "")));
  const contradictionsDetected = (r.result.claims ?? []).some((item: any) => item.truth === "CONTRADICTED");

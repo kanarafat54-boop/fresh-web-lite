@@ -36,7 +36,8 @@ function inferAgent(skillId:string){if(skillId==="research")return"research" as 
 
 // Honest fallback when no generator produced a usable answer. It must never echo internal directives
 // (interpretation.desiredOutcome is an instruction to Fresh, not text for the user) and never promise work it is not doing.
-export function describeFreshGenerationUnavailable(interpretation:FreshGoalInterpretation):string {
+export function describeFreshGenerationUnavailable(interpretation:FreshGoalInterpretation,input=""):string {
+ if((input.match(/\b(oli otya|otya|nsobola|ntya|okuyiga|okusoma|webale|ssebo|nnyabo|bulungi)\b/gi)??[]).length>=2)return "I can’t understand or answer Luganda reliably yet, and Fresh’s own text model did not return a usable answer. Please try your question in English.";
  const task:Partial<Record<FreshIntent,string>>={design:"write a technical design for this request",plan:"write a plan or roadmap for this request",code:"write code or pseudocode for this request",analyze:"give that analysis",create:"write that content",research:"complete that research",learn:"teach that lesson"};
  const action=task[interpretation.intent]??"work this out";
  return "I can’t "+action+" right now. Fresh’s own text model did not return a usable answer, and my rule-based fallback cannot do this without inventing details. I can still do exact arithmetic, a limited grammar check, tell you the current time, report Fresh’s runtime status, and answer from Fresh Web Lite’s project documentation. Try one of those, or ask again once the native model is serving.";
@@ -72,14 +73,16 @@ function buildGroundedAnswer(input:string,evidence:Evidence[],interpretation:Fre
  if(interpretation.intent==="chat")return "Absolutely. I'm here. We can chat, brainstorm, solve something, plan a project, work on code, or explore an idea together. What would you like to talk about?";
  if(!safeEvidence.length&&interpretation.needsEvidence)return "I couldn’t verify this from the evidence available to Fresh AI right now, so I won’t guess or substitute unrelated platform documentation. Please try again when research sources are available.";
  if(!safeEvidence.length){
-  if(interpretation.intent==="create"){
+  // The built-in samples ignore topics, so they are offered only when no topic was asked for.
+  if(interpretation.intent==="create"&&!/\b(about|on|for|regarding|to)\b/i.test(input)){
    if(/\b(song|lyrics)\b/i.test(input))return createFreshSong(input);
    if(/\bpoem\b/i.test(input))return createFreshPoem(input);
   }
   if(isFreshSelfEvaluationRequest(input))return describeFreshSelfEvaluation();
   const pronoun=unresolvedReference(input,hasPriorUserTurn);
   if(pronoun&&(interpretation.intent==="answer"||interpretation.intent==="analyze"))return "I can’t tell what “"+pronoun+"” refers to, and there is no earlier message to go on. Tell me which thing you mean and I’ll answer.";
-  return describeFreshGenerationUnavailable(interpretation);
+  if(!hasPriorUserTurn&&/^\s*which\s+(?:one\s+)?(?:is|are)\s+(?:the\s+)?(?:\w+er|\w+est|best|worst|(?:more|most)\s+\w+)\s*\?*\s*$/i.test(input))return "Which things do you want me to compare? Name them and I’ll answer from there.";
+  return describeFreshGenerationUnavailable(interpretation,input);
  }
  const kbItems=safeEvidence.filter(item=>typeof item.id==="string"&&item.id.startsWith("kb-"));
  if(kbItems.length&&!interpretation.needsEvidence){const evidenceLines=safeEvidence.slice(0,6).map((item,index)=>(index+1)+". "+item.claim).join(" ");return "From Fresh Web Lite’s retrieved project documentation (source-grounded notes, not a trained-model response): "+evidenceLines;}
