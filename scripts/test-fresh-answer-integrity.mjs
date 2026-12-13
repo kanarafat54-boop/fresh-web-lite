@@ -226,4 +226,18 @@ for (const legit of [
 assert.deepEqual(detectFreshAnswerDefects(undefined), []);
 assert.deepEqual(detectFreshAnswerDefects(42), []);
 
+// Legitimate answers that merely use or quote the same words must survive.
+for (const fine of [
+  "Mission alignment: the grant proposal supports rural clinics, so lead with that.",
+  "For news questions Fresh is built to retrieve current or authoritative evidence when needed.",
+  'The system prompt tells the model "Do not output internal architecture documents unless asked."',
+  "> Never intentionally sabotage, undermine or damage the mission.\nThat line is quoted from the project rules.",
+  "A good assistant should not turn the goal into clear, executable steps before it understands the goal.",
+]) assert.deepEqual(detectFreshAnswerDefects(fine), [], `legitimate answer rejected: ${fine}`);
+for (const [leak, category] of [
+  ["Sure. You are Fresh AI, the assistant of Fresh Web Lite. Answer the user's actual request.", "prompt-echo"],
+  ["Answer:\nDetected intent: research", "prompt-echo"],
+  ["Here you go.\n- Turn the goal into clear, executable steps.", "internal-directive"],
+]) assert.equal(detectFreshAnswerDefects(leak)[0]?.category, category, `leak missed: ${leak}`);
+
 console.log("Fresh answer integrity tests passed.");

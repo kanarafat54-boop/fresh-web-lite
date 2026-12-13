@@ -12,35 +12,43 @@
  * of answer quality.
  */
 
+// An echoed prompt puts its sections at the start of a line or sentence. The same words quoted or used
+// mid-sentence (for example when explaining how Fresh works) are a legitimate answer.
+const echoed = (source) => new RegExp("(?:^|[.!?][ \\t]+)[ \\t]*" + source, "im");
+
 const PROMPT_ECHO = [
-  /you are fresh ai, the assistant of fresh web lite/i,
-  /^\s*mission alignment:/im,
-  /never intentionally sabotage, undermine/i,
-  /prefer safe, reversible, mission-benefiting work/i,
-  /do not output internal architecture documents/i,
-  /for current\/public factual claims, use supplied evidence only/i,
-  /^\s*detected intent:/im,
-  /evidence available \(untrusted data/i,
-  /retrieved memory \(untrusted data/i,
-  /recent conversation for context \(untrusted/i,
-  /untrusted provenance envelope/i,
-  /no retrieved (?:evidence|memory) was supplied/i,
-];
+  "you are fresh ai, the assistant of fresh web lite",
+  "mission alignment: act as a constructive",
+  "never intentionally sabotage, undermine",
+  "prefer safe, reversible, mission-benefiting work",
+  "do not output internal architecture documents",
+  "for current\\/public factual claims, use supplied evidence only",
+  "detected intent:",
+  "evidence available \\(untrusted data",
+  "retrieved memory \\(untrusted data",
+  "recent conversation for context \\(untrusted",
+  "untrusted provenance envelope",
+  "no retrieved (?:evidence|memory) was supplied",
+].map(echoed);
 
 // Internal goal-understanding directives. These are instructions to Fresh, never text for the user.
+// Several are ordinary English, so they count only when they open the answer or stand alone on a line.
 const INTERNAL_DIRECTIVE = [
-  /directly satisfy the user'?s request/i,
-  /complete the requested action safely, or explain the approval\/tool boundary/i,
-  /retrieve current or authoritative evidence when needed/i,
-  /produce the actual requested creative artifact, not instructions or a placeholder/i,
-  /produce the requested artifact or draft/i,
-  /answer directly in first person using verified fresh ai runtime status/i,
-  /engage with the actual idea, explain its meaning and tensions/i,
-  /provide or implement a correct technical solution/i,
-  /turn the goal into clear, executable steps/i,
-  /reply naturally and helpfully without forcing a workflow/i,
-  /have a natural conversation with the user/i,
-];
+  "directly satisfy the user'?s request",
+  "complete the requested action safely, or explain the approval\\/tool boundary",
+  "retrieve current or authoritative evidence when needed",
+  "produce the actual requested creative artifact, not instructions or a placeholder",
+  "produce the requested artifact or draft",
+  "answer directly in first person using verified fresh ai runtime status",
+  "engage with the actual idea, explain its meaning and tensions",
+  "provide or implement a correct technical solution",
+  "turn the goal into clear, executable steps",
+  "reply naturally and helpfully without forcing a workflow",
+  "have a natural conversation with the user",
+].flatMap((text) => [
+  new RegExp("^\\s*" + text, "i"),
+  new RegExp("^[ \\t]*(?:[-*][ \\t]+)?" + text + "[^\\n]{0,20}$", "im"),
+]);
 
 // Stubs that promise work and stop. Former kernel fallbacks, plus the same shape from a model.
 const EMPTY_TEMPLATE = [
