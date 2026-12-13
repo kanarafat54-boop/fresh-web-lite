@@ -190,4 +190,37 @@ vault.lock();
   vault.lock();
 }
 
+// ---- Two accounts on one device keep separate key parameters.
+{
+  newDevice();
+  await vault.unlockWithPassphrase(PASS); // written before entries were per account
+  const sealedByA = await vault.seal("from account A", CONVO);
+  vault.lock();
+  vault.setOwner("user-a");
+  await vault.unlockWithPassphrase(PASS);
+  assert.equal(storage.has(KDF_KEY), false, "a proven device-wide entry moves to its account");
+  assert.equal((await vault.open(sealedByA, CONVO)).text, "from account A");
+  vault.setOwner("user-b");
+  assert.equal(vault.status().unlocked, false, "switching accounts locks the vault");
+  await vault.unlockWithPassphrase("account b passphrase");
+  assert.ok(storage.has(`${KDF_KEY}:user-b`));
+  await assert.rejects(vault.open(sealedByA, CONVO), "account B cannot read account A's history");
+  vault.setOwner("user-a");
+  await assert.rejects(vault.unlockWithPassphrase("account b passphrase"), /Incorrect vault passphrase/);
+  await vault.unlockWithPassphrase(PASS);
+  vault.setOwner(null);
+
+  // A reset by one account leaves an unclaimed device-wide entry for its owner.
+  newDevice();
+  await vault.unlockWithPassphrase(PASS);
+  const shared = storage.get(KDF_KEY);
+  vault.lock();
+  vault.setOwner("user-b");
+  await assert.rejects(vault.unlockWithPassphrase("account b passphrase"), /Incorrect vault passphrase/);
+  vault.resetStoredKdf();
+  await vault.unlockWithPassphrase("account b passphrase");
+  assert.equal(storage.get(KDF_KEY), shared);
+  vault.setOwner(null);
+}
+
 console.log("Fresh vault tests passed.");

@@ -36,11 +36,17 @@ export type VaultStatus = {
 
 type StoredKdf = { saltB64: string; kid: string; iterations: number; check?: string };
 
-function readStoredKdf(): StoredKdf | null {
+/** Marks an account that reset its parameters, so it no longer inherits the old device-wide entry. */
+const KDF_RESET = "reset";
+
+const kdfKey = (owner: string | null) => (owner ? `${KDF_STORAGE_KEY}:${owner}` : KDF_STORAGE_KEY);
+
+/** Each account has its own entry. Devices used before that fall back to the device-wide one. */
+function readStoredKdf(owner: string | null): StoredKdf | null {
   if (typeof localStorage === "undefined") return null;
   try {
-    const raw = localStorage.getItem(KDF_STORAGE_KEY);
-    if (!raw) return null;
+    const raw = localStorage.getItem(kdfKey(owner)) ?? localStorage.getItem(KDF_STORAGE_KEY);
+    if (!raw || raw === KDF_RESET) return null;
     const parsed = JSON.parse(raw) as Partial<StoredKdf>;
     if (
       typeof parsed.saltB64 === "string" &&
@@ -60,14 +66,20 @@ function readStoredKdf(): StoredKdf | null {
   return null;
 }
 
-function writeStoredKdf(params: StoredKdf): void {
+function writeStoredKdf(owner: string | null, params: StoredKdf): void {
   if (typeof localStorage === "undefined") return;
-  localStorage.setItem(KDF_STORAGE_KEY, JSON.stringify(params));
+  localStorage.setItem(kdfKey(owner), JSON.stringify(params));
 }
 
-function clearStoredKdf(): void {
+function clearStoredKdf(owner: string | null): void {
   if (typeof localStorage === "undefined") return;
-  localStorage.removeItem(KDF_STORAGE_KEY);
+  if (owner) localStorage.setItem(kdfKey(owner), KDF_RESET);
+  else localStorage.removeItem(KDF_STORAGE_KEY);
+}
+
+/** Once an account has proved the device-wide entry is its own, other accounts should not be checked against it. */
+function retireSharedKdf(owner: string | null): void {
+  if (owner && typeof localStorage !== "undefined") localStorage.removeItem(KDF_STORAGE_KEY);
 }
 
 class FreshSecureVaultImpl {
@@ -80,8 +92,17 @@ class FreshSecureVaultImpl {
   /** First salt seen per key id. A passphrase key keeps one salt; temporary keys used a new one per message. */
   private envelopeSalts = new Map<string, string>();
 
+  private owner: string | null = null;
+
   constructor() {
     assertFreshE2EEContract();
+  }
+
+  /** Scopes stored key parameters to the signed-in account. Changing accounts locks the vault. */
+  setOwner(userId: string | null): void {
+    if (userId === this.owner) return;
+    this.lock();
+    this.owner = userId;
   }
 
   status(): VaultStatus {
@@ -89,7 +110,7 @@ class FreshSecureVaultImpl {
       unlocked: this.material !== null,
       kid: this.material?.kid ?? null,
       mode: this.mode,
-      hasStoredKdf: readStoredKdf() !== null,
+      hasStoredKdf: readStoredKdf(this.owner) !== null,
     };
   }
 
@@ -98,7 +119,7 @@ class FreshSecureVaultImpl {
    * sealed envelopes remain openable. Pass existingSaltB64 to force a specific salt.
    */
   async unlockWithPassphrase(passphrase: string, existingSaltB64?: string): Promise<VaultStatus> {
-    const stored = readStoredKdf();
+    const stored = readStoredKdf(this.owner);
     const saltBytes = existingSaltB64
       ? base64ToBytes(existingSaltB64)
       : stored
@@ -146,12 +167,14 @@ class FreshSecureVaultImpl {
       : existingSaltB64
         ? undefined
         : await encryptText(KEY_CHECK_PLAINTEXT, material, KEY_CHECK_PURPOSE, { saltB64: this.saltB64, iterations: usedIterations });
-    writeStoredKdf({
+    writeStoredKdf(this.owner, {
       saltB64: this.saltB64,
       kid: material.kid,
       iterations: usedIterations,
       ...(check ? { check } : {}),
     });
+
+    if (reusingStored && stored.check) retireSharedKdf(this.owner);
 
     if (typeof sessionStorage !== "undefined") sessionStorage.setItem(SESSION_FLAG, "1");
     return this.status();
@@ -183,7 +206,7 @@ class FreshSecureVaultImpl {
 
   /** Destructive: forgets KDF params so old sealed rows cannot be opened with this device identity. */
   resetStoredKdf(): void {
-    clearStoredKdf();
+    clearStoredKdf(this.owner);
     this.lock();
   }
 
@@ -191,7 +214,7 @@ class FreshSecureVaultImpl {
     if (this.saltB64 && this.iterations && this.material) {
       return { saltB64: this.saltB64, iterations: this.iterations, kid: this.material.kid };
     }
-    const stored = readStoredKdf();
+    const stored = readStoredKdf(this.owner);
     if (stored) return stored;
     return null;
   }
@@ -228,14 +251,15 @@ class FreshSecureVaultImpl {
     if (this.mode !== "passphrase" || !this.material || !this.saltB64 || !this.iterations) return;
     // History from another device says nothing about this device's stored parameters.
     if (parseEnvelope(payload).salt !== this.saltB64) return;
-    const stored = readStoredKdf();
+    const stored = readStoredKdf(this.owner);
     if (!stored || stored.check || stored.saltB64 !== this.saltB64 || stored.kid !== this.material.kid) return;
     try {
       const check = await encryptText(KEY_CHECK_PLAINTEXT, this.material, KEY_CHECK_PURPOSE, {
         saltB64: this.saltB64,
         iterations: this.iterations,
       });
-      writeStoredKdf({ ...stored, check });
+      writeStoredKdf(this.owner, { ...stored, check });
+      retireSharedKdf(this.owner);
     } catch {
       /* best effort: storage may be full or unavailable */
     }

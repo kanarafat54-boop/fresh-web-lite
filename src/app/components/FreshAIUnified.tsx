@@ -131,8 +131,8 @@ export default function FreshAIUnified() {
     let owner: string | null = null;
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
       const next = session?.user.id ?? null;
+      freshSecureVault.setOwner(next);
       if (owner && next !== owner) {
-        freshSecureVault.lock();
         pendingSealsRef.current.clear();
         historyLoadedRef.current = false;
         setTurns([]);
