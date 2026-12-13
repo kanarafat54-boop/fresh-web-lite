@@ -4,7 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    # PR #340 is intentionally stacked on the open PR #335 feature branch.
+    # Include that base so its Fresh AI vault/evidence regression suite actually runs before #335 merges.
+    branches: [main, feat/fresh-ai-native-system-awareness-v1]
   workflow_dispatch:
 
 permissions:
