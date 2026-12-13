@@ -61,6 +61,8 @@ class FreshHttpBoundaryTests(unittest.TestCase):
         self.runtime.status = "ready"
         self.runtime.serving_token = "t" * 32
         self.runtime.checkpoint_id = "ckpt-1"
+        self.runtime.spec = {"contextLength": 40}
+        self.runtime.merges = []
         self.calls = []
 
         def generate(prompt, max_new_tokens):
@@ -99,14 +101,36 @@ class FreshHttpBoundaryTests(unittest.TestCase):
         self.runtime.serving_token = "t" * 32
         self.assertEqual(self.infer()[0], 503)
 
-    def test_infer_reports_context_overflow(self):
+    def test_infer_drops_low_priority_optional_context_before_overflow(self):
         self.make_ready()
+        status, body = self.infer(
+            input="Q",
+            promptSections={
+                "required": ["R"],
+                "optional": ["A" * 5, "B" * 5],
+                "userRequest": "Q",
+            },
+        )
+        self.assertEqual(status, 200)
+        prompt, _count = self.calls[-1]
+        self.assertIn("User request:\nQ", prompt)
+        self.assertIn("A" * 5, prompt)
+        self.assertNotIn("B" * 5, prompt)
+        self.assertEqual(body["status"], "ready")
 
-        def too_long(_prompt, _count):
-            raise PromptTooLong("too long")
-
-        self.runtime.generate = too_long
-        self.assertEqual(self.infer(), (413, {"error": "prompt_exceeds_model_context"}))
+    def test_infer_reports_context_overflow_when_mandatory_content_cannot_fit(self):
+        self.make_ready()
+        status, body = self.infer(
+            input="Q",
+            promptSections={
+                "required": ["R" * 100],
+                "optional": ["optional"],
+                "userRequest": "Q",
+            },
+        )
+        self.assertEqual(status, 413)
+        self.assertEqual(body, {"error": "prompt_exceeds_model_context"})
+        self.assertEqual(self.calls, [])
 
 
 if __name__ == "__main__":
