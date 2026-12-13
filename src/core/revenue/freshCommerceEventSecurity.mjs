@@ -1,0 +1,3 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+export function signFreshCommerceEvent(rawBody,secret){if(typeof rawBody!=="string")throw new Error("Raw event body must be text.");if(typeof secret!=="string"||Buffer.byteLength(secret,"utf8")<32)throw new Error("Commerce event secret must contain at least 32 bytes.");return createHmac("sha256",secret).update(rawBody,"utf8").digest("hex");}
+export function verifyFreshCommerceEventSignature({rawBody,signature,secret}){try{const expected=signFreshCommerceEvent(rawBody,secret),a=Buffer.from(String(signature??""),"hex"),b=Buffer.from(expected,"hex");return a.length===b.length&&timingSafeEqual(a,b);}catch{return false;}}

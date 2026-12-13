@@ -64,6 +64,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Money",
     items: [
       { id: "wallet", label: "Wallet", hint: "Balances and payments", icon: "▣" },
+      { id: "business", label: "Business", hint: "Subscriptions, earnings and partner services", icon: "▤" },
       { id: "crypto", label: "Crypto", hint: "On-chain assets", icon: "◐" },
     ],
   },

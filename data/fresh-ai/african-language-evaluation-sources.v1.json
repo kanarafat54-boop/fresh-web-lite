@@ -1,0 +1,500 @@
+{
+  "schema": "fresh-ai-african-language-evaluation-sources-v1",
+  "purpose": "evaluation-source-registry-only",
+  "evaluationOnly": true,
+  "trainingAllowed": false,
+  "productionPromotionAllowed": false,
+  "datasetDownloadsPerformed": false,
+  "languages": [
+    {
+      "code": "eng",
+      "name": "English (Ugandan context)",
+      "family": "Germanic",
+      "priority": "source-baseline"
+    },
+    {
+      "code": "lug",
+      "name": "Luganda",
+      "family": "Bantu",
+      "priority": "tier-1"
+    },
+    {
+      "code": "swa",
+      "name": "Swahili",
+      "family": "Bantu",
+      "priority": "tier-1"
+    },
+    {
+      "code": "ach",
+      "name": "Acholi",
+      "family": "Nilotic",
+      "priority": "tier-1"
+    },
+    {
+      "code": "lgg",
+      "name": "Lugbara",
+      "family": "Central Sudanic",
+      "priority": "tier-1"
+    },
+    {
+      "code": "teo",
+      "name": "Ateso",
+      "family": "Nilotic",
+      "priority": "tier-1"
+    },
+    {
+      "code": "nyn",
+      "name": "Runyankole",
+      "family": "Bantu",
+      "priority": "tier-1"
+    },
+    {
+      "code": "ttj",
+      "name": "Rutooro",
+      "family": "Bantu",
+      "priority": "tier-2"
+    },
+    {
+      "code": "xog",
+      "name": "Lusoga",
+      "family": "Bantu",
+      "priority": "tier-2"
+    },
+    {
+      "code": "cgg",
+      "name": "Rukiga",
+      "family": "Bantu",
+      "priority": "tier-2"
+    },
+    {
+      "code": "gwr",
+      "name": "Lugwere",
+      "family": "Bantu",
+      "priority": "tier-2"
+    },
+    {
+      "code": "kin",
+      "name": "Kinyarwanda",
+      "family": "Bantu",
+      "priority": "tier-2"
+    },
+    {
+      "code": "koo",
+      "name": "Rukonjo",
+      "family": "Bantu",
+      "priority": "tier-2"
+    },
+    {
+      "code": "lsm",
+      "name": "Samia",
+      "family": "Bantu",
+      "priority": "tier-2"
+    },
+    {
+      "code": "myx",
+      "name": "Lumasaba",
+      "family": "Bantu",
+      "priority": "tier-2"
+    },
+    {
+      "code": "nuj",
+      "name": "Lunyole",
+      "family": "Bantu",
+      "priority": "tier-2"
+    },
+    {
+      "code": "nyo",
+      "name": "Runyoro",
+      "family": "Bantu",
+      "priority": "tier-2"
+    },
+    {
+      "code": "rub",
+      "name": "Lugungu",
+      "family": "Bantu",
+      "priority": "tier-2"
+    },
+    {
+      "code": "ruc",
+      "name": "Ruruuli",
+      "family": "Bantu",
+      "priority": "tier-2"
+    },
+    {
+      "code": "rwm",
+      "name": "Kwamba",
+      "family": "Bantu",
+      "priority": "tier-2"
+    },
+    {
+      "code": "tlj",
+      "name": "Lubwisi",
+      "family": "Bantu",
+      "priority": "tier-2"
+    },
+    {
+      "code": "adh",
+      "name": "Dhopadhola",
+      "family": "Nilotic",
+      "priority": "tier-2"
+    },
+    {
+      "code": "alz",
+      "name": "Alur",
+      "family": "Nilotic",
+      "priority": "tier-2"
+    },
+    {
+      "code": "kdi",
+      "name": "Kumam",
+      "family": "Nilotic",
+      "priority": "tier-2"
+    },
+    {
+      "code": "kdj",
+      "name": "Karamojong",
+      "family": "Nilotic",
+      "priority": "tier-2"
+    },
+    {
+      "code": "kpz",
+      "name": "Kupsabiny",
+      "family": "Nilotic",
+      "priority": "tier-2"
+    },
+    {
+      "code": "laj",
+      "name": "Lango",
+      "family": "Nilotic",
+      "priority": "tier-2"
+    },
+    {
+      "code": "pok",
+      "name": "Pokot",
+      "family": "Nilotic",
+      "priority": "tier-2"
+    },
+    {
+      "code": "bfa",
+      "name": "Bari",
+      "family": "Central Sudanic",
+      "priority": "tier-2"
+    },
+    {
+      "code": "keo",
+      "name": "Kakwa",
+      "family": "Central Sudanic",
+      "priority": "tier-2"
+    },
+    {
+      "code": "luc",
+      "name": "Aringa",
+      "family": "Central Sudanic",
+      "priority": "tier-2"
+    },
+    {
+      "code": "mhi",
+      "name": "Ma'di",
+      "family": "Central Sudanic",
+      "priority": "tier-2"
+    },
+    {
+      "code": "ibo",
+      "name": "Igbo",
+      "family": "Volta-Niger",
+      "priority": "tier-3"
+    }
+  ],
+  "evaluationDimensions": [
+    "translation-quality",
+    "dialogue-context",
+    "coreference",
+    "register-consistency",
+    "cultural-grounding",
+    "code-switching",
+    "spelling-variation",
+    "transliteration",
+    "question-answering",
+    "abstention",
+    "speech-transcription",
+    "speech-synthesis"
+  ],
+  "sources": [
+    {
+      "id": "sunbird-salt",
+      "name": "Sunbird African Language Technology (SALT)",
+      "datasetUrl": "https://huggingface.co/datasets/Sunbird/salt",
+      "documentationUrl": "https://sunbird.ai/salt-dataset/",
+      "toolkitUrl": "https://github.com/SunbirdAI/salt",
+      "license": "CC-BY-SA-4.0",
+      "licenseEvidenceUrl": "https://huggingface.co/datasets/Sunbird/salt",
+      "licenseStatus": "identified-review-required",
+      "accessStatus": "gated",
+      "evaluationAllowed": false,
+      "trainingAllowed": false,
+      "ingestionStatus": "blocked-until-owner-access-and-attribution-review",
+      "coverage": {
+        "text": [
+          "eng",
+          "lug",
+          "ach",
+          "lgg",
+          "teo",
+          "nyn",
+          "swa",
+          "ibo",
+          "ttj",
+          "xog"
+        ],
+        "multispeakerAudio": [
+          "eng",
+          "lug",
+          "ach",
+          "lgg",
+          "teo",
+          "nyn"
+        ],
+        "studioAudio": [
+          "eng",
+          "lug",
+          "ach",
+          "lgg",
+          "teo",
+          "nyn",
+          "swa"
+        ]
+      },
+      "note": "The Hugging Face card identifies CC-BY-SA-4.0 and gated access. Preserve attribution/share-alike obligations; actual dataset files were not accessed or downloaded."
+    },
+    {
+      "id": "sunbird-salt-31",
+      "name": "SALT-31 machine translation benchmark",
+      "datasetUrl": "https://huggingface.co/datasets/Sunbird/salt-31",
+      "paperUrl": "https://aclanthology.org/2026.africanlp-main.21/",
+      "documentationUrl": "https://salt.sunbird.ai/datasets/salt-31/",
+      "license": "not-confirmed",
+      "licenseStatus": "unverified",
+      "accessStatus": "public-dataset-card",
+      "evaluationAllowed": false,
+      "trainingAllowed": false,
+      "ingestionStatus": "blocked-until-license-and-access-review",
+      "coverage": {
+        "text": [
+          "eng",
+          "lug",
+          "cgg",
+          "gwr",
+          "kin",
+          "koo",
+          "lsm",
+          "myx",
+          "nuj",
+          "xog",
+          "nyn",
+          "nyo",
+          "rub",
+          "ruc",
+          "rwm",
+          "swa",
+          "tlj",
+          "ttj",
+          "ach",
+          "adh",
+          "alz",
+          "kdi",
+          "kdj",
+          "kpz",
+          "laj",
+          "pok",
+          "teo",
+          "bfa",
+          "keo",
+          "lgg",
+          "luc",
+          "mhi"
+        ]
+      },
+      "size": {
+        "englishSentences": 100,
+        "scenarios": 20,
+        "sentencesPerScenario": 5
+      },
+      "limitations": [
+        "Small diagnostic MT benchmark, not a general capability benchmark.",
+        "Does not cover every dialect, sociolinguistic register or code-switching pattern.",
+        "Text-only benchmark; it does not establish speech capability."
+      ],
+      "note": "Use as a candidate evaluation benchmark only after license, access and split-integrity review."
+    },
+    {
+      "id": "carthigan-nile-luganda-tools-v1-1",
+      "name": "Nile-Luganda-Tools v1.1",
+      "datasetUrl": "https://huggingface.co/datasets/carthigan-research/Nile-Luganda-Tools",
+      "sourceCodeUrl": "https://github.com/Carthigan-Inc/nile-luganda-tools",
+      "license": "Apache-2.0",
+      "licenseEvidenceUrl": "https://github.com/Carthigan-Inc/nile-luganda-tools/blob/main/LICENSE",
+      "licenseStatus": "verified",
+      "accessStatus": "public",
+      "evaluationAllowed": false,
+      "trainingAllowed": false,
+      "nativeSpeakerReviewRequired": true,
+      "nativeSpeakerReviewStatus": "pending",
+      "ingestionStatus": "blocked-until-native-speaker-review-and-permission-evaluation-audit",
+      "coverage": {
+        "text": [
+          "lug",
+          "eng"
+        ],
+        "registers": [
+          "luganda",
+          "luglish"
+        ],
+        "tasks": [
+          "tool-calling",
+          "function-calling",
+          "multi-tool",
+          "clarification",
+          "no-tool",
+          "East-African-clock",
+          "UGX-math"
+        ]
+      },
+      "size": {
+        "totalExamples": 6068,
+        "train": 4856,
+        "validation": 606,
+        "test": 606
+      },
+      "limitations": [
+        "The dataset card marks every v1.1 row needs_native_review=true; no native-speaker audit has been independently verified.",
+        "The generator creates templated/synthetic tool-use examples; it is not a naturally occurring conversation corpus.",
+        "The evaluation harness scores tool selection, arguments, no-tool false positives and clock parsing, but does not score requires_confirmation or verify that user approval was obtained before a consequential tool call.",
+        "The tool schema covers one offline mobile assistant, not Fresh AI's full runtime, permissions or connector surface.",
+        "The dataset's zero-leakage claim is author-reported and must be independently rechecked before held-out benchmark use."
+      ],
+      "note": "High-value Luganda/Luglish evaluation candidate. Keep evaluationOnly and blocked until native-speaker review, independent split/leakage verification, and explicit confirmation/authorization scoring are complete. Metadata and repository both identify Apache-2.0. No dataset files were downloaded."
+    },
+    {
+      "id": "masakhane-masakhanews",
+      "name": "MasakhaNEWS",
+      "datasetUrl": "https://huggingface.co/datasets/masakhane/masakhanews",
+      "paperUrl": "https://arxiv.org/abs/2305.06897",
+      "license": "Hugging Face metadata afl-3.0; README body says CC 4.0 Non-Commercial",
+      "licenseStatus": "conflicting",
+      "accessStatus": "public",
+      "evaluationAllowed": false,
+      "trainingAllowed": false,
+      "ingestionStatus": "blocked-until-license-clarification",
+      "coverage": {
+        "text": [
+          "lug",
+          "swa"
+        ],
+        "tasks": [
+          "news-topic-classification"
+        ]
+      },
+      "size": {
+        "totalRows": 31088,
+        "lug": {
+          "train": 771,
+          "validation": 110,
+          "test": 223
+        },
+        "swa": {
+          "train": 1658,
+          "validation": 237,
+          "test": 476
+        }
+      },
+      "limitations": [
+        "Hugging Face metadata says afl-3.0 while the README licensing section says CC 4.0 Non-Commercial.",
+        "News-topic classification is not a general conversational or reasoning benchmark.",
+        "Source collection and annotation provenance require further review."
+      ],
+      "note": "Useful held-out classification candidate for Luganda and Swahili, but blocked until the dataset owner clarifies the conflicting license metadata and card text."
+    },
+    {
+      "id": "masakhane-masakhapos",
+      "name": "MasakhaPOS",
+      "datasetUrl": "https://huggingface.co/datasets/masakhane/masakhapos",
+      "paperUrl": "https://aclanthology.org/2023.acl-long.609/",
+      "license": "Hugging Face metadata afl-3.0; README body says CC 4.0 Non-Commercial",
+      "licenseStatus": "conflicting",
+      "accessStatus": "public",
+      "evaluationAllowed": false,
+      "trainingAllowed": false,
+      "ingestionStatus": "blocked-until-license-clarification",
+      "coverage": {
+        "text": [
+          "lug",
+          "swa"
+        ],
+        "tasks": [
+          "part-of-speech-tagging"
+        ]
+      },
+      "size": {
+        "totalRows": 30494,
+        "lug": {
+          "train": 733,
+          "validation": 146,
+          "test": 586
+        },
+        "swa": {
+          "train": 693,
+          "validation": 138,
+          "test": 553
+        }
+      },
+      "limitations": [
+        "Hugging Face metadata says afl-3.0 while the README licensing section says CC 4.0 Non-Commercial.",
+        "POS tagging measures token-level linguistic structure, not assistant conversation, factuality or tool-use capability.",
+        "Native-speaker review of Fresh AI's own task labels remains necessary."
+      ],
+      "note": "Potential linguistic diagnostic for Luganda and Swahili, not a general assistant benchmark. Blocked until license clarification."
+    },
+    {
+      "id": "masakhane-afriqa",
+      "name": "AfriQA",
+      "datasetUrl": "https://huggingface.co/datasets/masakhane/afriqa",
+      "paperUrl": "https://arxiv.org/abs/2305.06897",
+      "license": "Hugging Face metadata cc-by-sa-4.0; README body says CC 4.0 Non-Commercial",
+      "licenseStatus": "conflicting",
+      "accessStatus": "public",
+      "evaluationAllowed": false,
+      "trainingAllowed": false,
+      "ingestionStatus": "blocked-until-license-clarification",
+      "coverage": {
+        "text": [
+          "swa"
+        ],
+        "tasks": [
+          "cross-lingual-open-retrieval-question-answering"
+        ]
+      },
+      "size": {
+        "totalRows": 12239,
+        "train": 4333,
+        "validation": 4346,
+        "test": 3560
+      },
+      "limitations": [
+        "Hugging Face metadata says CC-BY-SA-4.0 while the README licensing section says CC 4.0 Non-Commercial.",
+        "The dataset includes Swahili but not Luganda.",
+        "The benchmark is cross-lingual QA, not a general conversational assistant benchmark.",
+        "The README has incomplete source-data and annotation-process documentation."
+      ],
+      "note": "Promising Swahili RAG/QA benchmark candidate, but blocked until license clarification and provenance review."
+    }
+  ],
+  "policy": {
+    "unverifiedLicenseBlocksUse": true,
+    "gatedAccessBlocksIngestion": true,
+    "benchmarkDataNeverEntersTrainingByDefault": true,
+    "humanNativeSpeakerReviewRequired": true,
+    "sourceGroupIsolationRequired": true,
+    "reportPerLanguageAndTask": true,
+    "capabilityClaimsRequireIndependentReview": true
+  }
+}

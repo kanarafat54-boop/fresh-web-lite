@@ -44,6 +44,7 @@ FeatureRegistry.register({ id: "first-experience", name: "Fresh First Experience
 FeatureRegistry.register({ id: "feed", name: "Home", route: "/", searchable: true, lazyLoader: () => import("../../features/home/HomeDashboard").then((m) => ({ default: m.default })) });
 FeatureRegistry.register({ id: "ai", name: "Fresh AI", route: "/ai", searchable: true, lazyLoader: () => import("../components/FreshAIUnified").then((m) => ({ default: m.default })) });
 FeatureRegistry.register({ id: "wallet", name: "Wallet", route: "/wallet", searchable: true, permissions: ["wallet:read"], lazyLoader: () => import("../../features/wallet/WalletDashboard").then((m) => ({ default: m.default })) });
+FeatureRegistry.register({ id: "business", name: "Business", route: "/business", searchable: true, lazyLoader: () => import("../../features/business/FreshBusinessDashboard").then((m) => ({ default: m.default })) });
 FeatureRegistry.register({ id: "studio", name: "Create", route: "/studio", searchable: false, lazyLoader: () => import("../../features/workspaces/StudioWorkspace").then((m) => ({ default: m.default })) });
 FeatureRegistry.register({ id: "studio-device-editor", name: "Device editor", route: "/studio-editor", searchable: false, lazyLoader: () => import("../../features/workspaces/StudioWorkspace").then((m) => ({ default: m.default })) });
 FeatureRegistry.register({ id: "profile", name: "Profile", route: "/profile", searchable: true, lazyLoader: () => import("../../features/profile/components/SmartProfilePage").then((m) => ({ default: m.default })) });

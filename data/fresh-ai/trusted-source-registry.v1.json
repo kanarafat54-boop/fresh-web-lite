@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "registryId": "fresh-trusted-sources-v1",
+  "status": "bootstrap-empty",
+  "policy": {
+    "minimumAuthorityTier": 2,
+    "minimumIndependentSourceGroups": 2,
+    "defaultMaxEvidenceAgeDays": 365,
+    "requireVerifiedPublisher": true,
+    "allowPromotion": false
+  },
+  "sources": []
+}

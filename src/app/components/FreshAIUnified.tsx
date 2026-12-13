@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useLayout } from "../contexts/useLayout";
-import { useTheme } from "../providers/ThemeProvider";
 import { supabase } from "../../lib/supabase";
 import { createFreshAIWorkspaceContext } from "../../core/fresh-ai/FreshAIWorkspaceContext";
 import { getFreshAICapability, type FreshAICapabilityId } from "../../core/fresh-ai/FreshAICapabilityRegistry";
@@ -28,7 +27,7 @@ type SpeechWindow = Window & {
 
 
 type Turn = { role: "user" | "assistant"; content: string; createdAt: string };
-type Evidence = { title: string; snippet?: string; url?: string };
+type Evidence = { title: string; snippet?: string; url?: string; publishedAt?: string; provider?: string; kind?: string };
 type Attachment = { id: string; name: string; mimeType: string; size: number; url?: string };
 type DimensionalArtifact = {
   engine: string;
@@ -39,6 +38,16 @@ type DimensionalArtifact = {
   data: unknown;
   previewDataUrl?: string;
 };
+function safeEvidenceUrl(value?: string): string | undefined {
+  if (typeof value !== "string" || !value.trim()) return undefined;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 type AskPayload = {
   requestId?: string;
   conversationId?: string | null;
@@ -54,9 +63,6 @@ type AskPayload = {
 
 const modes = ["Chat", "Research", "Create", "Build", "Learn", "Act"] as const;
 type FreshAIMode = (typeof modes)[number];
-
-const ASTRA_CAPABILITY = { label: "Astra", id: "astra" } as const;
-const ASTRA_VISION_ENDPOINT = "/api/ai/astra/vision";
 const modeCapabilityIds: Record<FreshAIMode, FreshAICapabilityId> = {
   Chat: "conversation",
   Research: "research",
@@ -70,6 +76,7 @@ function isModeAvailable(candidate: FreshAIMode): boolean {
 }
 const capabilities = [
   ["◈", "Research", "Find, compare and verify information", "research", "Research"],
+  ["✧", "Astra", "Multimodal perception and future device intelligence", "astra", "Chat"],
   ["✦", "Create", "Images, media and native artifacts", "creation", "Create"],
   ["⌘", "Build", "Code, systems and engineering", "code", "Build"],
   ["◇", "Analyze", "Understand files, data and context", "vision", "Chat"],
@@ -81,7 +88,6 @@ const capabilities = [
 
 export default function FreshAIUnified() {
   const { activeRoute } = useLayout();
-  const { theme, toggle } = useTheme();
   const context = useMemo(() => createFreshAIWorkspaceContext(activeRoute ?? "/"), [activeRoute]);
   const normalizedRoute = (activeRoute ?? "").replace(/\/$/, "").toLowerCase();
   const isAI = ["ai", "/ai", "fresh-ai", "/fresh-ai"].includes(normalizedRoute);
@@ -132,17 +138,25 @@ export default function FreshAIUnified() {
         if (!response.ok) return;
         const payload = await response.json() as { conversation?: { id: string } | null; turns?: Array<{ role: "user" | "assistant"; content: string; created_at: string }> };
         if (cancelled) return;
-        historyLoadedRef.current = true;
-        if (!payload.conversation) return;
+        if (!payload.conversation) {
+          if (vaultUnlocked) historyLoadedRef.current = true;
+          return;
+        }
         setConversationId(payload.conversation.id);
         const rawTurns = (payload.turns ?? []).map((turn) => ({ role: turn.role, content: turn.content, createdAt: turn.created_at }));
         const opened = await conversationService.openTurns(rawTurns);
         if (cancelled) return;
         setTurns(opened.map((turn) => ({ role: turn.role, content: turn.content, createdAt: turn.createdAt })));
+        const hasUnreadableEncrypted = opened.some((turn) =>
+          turn.encrypted && turn.content === "[Encrypted — unlock vault to read]",
+        );
+        // Do not mark history complete while locked or while an ephemeral/wrong key
+        // leaves sealed turns unreadable. A later vault unlock must retry decryption.
+        if (vaultUnlocked && !hasUnreadableEncrypted) historyLoadedRef.current = true;
       } catch {}
     })();
     return () => { cancelled = true; };
-  }, [open, isAI]);
+  }, [open, isAI, vaultUnlocked]);
 
   useEffect(() => {
     if (!open || isAI) return;
@@ -202,12 +216,22 @@ export default function FreshAIUnified() {
   }
 
   async function sealRecentTurns(userText: string, assistantText: string, activeConversationId: string | null, token: string | undefined) {
-    if (!freshSecureVault.status().unlocked || !activeConversationId || !token || !assistantText) return;
+    if (!freshSecureVault.status().unlocked) {
+      setVaultMessage("Vault is locked; this exchange was not sealed for at-rest storage.");
+      return;
+    }
+    if (!activeConversationId || !token || !assistantText) {
+      setVaultMessage("This exchange was not linked to a saved conversation and could not be sealed.");
+      return;
+    }
     try {
       const sealedUser = await conversationService.sealForStorage(userText, "fresh-ai-conversation");
       const sealedAssistant = await conversationService.sealForStorage(assistantText, "fresh-ai-conversation");
-      if (!sealedUser.encrypted || !sealedAssistant.encrypted) return;
-      await fetch("/api/ai/conversations", {
+      if (!sealedUser.encrypted || !sealedAssistant.encrypted) {
+        setVaultMessage("This exchange could not be encrypted for secure history.");
+        return;
+      }
+      const response = await fetch("/api/ai/conversations", {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
         body: JSON.stringify({
@@ -217,8 +241,11 @@ export default function FreshAIUnified() {
           sealedAssistantContent: sealedAssistant.payload,
         }),
       });
+      if (!response.ok) {
+        setVaultMessage("Secure history could not be saved (HTTP " + response.status + "). This exchange may not be readable after a refresh.");
+      }
     } catch {
-      // Sealing is best-effort; do not fail the visible answer path.
+      setVaultMessage("Secure history could not be saved. This exchange may not be readable after a refresh.");
     }
   }
 
@@ -270,7 +297,7 @@ export default function FreshAIUnified() {
       const { data } = await supabase.auth.getSession();
       const token = data.session?.access_token;
       if (!token) throw new Error("Sign in to analyze images with Astra.");
-      const response = await fetch(ASTRA_VISION_ENDPOINT, {
+      const response = await fetch("/api/ai/astra/vision", {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
         body: JSON.stringify({ assetId: file.id, consentGranted: true }),
@@ -289,14 +316,13 @@ export default function FreshAIUnified() {
         uncertainty.length ? `Uncertainty: ${uncertainty.join(" ")}` : "",
       ].filter(Boolean).join("\n\n");
       setTurns((current) => [...current, { role: "assistant", content: detail, createdAt: new Date().toISOString() }]);
-      setSource(`Fresh AI · ${ASTRA_CAPABILITY.label} Vision`);
+      setSource("Fresh AI · Astra Vision");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Astra could not analyze this image.");
     } finally {
       setAstraAnalyzingId(null);
     }
   }
-
 
   async function submit(goal: string, approve = false) {
     if (!goal || loading || uploading) return;
@@ -323,7 +349,7 @@ export default function FreshAIUnified() {
         method: "POST",
         signal: controller.signal,
         headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
-        body: JSON.stringify({ goal, route: activeRoute ?? "/", mode: mode.toLowerCase(), model: "fresh-unified-1", voiceModel: context.activeVoiceModelId, conversationId, conversation: previous, workspaceContext: context, approve, image: mode === "Create" ? { size: "1024x1024", quality: "auto" } : undefined }),
+        body: JSON.stringify({ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, goal, route: activeRoute ?? "/", mode: mode.toLowerCase(), model: "fresh-unified-1", voiceModel: context.activeVoiceModelId, conversationId, conversation: previous, workspaceContext: context, approve, image: mode === "Create" ? { size: "1024x1024", quality: "auto" } : undefined }),
       });
       const payload = await response.json() as AskPayload;
       if (!response.ok) throw new Error(payload.error || `Fresh AI request failed (${response.status})`);
@@ -361,7 +387,6 @@ export default function FreshAIUnified() {
   function keyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void submit(draft.trim()); }
   }
-  function approvePendingAction() { if (pendingAction && !loading) void submit(pendingAction, true); }
   function cancelPendingAction() { setPendingAction(null); }
   function suggestion(text: string) { setDraft(text); setOpen(true); requestAnimationFrame(() => inputRef.current?.focus()); }
   function regenerate() { const userTurn = [...turns].reverse().find((turn) => turn.role === "user"); if (userTurn && !loading) void submit(userTurn.content); }
@@ -408,7 +433,16 @@ export default function FreshAIUnified() {
           }),
         });
         if (!trainingResponse.ok) {
-          setError("Your rating was saved, but the training correction could not be stored. It has not been used for training.");
+          let message = "Your rating was saved, but the training correction could not be stored. It has not been used for training.";
+          try {
+            const payload = await trainingResponse.json() as { error?: unknown };
+            if (typeof payload.error === "string" && payload.error.trim()) {
+              message = payload.error.trim() + " Your rating was saved; the correction has not been used for training.";
+            }
+          } catch {
+            // Keep the safe fallback when the server does not return readable JSON.
+          }
+          setError(message);
           return;
         }
       }
@@ -507,14 +541,14 @@ export default function FreshAIUnified() {
     </article>
   ));
 
-  const evidencePanel = evidence.length > 0 ? <aside className="fresh-ai-unified-evidence"><strong>Sources used · {evidence.length}</strong><small>Search excerpts are not independently verified claims.</small>{evidence.map((item, index) => <div key={`${item.url ?? item.title}-${index}`}>{item.url ? <a href={item.url} target="_blank" rel="noreferrer">{item.title}</a> : <span>{item.title}</span>}{item.snippet ? <small>{item.snippet}</small> : null}</div>)}</aside> : null;
+  const evidencePanel = evidence.length > 0 ? <aside className="fresh-ai-unified-evidence"><strong>Sources used · {evidence.length}</strong>{evidence.map((item, index) => { const href = safeEvidenceUrl(item.url); return <div key={`${item.title}-${index}`}>{href ? <a href={href} target="_blank" rel="noreferrer">{item.title}</a> : <span>{item.title}</span>}{item.snippet ? <small>Retrieved excerpt · not independently verified: {item.snippet}</small> : null}{item.provider ? <small>Source: {item.provider}</small> : null}</div>; })}</aside> : null;
   const artifactPanel = artifact ? <aside className="fresh-ai-unified-evidence"><strong>◇ Fresh Native · {artifact.dimension}D · {artifact.engine}</strong>{artifact.previewDataUrl ? <img src={artifact.previewDataUrl} alt={`${artifact.dimension}D Fresh native artifact preview`} /> : null}<small>{artifact.title} · {artifact.kind} · {artifact.mimeType}</small><pre>{JSON.stringify(artifact.data, null, 2)}</pre></aside> : null;
   const imagePanel = image ? <div className="fresh-ai-unified-image">{image.url || image.dataUrl ? <img src={image.url || image.dataUrl} alt="Generated by Fresh AI" /> : null}<small>{image.model} · {image.size}{image.assetId ? " · saved to Fresh media" : ""}</small></div> : null;
-  const actionPanel = pendingAction ? <aside className="fresh-ai-action-approval"><strong>Action approval required</strong><span>Fresh prepared a governed action but did not execute it without your approval.</span><div><button type="button" onClick={approvePendingAction} disabled={loading}>Approve & execute</button><button type="button" onClick={cancelPendingAction} disabled={loading}>Cancel</button></div></aside> : null;
+  const actionPanel = pendingAction ? <aside className="fresh-ai-action-approval"><strong>Action prepared — not executed</strong><span>Fresh has not performed this action. This chat panel is not yet connected to the signed, one-time approval service. Sensitive side effects remain blocked until the exact action is shown, explicitly confirmed and verified server-side.</span><div><button type="button" onClick={cancelPendingAction} disabled={loading}>Dismiss</button></div></aside> : null;
   const errorPanel = error ? <div className="fresh-ai-unified-error"><b>Fresh AI couldn't complete that request.</b><span>{error}</span><button type="button" onClick={() => { const userTurn = [...turns].reverse().find((turn) => turn.role === "user"); setError(null); if (userTurn) void submit(userTurn.content); }}>Retry</button></div> : null;
 
   const body = <div className="fresh-ai-unified-shell">
-    <header><div className="fresh-ai-unified-brand"><button className="fresh-ai-unified-orb" type="button" onClick={() => setConstellation((current) => !current)} aria-label="Open Fresh AI capabilities"><span>✦</span></button><div><strong>Fresh AI</strong><small>One intelligence. Everywhere.</small></div></div><div className="fresh-ai-unified-actions"><span>{context.featureName}</span><button className="fresh-ai-home-return" type="button" onClick={() => { window.location.assign("/"); }} aria-label="Back to Fresh Home" title="Back to Fresh Home">⌂ <span>Back to Home</span></button><button type="button" onClick={toggle} aria-label="Toggle theme">{theme === "dark" ? "☀" : "☾"}</button>{!isAI ? <button type="button" onClick={() => setOpen(false)} aria-label="Close">×</button> : null}</div></header>
+    <header><div className="fresh-ai-unified-brand"><button className="fresh-ai-unified-orb" type="button" onClick={() => setConstellation((current) => !current)} aria-label="Open Fresh AI capabilities"><span>✦</span></button><div><strong>Fresh AI</strong><small>One intelligence. Everywhere.</small></div></div><div className="fresh-ai-unified-actions"><span>{context.featureName}</span><button className="fresh-ai-home-return" type="button" onClick={() => { window.location.assign("/"); }} aria-label="Back to Fresh Home" title="Back to Fresh Home">⌂ <span>Back to Home</span></button>{!isAI ? <button type="button" onClick={() => setOpen(false)} aria-label="Close">×</button> : null}</div></header>
     {capabilityPanel}
     <div className="fresh-ai-unified-context"><span className="fresh-ai-context-diamond">◇</span>{context.surface}<span>·</span>{context.featureName}<span>·</span>{conversationId ? `Session ${conversationId.slice(0, 8)}` : "New session"}</div>
     <section className="fresh-ai-unified-messages" ref={messagesRef} onScroll={onScroll}>{messageList}{loading ? <div className="fresh-ai-progress"><span className="fresh-ai-progress-diamond">◇</span><div><b>Fresh is working</b><small>Understanding · retrieving · checking · preparing</small></div></div> : null}{evidencePanel}{artifactPanel}{imagePanel}{actionPanel}{errorPanel}<div ref={endRef} /></section>

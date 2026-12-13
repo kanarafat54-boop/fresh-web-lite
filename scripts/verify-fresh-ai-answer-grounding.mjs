@@ -45,7 +45,7 @@ if (!activeAskApi.includes('u.protocol === "https:" || u.protocol === "http:"') 
   throw new Error("Research claims must be tied to a valid HTTP(S) source URL before entering Fresh AI evidence.");
 }
 if (!activeAskApi.includes("const sourceEvidence = evidence.filter") ||
-    !activeAskApi.includes("r.interpretation.needsEvidence) && sourceEvidence.length === 0") ||
+    !activeAskApi.includes('if ((FRESH_EXTERNAL_FACT_QUESTION.test(goal.trim()) || r.interpretation.intent === "research") && sourceEvidence.length === 0)') ||
     !activeAskApi.includes("I couldn't verify this answer from usable external sources right now.") ||
     !activeAskApi.includes("url: item.source")) {
   throw new Error("Evidence-seeking answers must fail closed without valid external URLs and preserve source links for the UI.");
@@ -94,7 +94,7 @@ if (!researchOrchestratorSource.includes('status: "unverified"') || !researchOrc
   throw new Error("Fresh Research must not overstate source-excerpt verification or confidence.");
 }
 const researchUiSource = fs.readFileSync("src/app/components/FreshAIUnified.tsx", "utf8");
-if (!researchUiSource.includes("Sources used") || researchUiSource.includes("Verified evidence") || !researchUiSource.includes("href={item.url}")) {
+if (!researchUiSource.includes("Sources used") || researchUiSource.includes("Verified evidence") || !researchUiSource.includes("function safeEvidenceUrl") || !researchUiSource.includes("href={href}") || !researchUiSource.includes("not independently verified")) {
   throw new Error("Fresh AI evidence UI must show source links without falsely labeling raw excerpts as verified.");
 }
 const researchAskApiSource = fs.readFileSync("api/ai/ask.ts", "utf8");

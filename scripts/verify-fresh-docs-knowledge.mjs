@@ -68,7 +68,7 @@ function stripValues(sql) {
 if (!/where not exists/i.test(code) || !/update public\.fresh_ai_knowledge/i.test(code)) fail("Migration lost its idempotent upsert shape");
 
 // 6) Both answer endpoints use the shared ranked retrieval, not a private row scan.
-for (const f of ["api/ai/ask.ts", "api/ai/stream.ts"])
+for (const f of ["api/ai/ask.ts", "src/server/routes/ai/stream.ts"])
   if (!fs.readFileSync(f, "utf8").includes("retrieveFreshPlatformKnowledge")) fail(`${f} does not use the shared ranked retrieval`);
 
 console.log(`Fresh docs knowledge pipeline: PASS (${chunks.length} sections from ${ALLOWLIST.length} docs)`);

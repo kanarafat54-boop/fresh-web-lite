@@ -1,0 +1,4 @@
+export type FreshPartnerEndpoint = { path:string; method:"GET"|"POST" };
+export type FreshPartnerAdapter = { id:string; quoteDataBundle(input:Record<string,unknown>):Promise<unknown>; provisionDataBundle(input:Record<string,unknown>):Promise<unknown>; readUsage(input:Record<string,unknown>):Promise<unknown>; reconcile(input:Record<string,unknown>):Promise<unknown>; requestRefund(input:Record<string,unknown>):Promise<unknown> };
+export function createFreshPartnerAdapter(args:{id:string;baseUrl:string;token:string;endpoints:Record<"quoteDataBundle"|"provisionDataBundle"|"readUsage"|"reconcile"|"requestRefund",FreshPartnerEndpoint>;authHeaderName?:string;authScheme?:string;fetchImpl?:typeof fetch}):FreshPartnerAdapter;
+export function createFreshPartnerRegistry():{register(adapter:FreshPartnerAdapter):void;get(id:string):FreshPartnerAdapter|null;list():string[]};

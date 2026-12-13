@@ -4,8 +4,8 @@ Every row must pass the corpus authorization registry. Missing optional sources 
 (listed in the manifest); missing required sources are an error. Output is deterministic
 for a given recipe + inputs: train/validation JSONL.gz plus a manifest with counts and hashes.
 
-Validation assignment is grouped by normalized target content, not question-row ID. This
-prevents paraphrased questions with the same answer from leaking across train/validation.
+Validation assignment groups normalized inputs, targets, cross-field matches, and source-document identity.
+This prevents related examples and chunks from the same source from leaking across train/validation.
 """
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ import unicodedata
 from pathlib import Path
 
 from fresh_corpus_policy import load_authorization_registry, validate_row_authorization
+from fresh_dataset_integrity import audit_splits, near_duplicate_pairs
 
 
 def read_rows(path: Path):
@@ -28,18 +29,14 @@ def read_rows(path: Path):
                 yield line_no, json.loads(line)
 
 
-def normalized_target(row: dict) -> str:
-    target = row.get("target")
-    if isinstance(target, str) and target.strip():
-        return " ".join(unicodedata.normalize("NFKC", target).casefold().split())
+def normalized_text(value) -> str:
+    if isinstance(value, str) and value.strip():
+        return " ".join(unicodedata.normalize("NFKC", value).casefold().split())
     return ""
 
 
-def validation_group_key(row: dict) -> str:
-    target = normalized_target(row)
-    # Rows without a target retain deterministic ID-based splitting.
-    raw = "target:" + target if target else "row:" + str(row["id"])
-    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+def normalized_target(row: dict) -> str:
+    return normalized_text(row.get("target"))
 
 
 def is_validation(group_key: str, fraction: float) -> bool:
@@ -50,8 +47,12 @@ def build(recipe: dict, root: Path, registry: dict) -> tuple[list[dict], list[di
     train: list[dict] = []
     val: list[dict] = []
     report: dict = {"sources": {}, "skipped": []}
-    seen: set[str] = set()
-    split_groups: set[str] = set()
+    seen: dict[str, str] = {}
+    entries: list[tuple[dict, int, str]] = []
+    report["protectedTestRowsExcluded"] = 0
+    fraction = recipe.get("validationFraction", 0.25)
+    if not isinstance(fraction, (int, float)) or not 0 < fraction < 1:
+        raise ValueError("validationFraction must be between zero and one")
     for src in recipe["sources"]:
         path = root / src["path"]
         if not path.exists():
@@ -60,27 +61,125 @@ def build(recipe: dict, root: Path, registry: dict) -> tuple[list[dict], list[di
                 continue
             raise FileNotFoundError(f"required source missing: {src['path']}")
         kept = 0
+        repeat = src.get("repeat", 1)
+        if not isinstance(repeat, int) or repeat < 1 or repeat > 20:
+            raise ValueError(f"source {src['id']} repeat must be an integer from 1 to 20")
         for line_no, row in read_rows(path):
             if src.get("maxRows") and kept >= src["maxRows"]:
                 break
-            validate_row_authorization(row, registry, line_no)  # fail closed
-            if row["id"] in seen:
+            validate_row_authorization(row, registry, line_no)
+            metadata = row.get("metadata") if isinstance(row.get("metadata"), dict) else {}
+            protected_split = metadata.get("protectedSplit")
+            if protected_split not in (None, "test"):
+                raise ValueError(f"line {line_no}: only protectedSplit='test' is supported")
+            if protected_split == "test":
+                report["protectedTestRowsExcluded"] += 1
                 continue
-            seen.add(row["id"])
+            row_id = row.get("id")
+            if not isinstance(row_id, str) or not row_id.strip():
+                raise ValueError(f"line {line_no}: example ID must be a non-empty string")
+            row_digest = hashlib.sha256(json.dumps(row, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+            if row_id in seen:
+                if seen[row_id] != row_digest:
+                    raise ValueError(f"conflicting duplicate example ID: {row_id}")
+                continue
+            seen[row_id] = row_digest
             kept += 1
-            group_key = validation_group_key(row)
-            split_groups.add(group_key)
-            target = val if is_validation(group_key, recipe["validationFraction"]) else train
-            copies = 1 if target is val else int(src.get("repeat", 1))
-            target.extend([row] * copies)
-        report["sources"][src["id"]] = {"uniqueRows": kept, "repeat": src.get("repeat", 1)}
+            entries.append((row, repeat, src["id"]))
+        report["sources"][src["id"]] = {"uniqueRows": kept, "repeat": repeat}
+
+    if len(entries) < 2:
+        raise ValueError("at least two independent examples are required for train/validation splitting")
+    parents = list(range(len(entries)))
+
+    def find(index: int) -> int:
+        while parents[index] != index:
+            parents[index] = parents[parents[index]]
+            index = parents[index]
+        return index
+
+    def union(left: int, right: int) -> None:
+        a, b = find(left), find(right)
+        if a != b:
+            parents[b] = a
+
+    first_text: dict[str, int] = {}
+    first_source_group: dict[tuple[str, str], int] = {}
+    for index, (row, _, _) in enumerate(entries):
+        for field in ("input", "target"):
+            value = normalized_text(row.get(field))
+            if value:
+                if value in first_text:
+                    union(index, first_text[value])
+                else:
+                    first_text[value] = index
+        metadata = row.get("metadata") if isinstance(row.get("metadata"), dict) else {}
+        source_group_ids = {
+            ("sourceGroupId", value)
+            for value in (normalized_text(metadata.get("sourceGroupId")),)
+            if value
+        } | {
+            ("sourceDocumentId", value)
+            for value in (normalized_text(metadata.get("sourceDocumentId")),)
+            if value
+        }
+        for source_group in sorted(source_group_ids):
+            if source_group in first_source_group:
+                union(index, first_source_group[source_group])
+            else:
+                first_source_group[source_group] = index
+
+    near_pairs = near_duplicate_pairs([row for row, _, _ in entries])
+    for left, right, _field, _similarity in near_pairs:
+        union(left, right)
+
+    grouped: dict[int, list[int]] = {}
+    for index in range(len(entries)):
+        grouped.setdefault(find(index), []).append(index)
+    components = []
+    for members in grouped.values():
+        ids = sorted(entries[index][0]["id"] for index in members)
+        key = hashlib.sha256(("fresh-training-split-v2:" + "|".join(ids)).encode("utf-8")).hexdigest()
+        components.append((key, members))
+    components.sort(key=lambda item: item[0])
+    if len(components) < 2:
+        raise ValueError("fewer than two independent input/target/source groups remain after contamination grouping")
+    validation_flags = [is_validation(key, fraction) for key, _ in components]
+    if not any(validation_flags):
+        validation_flags[-1] = True
+    if all(validation_flags):
+        validation_flags[0] = False
+    train_unique: list[tuple[dict, int]] = []
+    val_unique: list[dict] = []
+    for (_, members), validation in zip(components, validation_flags):
+        for index in members:
+            row, repeat_count, _source_id = entries[index]
+            if validation:
+                val_unique.append(row)
+            else:
+                train_unique.append((row, repeat_count))
+
+    integrity_report = audit_splits({
+        "train": [row for row, _ in train_unique],
+        "validation": val_unique,
+        "test": [],
+    }, precomputed_near_duplicates=[
+        (entries[left][0]["id"], entries[right][0]["id"], field, similarity)
+        for left, right, field, similarity in near_pairs
+    ])
+    for row, repeat_count in train_unique:
+        train.extend([row] * repeat_count)
+    val.extend(val_unique)
+
     rnd = random.Random(recipe["seed"])
     rnd.shuffle(train)
     rnd.shuffle(val)
-    report["splitGrouping"] = "normalized-target-sha256-v1"
-    report["splitGroupCount"] = len(split_groups)
+    report["splitGrouping"] = "normalized-input-target-source-v2"
+    report["splitGroupCount"] = len(components)
+    report["sourceGroupCount"] = len(first_source_group)
+    report["sourceGroupOverlapCount"] = integrity_report["sourceGroupOverlapCount"]
+    report["integrityReport"] = integrity_report
     return train, val, report
-
 
 def write_gz(path: Path, rows: list[dict]) -> str:
     data = "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows).encode("utf-8")

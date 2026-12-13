@@ -41,7 +41,7 @@ if (!unifiedSource.includes('className="fresh-ai-home-return"') || !unifiedSourc
   throw new Error("Fresh AI must provide a working return path to Fresh Home.");
 }
 
-const streamSource = fs.readFileSync("api/ai/stream.ts", "utf8");
+const streamSource = fs.readFileSync("src/server/routes/ai/stream.ts", "utf8");
 if (!streamSource.includes("intent: b.intent")) {
   throw new Error("Fresh AI API must forward the selected intent to the intelligence gateway.");
 }

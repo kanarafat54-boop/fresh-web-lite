@@ -16,6 +16,7 @@ type FreshARA6Context = {
   origin?: string;
   userId?: string | null;
   truthDecisions?: Array<{ claimId:string; decision:"ALLOW_ACTION"|"ALLOW_WITH_CAUTION"|"BLOCK_ACTION"; actionable:boolean; confidence:number; reasons:string[] }>;
+  untrustedContext?: unknown;
 };
 
 const AGENT_ALIASES: Record<string, string> = {
@@ -54,6 +55,7 @@ export async function executeFreshPlanThroughAra6(
         userId: context.userId,
         freshAi: true,
         truthDecisions: context.truthDecisions,
+        untrustedContext: context.untrustedContext,
       },
     };
     const execution = await agentRuntime.execute(agentId, task);
