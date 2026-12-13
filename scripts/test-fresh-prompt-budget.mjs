@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { buildFreshBudgetedPrompt } from "../src/core/fresh-ai/FreshPromptBudget.ts";
+import { buildFreshBudgetedPrompt, selectFreshBudgetedSections } from "../src/core/fresh-ai/FreshPromptBudget.ts";
 
 const required = [
   "Core system policy.",
@@ -12,6 +12,11 @@ const optional = [
   "Recent conversation history.",
   "Untrusted provenance metadata.",
 ];
+const selected = selectFreshBudgetedSections(required, optional, "Explain the result.", 12000);
+assert.deepEqual(selected.required, required);
+assert.deepEqual(selected.optional, optional);
+assert.equal(selected.userRequest, "Explain the result.");
+
 const normal = buildFreshBudgetedPrompt(required, optional, "Explain the result.", 12000);
 assert.ok(normal.includes("Core system policy.\n\nSafety and approval instructions."));
 assert.ok(normal.includes("Retrieved evidence.\n\nRetrieved memory."));

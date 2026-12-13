@@ -17,8 +17,12 @@ from serve_fresh_unified import (
     BOS, EOS, SEP, BYTE_OFFSET, decode_token_ids, validate_artifacts,
 )
 
-MAX_BODY_BYTES = 32 * 1024
+MAX_BODY_BYTES = 64 * 1024
 MAX_NEW_TOKENS = 128
+
+
+class PromptTooLong(ValueError):
+    pass
 
 
 class FreshRuntime:
@@ -30,6 +34,7 @@ class FreshRuntime:
         self.merges = []
         self.spec = {}
         self.serving_token = os.environ.get("FRESH_AI_SERVING_TOKEN", "")
+        self.checkpoint_id = os.environ.get("FRESH_UNIFIED_CHECKPOINT_ID", "").strip()
         self.lock = Lock()
 
         checkpoint = os.environ.get("FRESH_UNIFIED_CHECKPOINT_PATH")
@@ -43,9 +48,11 @@ class FreshRuntime:
 
         try:
             checkpoint_path, tokenizer_path, model_spec_path = Path(checkpoint), Path(tokenizer), Path(spec_path)
-            _manifest, tokenizer_artifact, _tokenizer_manifest, self.spec = validate_artifacts(
+            manifest, tokenizer_artifact, _tokenizer_manifest, self.spec = validate_artifacts(
                 checkpoint_path, tokenizer_path, model_spec_path
             )
+            if manifest.get("checkpointId") not in (None, self.checkpoint_id):
+                raise ValueError("Configured checkpoint id does not match the manifest")
             import torch
             from fresh_model import build_fresh_model
 
@@ -66,6 +73,41 @@ class FreshRuntime:
             # Avoid returning filesystem paths or exception details to HTTP callers.
             self.reason = f"Artifact validation/loading failed ({type(exc).__name__})"
 
+    def build_budgeted_prompt(self, sections: dict) -> str:
+        """Use the serving tokenizer to drop whole optional sections before inference."""
+        from fresh_trained_tokenizer import encode
+
+        required = sections.get("required")
+        optional = sections.get("optional")
+        user_request = sections.get("userRequest")
+        if (
+            not isinstance(required, list)
+            or not all(isinstance(item, str) for item in required)
+            or not isinstance(optional, list)
+            or not all(isinstance(item, str) for item in optional)
+            or not isinstance(user_request, str)
+            or not user_request.strip()
+        ):
+            raise ValueError("Invalid structured prompt sections")
+
+        def assemble(items: list[str]) -> str:
+            context = [item for item in items if item]
+            tail = ["User request:\n" + user_request, "Answer:"]
+            return "\n\n".join(context + tail)
+
+        context = int(self.spec["contextLength"])
+        selected = [item for item in required if item]
+        selected_optional = [item for item in optional if item]
+        prompt = assemble(selected + selected_optional)
+        while len(encode(prompt, self.merges)) + 2 >= context:
+            if not selected_optional:
+                raise PromptTooLong("Mandatory prompt and complete user request exceed model context")
+            # Optional sections are ordered by priority; remove the lowest-priority
+            # whole section first, preserving the complete user request and policy.
+            selected_optional.pop()
+            prompt = assemble(selected + selected_optional)
+        return prompt
+
     def generate(self, prompt: str, max_new_tokens: int) -> str:
         from fresh_trained_tokenizer import encode
         import torch
@@ -73,7 +115,7 @@ class FreshRuntime:
         prompt_ids = [BOS] + encode(prompt, self.merges) + [SEP]
         context = int(self.spec["contextLength"])
         if len(prompt_ids) >= context:
-            raise ValueError("Prompt exceeds the configured model context")
+            raise PromptTooLong("Prompt exceeds the configured model context")
         generated = list(prompt_ids)
         with self.lock, torch.inference_mode():
             for _ in range(max_new_tokens):
@@ -118,7 +160,8 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, {"status": "ready", "model": "fresh-unified-1"})
 
     def do_POST(self):
-        if self.path != "/v1/generate":
+        # /v1/infer is the web app contract (FreshUnifiedModelInference.ts).
+        if self.path not in ("/v1/generate", "/v1/infer"):
             self._send(404, {"error": "not_found"})
             return
         expected = self.runtime.serving_token
@@ -144,16 +187,40 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.loads(self.rfile.read(length))
             if not isinstance(payload, dict):
                 raise ValueError("JSON object required")
-            prompt = payload.get("prompt")
-            count = payload.get("max_new_tokens", 64)
+            infer = self.path == "/v1/infer"
+            prompt = payload.get("input" if infer else "prompt")
+            count = payload.get("maxTokens" if infer else "max_new_tokens", 64)
             if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 16000:
                 self._send(400, {"error": "prompt_invalid"})
                 return
-            if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= MAX_NEW_TOKENS:
+            if infer and "promptSections" in payload:
+                prompt = self.runtime.build_budgeted_prompt(payload["promptSections"])
+            limit = 1024 if infer else MAX_NEW_TOKENS
+            if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= limit:
                 self._send(400, {"error": "max_new_tokens_out_of_range"})
                 return
-            text = self.runtime.generate(prompt.strip(), count)
-            self._send(200, {"model": "fresh-unified-1", "text": text})
+            if not infer:
+                text = self.runtime.generate(prompt.strip(), count)
+                self._send(200, {"model": "fresh-unified-1", "text": text})
+                return
+            if payload.get("modelId") != "fresh-unified-1" or payload.get("modality") != "text":
+                self._send(400, {"error": "unsupported_model_or_modality"})
+                return
+            checkpoint_id = self.runtime.checkpoint_id
+            if not checkpoint_id or payload.get("checkpointId") != checkpoint_id:
+                self._send(409, {"error": "checkpoint_mismatch"})
+                return
+            # The app asks for more tokens than this service generates; cap, don't reject.
+            text = self.runtime.generate(prompt.strip(), min(count, MAX_NEW_TOKENS))
+            self._send(200, {
+                "modelId": "fresh-unified-1",
+                "checkpointId": checkpoint_id,
+                "modality": "text",
+                "status": "ready",
+                "text": text,
+            })
+        except PromptTooLong:
+            self._send(413, {"error": "prompt_exceeds_model_context"})
         except (json.JSONDecodeError, UnicodeDecodeError, ValueError):
             self._send(400, {"error": "invalid_request"})
         except Exception:

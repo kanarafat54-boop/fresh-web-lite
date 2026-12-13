@@ -83,7 +83,9 @@ class ConversationService {
         opened.push({
           role: turn.role,
           content: freshSecureVault.isEncrypted(turn.content)
-            ? "[Encrypted — unlock vault to read]"
+            ? freshSecureVault.status().unlocked
+              ? "[Encrypted with a different passphrase or device key; the current vault cannot open it]"
+              : "[Encrypted — unlock vault to read]"
             : turn.content,
           createdAt: turn.createdAt,
           encrypted: freshSecureVault.isEncrypted(turn.content),

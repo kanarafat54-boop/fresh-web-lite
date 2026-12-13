@@ -29,6 +29,7 @@ Configure these environment variables on a private service host:
 - `FRESH_UNIFIED_CHECKPOINT_PATH`: absolute path to the promoted checkpoint.
 - `FRESH_UNIFIED_TOKENIZER_PATH`: absolute path to the promoted tokenizer JSON.
 - `FRESH_UNIFIED_MODEL_SPEC_PATH`: optional path to the exact hashed model spec (defaults to `training/model_spec.json`).
+- `FRESH_UNIFIED_CHECKPOINT_ID`: the same checkpoint id the web app has configured.
 - `FRESH_AI_SERVING_TOKEN`: high-entropy secret with at least 32 characters.
 - `FRESH_AI_SERVING_HOST`: defaults to `127.0.0.1`; only bind to a network interface behind TLS and an authenticated private network when deployed.
 - `PORT` or `FRESH_AI_SERVING_PORT`: defaults to 8787.
@@ -40,6 +41,7 @@ python training/serve_fresh_unified_http.py
 ```
 
 - `GET /healthz`: returns `200 ready` only when validated model artifacts are loaded; otherwise `503 training-required`.
+- `POST /v1/infer`: the route the web app calls. Same bearer token. Send `modelId`, `checkpointId`, `modality` (`text` only), `input` and `maxTokens` (capped at 128). Requires `FRESH_UNIFIED_CHECKPOINT_ID` on this host, matching the app's value.
 - `POST /v1/generate`: requires `Authorization: Bearer <FRESH_AI_SERVING_TOKEN>` and JSON such as `{"prompt":"Hello","max_new_tokens":64}`.
 - Request body is capped at 32 KiB, prompt at 16,000 characters, generation at 128 tokens. Request prompts and exception details are not logged or returned.
 - Use a private network and TLS proxy; do not expose this prototype directly to the public internet. Add platform-specific rate limits, monitoring, resource quotas and secret management before production deployment.
@@ -48,7 +50,7 @@ python training/serve_fresh_unified_http.py
 
 The current starter checkpoint is a pipeline smoke test and **must not be served**. The training script's smoke-test manifest does not satisfy the production promotion gate. The HTTP service intentionally remains unready without valid promoted artifacts and a configured token. Do not edit a smoke-test manifest to bypass these gates.
 
-This is a serving boundary prototype, not yet integrated into the web app's API routes or deployed as a model service. Production use requires authorized-data review, full-spec training, held-out quality/safety evaluation, a promoted tokenizer and checkpoint, secure hosting, and end-to-end tests through Fresh AI request routes. This change does not claim Fresh AI is production operational.
+The request contract matches the web app, but no model service is deployed. Set the app's `FRESH_UNIFIED_INFERENCE_TOKEN` to the same value as `FRESH_AI_SERVING_TOKEN`. The app's prompt can exceed the 2,048-token context, which returns `413`. Production use requires authorized-data review, full-spec training, held-out quality/safety evaluation, a promoted tokenizer and checkpoint, secure hosting, and end-to-end tests through Fresh AI request routes. This change does not claim Fresh AI is production operational.
 
 ## Tests
 

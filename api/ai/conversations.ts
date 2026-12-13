@@ -48,13 +48,14 @@ export async function GET(req: Request): Promise<Response> {
     if (!conversation) return json({ conversation: null, turns: [] });
     const t = await c
       .from("fresh_ai_conversation_turns")
-      .select("id,role,content,created_at,model_id,evidence")
+      .select("id,role,content,created_at,model_id,evidence,request_id")
       .eq("conversation_id", conversation.id)
       .eq("user_id", u.id)
       .in("role", ["user", "assistant"])
-      .order("created_at", { ascending: true })
+      .order("created_at", { ascending: false })
       .limit(100);
-    return json({ conversation, turns: t.data ?? [] });
+    // Newest 100, returned oldest first.
+    return json({ conversation, turns: [...(t.data ?? [])].reverse() });
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : "Unable to load conversation" }, 500);
   }
@@ -76,6 +77,7 @@ export async function POST(req: Request): Promise<Response> {
       conversationId?: string;
       sealedUserContent?: string;
       sealedAssistantContent?: string;
+      requestId?: string;
     };
 
     if (body.action !== "seal-latest") {
@@ -105,14 +107,18 @@ export async function POST(req: Request): Promise<Response> {
       .maybeSingle();
     if (!owner.data) return json({ error: "Conversation not found" }, 404);
 
-    const turns = await c
+    // With a requestId the envelopes are bound to their own exchange. Without one (older clients) the
+    // newest pending pair is used. Either way only pending placeholders are ever overwritten.
+    const requestId = typeof body.requestId === "string" ? body.requestId.slice(0, 64) : "";
+    const PENDING = "fresh-e2ee-v1:pending:%";
+    let query = c
       .from("fresh_ai_conversation_turns")
       .select("id,role,created_at")
       .eq("conversation_id", conversationId)
       .eq("user_id", u.id)
-      .in("role", ["user", "assistant"])
-      .order("created_at", { ascending: false })
-      .limit(8);
+      .in("role", ["user", "assistant"]);
+    query = requestId ? query.eq("request_id", requestId) : query.like("content", PENDING);
+    const turns = await query.order("created_at", { ascending: false }).limit(8);
 
     const rows = turns.data ?? [];
     const latestAssistant = rows.find((row) => row.role === "assistant");
@@ -124,6 +130,7 @@ export async function POST(req: Request): Promise<Response> {
     const userUpdate = await c
       .from("fresh_ai_conversation_turns")
       .update({ content: sealedUser })
+      .like("content", PENDING)
       .eq("id", latestUser.id)
       .eq("user_id", u.id)
       .eq("conversation_id", conversationId);
@@ -134,6 +141,7 @@ export async function POST(req: Request): Promise<Response> {
     const assistantUpdate = await c
       .from("fresh_ai_conversation_turns")
       .update({ content: sealedAssistant })
+      .like("content", PENDING)
       .eq("id", latestAssistant.id)
       .eq("user_id", u.id)
       .eq("conversation_id", conversationId);
