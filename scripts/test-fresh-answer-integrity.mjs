@@ -51,6 +51,19 @@ for (const [prompt, intent, needsEvidence] of routing) {
 }
 // A caller that forces research (the Shorts context check) is never overridden by task-shape routing.
 assert.equal(understandFreshGoal(RESEARCH_AGENT, [], "research").needsEvidence, true);
+// The craft classifier must never claim a factual request about the world, whatever nouns it contains. These all
+// contain a craft verb plus an ordinary noun ("framework", "agents", "service", "module").
+for (const factual of [
+  "Create a summary of the framework agreement the ministers signed yesterday.",
+  "Write a report on the Paris climate framework.",
+  "Write about the agents of the CIA in the 1960s.",
+  "Prepare a briefing on the new service tax announced by the government.",
+  "Draft a statement about the module of the election commission.",
+  "Write a function that fetches the latest news and caches it.",
+]) assert.equal(isFreshCraftRequest(factual), false, `must not be treated as a craft request: ${factual}`);
+for (const craft of ["Build a research agent that cites sources.", "Develop a framework for evaluating answers.", "Write a function that parses CSV rows.", ARCHITECTURE, ROADMAP]) {
+  assert.equal(isFreshCraftRequest(craft), true, `should be a craft request: ${craft}`);
+}
 assert.equal(isFreshCraftRequest(ARCHITECTURE), true);
 assert.equal(isFreshCraftRequest("Who is the president of Uganda?"), false);
 assert.equal(isFreshSelfEvaluationRequest(SELF_EVAL), true);

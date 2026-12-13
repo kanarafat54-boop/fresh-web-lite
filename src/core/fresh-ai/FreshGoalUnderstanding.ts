@@ -27,8 +27,14 @@ const patterns: Array<[FreshIntent, RegExp[]]> = [
 // "now" or "current" (e.g. "design a research agent that verifies sources"). Treating those
 // words as retrieval triggers sent such requests to web research and then to an evidence refusal.
 // Genuine factual questions (news, public entities, "verify this claim") are unaffected.
-const CRAFT_VERB = /\b(?:design|architect|develop|build|create|write|draft|outline|sketch|propose|specify|define|implement|prototype|produce|prepare|generate|plan|map out|lay out)\b/i;
-const CRAFT_ARTIFACT = /\b(?:architecture|architectures|pseudo-?code|algorithm|data model|schema|protocol|state machine|sequence diagram|api design|system design|design doc|specification|blueprint|roadmap|implementation plan|migration plan|test plan|workflow|pipeline|framework|agents?|multi-?agent|orchestrat\w+|modules?|services?|components?|classes|function)\b/i;
+// Strong artifacts are unmistakably technical deliverables. Weak nouns ("agent", "framework", "service") are also
+// ordinary words in factual requests ("summarise the framework agreement"), so they only count with an engineering verb.
+const CRAFT_VERB_ANY = /\b(?:design|architect|develop|build|create|write|draft|outline|sketch|propose|specify|define|implement|prototype|produce|prepare|generate|plan|map out|lay out)\b/i;
+const CRAFT_VERB_ENGINEERING = /\b(?:design|architect|develop|build|implement|prototype|specify|define)\b/i;
+const CRAFT_ARTIFACT_STRONG = /\b(?:architecture|architectures|pseudo-?code|algorithm|data model|schema|state machine|sequence diagram|api design|system design|design doc|blueprint|roadmap|implementation plan|migration plan|test plan|function|classes|module)\b/i;
+const CRAFT_ARTIFACT_WEAK = /\b(?:protocol|specification|workflow|pipeline|framework|agents?|multi-?agent|orchestrat\w+|modules|services?|components?)\b/i;
+// Facts about the outside world keep evidence required even when a craft word is present.
+const WORLD_FACT_SIGNAL = /\b(?:today|yesterday|tonight|latest|breaking|news|this (?:week|month|year)|20[2-9]\d|19\d\d|signed|announced|election|president|prime minister|minister|government|parliament|ceo|stock price|share price|weather|war|ceasefire|sanctions?|court|verdict|according to)\b/i;
 // "make/write/draft a plan ..." asks for a plan artifact. Bare "plan" is deliberately not a craft noun: it would also
 // match factual questions such as "what is the latest plan from the government?", which must keep requiring evidence.
 const PLAN_REQUEST = /\b(?:make|create|write|draft|build|develop|prepare|produce|give me|come up with)\s+(?:me\s+)?(?:an?|the)\s+(?:[\w-]+\s+){0,2}plan\b/i;
@@ -43,7 +49,10 @@ export function isFreshSelfEvaluationRequest(text: string): boolean {
 }
 /** True when the request asks for a designed/written technical artifact rather than a fact about the world. */
 export function isFreshCraftRequest(text: string): boolean {
-  return ((CRAFT_VERB.test(text) && CRAFT_ARTIFACT.test(text)) || PLAN_REQUEST.test(text)) && !EXPLICIT_LIVE_FACT.test(text) && !PUBLIC_ENTITY_QUESTION.test(text.trim());
+  const craftShape = (CRAFT_VERB_ANY.test(text) && CRAFT_ARTIFACT_STRONG.test(text))
+    || (CRAFT_VERB_ENGINEERING.test(text) && CRAFT_ARTIFACT_WEAK.test(text))
+    || PLAN_REQUEST.test(text);
+  return craftShape && !WORLD_FACT_SIGNAL.test(text) && !EXPLICIT_LIVE_FACT.test(text) && !PUBLIC_ENTITY_QUESTION.test(text.trim());
 }
 const PUBLIC_ENTITY_QUESTION = /^\s*(?:who|what|when|where|why|how)\s+(?:is|was|are|were|did|does|do|has|have)\s+(?!you\b|your\b|fresh ai\b|fresh\b)[A-Z][A-Za-z0-9.-]*(?:\s+[A-Z][A-Za-z0-9.-]*)*/i;
 
@@ -71,7 +80,7 @@ function scoreIntent(text: string): FreshIntent {
     // Roadmaps and plans are plans; explicit design/architecture work is design; otherwise code-shaped artifacts are code.
     if (PLAN_REQUEST.test(text) || /\b(?:roadmap|implementation plan|migration plan|test plan|workflow)\b/i.test(text)) return "plan";
     if (/\b(?:design|architect|architecture|blueprint|system design|protocol)\b/i.test(text)) return "design";
-    if (/\b(?:pseudo-?code|algorithm|function|class|modules?|services?|components?|schema|data model|api design)\b/i.test(text)) return "code";
+    if (/\b(?:pseudo-?code|algorithm|function|classes|module|modules|services?|components?|schema|data model|api design)\b/i.test(text)) return "code";
     return "design";
   }
   let best: FreshIntent = "answer";
