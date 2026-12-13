@@ -33,6 +33,9 @@ jobs:
           python-version: '3.11'
       - name: Fresh Unified run-3 artifact integrity tests
         run: python -m unittest discover -s training -p 'test_serve_fresh_unified_v2.py' -v
+
+      - name: Verify the model server matches the web app contract
+        run: python -m unittest discover -s training -p 'test_serve_fresh_unified_http.py' -v
       - name: Fresh AI unified contract
         run: npm run test:fresh-ai
       - name: Fresh AI native system-awareness tests

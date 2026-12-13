@@ -21,6 +21,10 @@ MAX_BODY_BYTES = 32 * 1024
 MAX_NEW_TOKENS = 128
 
 
+class PromptTooLong(ValueError):
+    pass
+
+
 class FreshRuntime:
     def __init__(self):
         self.status = "training-required"
@@ -30,6 +34,7 @@ class FreshRuntime:
         self.merges = []
         self.spec = {}
         self.serving_token = os.environ.get("FRESH_AI_SERVING_TOKEN", "")
+        self.checkpoint_id = os.environ.get("FRESH_UNIFIED_CHECKPOINT_ID", "").strip()
         self.lock = Lock()
 
         checkpoint = os.environ.get("FRESH_UNIFIED_CHECKPOINT_PATH")
@@ -43,9 +48,11 @@ class FreshRuntime:
 
         try:
             checkpoint_path, tokenizer_path, model_spec_path = Path(checkpoint), Path(tokenizer), Path(spec_path)
-            _manifest, tokenizer_artifact, _tokenizer_manifest, self.spec = validate_artifacts(
+            manifest, tokenizer_artifact, _tokenizer_manifest, self.spec = validate_artifacts(
                 checkpoint_path, tokenizer_path, model_spec_path
             )
+            if manifest.get("checkpointId") not in (None, self.checkpoint_id):
+                raise ValueError("Configured checkpoint id does not match the manifest")
             import torch
             from fresh_model import build_fresh_model
 
@@ -73,7 +80,7 @@ class FreshRuntime:
         prompt_ids = [BOS] + encode(prompt, self.merges) + [SEP]
         context = int(self.spec["contextLength"])
         if len(prompt_ids) >= context:
-            raise ValueError("Prompt exceeds the configured model context")
+            raise PromptTooLong("Prompt exceeds the configured model context")
         generated = list(prompt_ids)
         with self.lock, torch.inference_mode():
             for _ in range(max_new_tokens):
@@ -118,7 +125,8 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, {"status": "ready", "model": "fresh-unified-1"})
 
     def do_POST(self):
-        if self.path != "/v1/generate":
+        # /v1/infer is the web app contract (FreshUnifiedModelInference.ts).
+        if self.path not in ("/v1/generate", "/v1/infer"):
             self._send(404, {"error": "not_found"})
             return
         expected = self.runtime.serving_token
@@ -144,16 +152,38 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.loads(self.rfile.read(length))
             if not isinstance(payload, dict):
                 raise ValueError("JSON object required")
-            prompt = payload.get("prompt")
-            count = payload.get("max_new_tokens", 64)
+            infer = self.path == "/v1/infer"
+            prompt = payload.get("input" if infer else "prompt")
+            count = payload.get("maxTokens" if infer else "max_new_tokens", 64)
             if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 16000:
                 self._send(400, {"error": "prompt_invalid"})
                 return
-            if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= MAX_NEW_TOKENS:
+            limit = 1024 if infer else MAX_NEW_TOKENS
+            if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= limit:
                 self._send(400, {"error": "max_new_tokens_out_of_range"})
                 return
-            text = self.runtime.generate(prompt.strip(), count)
-            self._send(200, {"model": "fresh-unified-1", "text": text})
+            if not infer:
+                text = self.runtime.generate(prompt.strip(), count)
+                self._send(200, {"model": "fresh-unified-1", "text": text})
+                return
+            if payload.get("modelId") != "fresh-unified-1" or payload.get("modality") != "text":
+                self._send(400, {"error": "unsupported_model_or_modality"})
+                return
+            checkpoint_id = self.runtime.checkpoint_id
+            if not checkpoint_id or payload.get("checkpointId") != checkpoint_id:
+                self._send(409, {"error": "checkpoint_mismatch"})
+                return
+            # The app asks for more tokens than this service generates; cap, don't reject.
+            text = self.runtime.generate(prompt.strip(), min(count, MAX_NEW_TOKENS))
+            self._send(200, {
+                "modelId": "fresh-unified-1",
+                "checkpointId": checkpoint_id,
+                "modality": "text",
+                "status": "ready",
+                "text": text,
+            })
+        except PromptTooLong:
+            self._send(413, {"error": "prompt_exceeds_model_context"})
         except (json.JSONDecodeError, UnicodeDecodeError, ValueError):
             self._send(400, {"error": "invalid_request"})
         except Exception:

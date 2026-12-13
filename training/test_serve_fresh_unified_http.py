@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import http.client
+import json
 import os
 import sys
 import threading
@@ -11,7 +12,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from serve_fresh_unified_http import FreshRuntime, Handler
+from serve_fresh_unified_http import FreshRuntime, Handler, PromptTooLong
 
 
 class FreshHttpBoundaryTests(unittest.TestCase):
@@ -54,6 +55,58 @@ class FreshHttpBoundaryTests(unittest.TestCase):
     def test_unknown_route_is_not_found(self):
         status, _body = self.request("GET", "/internal")
         self.assertEqual(status, 404)
+
+    def make_ready(self):
+        """Stand in for a promoted model so the HTTP contract can be exercised."""
+        self.runtime.status = "ready"
+        self.runtime.serving_token = "t" * 32
+        self.runtime.checkpoint_id = "ckpt-1"
+        self.calls = []
+
+        def generate(prompt, max_new_tokens):
+            self.calls.append((prompt, max_new_tokens))
+            return "hello back"
+
+        self.runtime.generate = generate
+
+    def infer(self, **overrides):
+        payload = {"modelId": "fresh-unified-1", "checkpointId": "ckpt-1",
+                   "modality": "text", "input": "hello", "maxTokens": 768, **overrides}
+        status, body = self.request(
+            "POST", "/v1/infer", body=json.dumps(payload),
+            headers={"Content-Type": "application/json", "Authorization": "Bearer " + "t" * 32},
+        )
+        return status, json.loads(body)
+
+    def test_infer_matches_web_app_contract(self):
+        self.make_ready()
+        status, body = self.infer()
+        self.assertEqual(status, 200)
+        self.assertEqual(body, {"modelId": "fresh-unified-1", "checkpointId": "ckpt-1",
+                                "modality": "text", "status": "ready", "text": "hello back"})
+        self.assertEqual(self.calls, [("hello", 128)])
+
+    def test_infer_rejects_wrong_identity(self):
+        self.make_ready()
+        self.assertEqual(self.infer(checkpointId="other")[0], 409)
+        self.assertEqual(self.infer(modelId="other")[0], 400)
+        self.assertEqual(self.infer(modality="image")[0], 400)
+        self.runtime.checkpoint_id = ""
+        self.assertEqual(self.infer(checkpointId="")[0], 409)
+        self.assertEqual(self.calls, [])
+
+    def test_infer_stays_closed_without_promoted_artifacts(self):
+        self.runtime.serving_token = "t" * 32
+        self.assertEqual(self.infer()[0], 503)
+
+    def test_infer_reports_context_overflow(self):
+        self.make_ready()
+
+        def too_long(_prompt, _count):
+            raise PromptTooLong("too long")
+
+        self.runtime.generate = too_long
+        self.assertEqual(self.infer(), (413, {"error": "prompt_exceeds_model_context"}))
 
 
 if __name__ == "__main__":
