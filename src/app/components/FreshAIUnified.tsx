@@ -4,6 +4,7 @@ import { supabase } from "../../lib/supabase";
 import { createFreshAIWorkspaceContext } from "../../core/fresh-ai/FreshAIWorkspaceContext";
 import { getFreshAICapability, type FreshAICapabilityId } from "../../core/fresh-ai/FreshAICapabilityRegistry";
 import { conversationService } from "../../features/ai/services/conversationService";
+import { PendingSealQueue, type PendingSeal, type SealOutcome } from "../../features/ai/services/pendingSeals";
 import { freshSecureVault } from "../../core/crypto/FreshSecureVault";
 import FreshAIRichText from "./FreshAIRichText";
 import "./FreshAIUnified.css";
@@ -122,8 +123,27 @@ export default function FreshAIUnified() {
   const messagesRef = useRef<HTMLElement | null>(null);
   const stickRef = useRef(true);
   const historyLoadedRef = useRef(false);
+  const pendingSealsRef = useRef(new PendingSealQueue());
 
   useEffect(() => { setOpen(isAI); setConstellation(false); }, [activeRoute, isAI]);
+
+  useEffect(() => {
+    let owner: string | null = null;
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      const next = session?.user.id ?? null;
+      if (owner && next !== owner) {
+        freshSecureVault.lock();
+        pendingSealsRef.current.clear();
+        historyLoadedRef.current = false;
+        setTurns([]);
+        setConversationId(null);
+        setVaultUnlocked(false);
+        setVaultMessage(null);
+      }
+      owner = next;
+    });
+    return () => data.subscription.unsubscribe();
+  }, []);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: loading ? "auto" : "smooth" }); }, [turns, loading]);
 
   useEffect(() => {
@@ -136,7 +156,7 @@ export default function FreshAIUnified() {
         if (!token) return;
         const response = await fetch("/api/ai/conversations", { headers: { authorization: `Bearer ${token}` } });
         if (!response.ok) return;
-        const payload = await response.json() as { conversation?: { id: string } | null; turns?: Array<{ role: "user" | "assistant"; content: string; created_at: string }> };
+        const payload = await response.json() as { conversation?: { id: string } | null; turns?: Array<{ role: "user" | "assistant"; content: string; created_at: string; request_id?: string }> };
         if (cancelled) return;
         if (!payload.conversation) {
           if (vaultUnlocked) historyLoadedRef.current = true;
@@ -146,7 +166,12 @@ export default function FreshAIUnified() {
         const rawTurns = (payload.turns ?? []).map((turn) => ({ role: turn.role, content: turn.content, createdAt: turn.created_at }));
         const opened = await conversationService.openTurns(rawTurns);
         if (cancelled) return;
-        setTurns(opened.map((turn) => ({ role: turn.role, content: turn.content, createdAt: turn.createdAt })));
+        const userId = data.session?.user.id ?? "";
+        setTurns(opened.map((turn, index) => {
+          const requestId = payload.turns?.[index]?.request_id;
+          const held = requestId ? pendingSealsRef.current.textFor(userId, requestId, turn.role) : null;
+          return { role: turn.role, content: held ?? turn.content, createdAt: turn.createdAt };
+        }));
         const hasUnreadableEncrypted = opened.some((turn) =>
           turn.encrypted && turn.content.startsWith("[Encrypted"),
         );
@@ -194,7 +219,11 @@ export default function FreshAIUnified() {
       }
       await conversationService.unlockVault(vaultPassphrase.trim());
       setVaultPassphrase("");
-      setVaultMessage("Vault unlocked. History sealed with this passphrase can be read; other entries stay encrypted.");
+      // Save anything held while locked before history reloads, so the reload includes it.
+      const flushed = await flushPendingSeals().catch(() => null);
+      setVaultMessage(flushed?.held
+        ? "Vault unlocked, but some exchanges from this tab are still not saved."
+        : "Vault unlocked. History sealed with this passphrase can be read; other entries stay encrypted.");
       setVaultUnlocked(true);
     } catch (reason) {
       setVaultMessage(reason instanceof Error ? reason.message : "Unable to unlock vault.");
@@ -210,38 +239,53 @@ export default function FreshAIUnified() {
     setVaultMessage("Vault locked.");
   }
 
-  async function sealRecentTurns(userText: string, assistantText: string, activeConversationId: string | null, token: string | undefined) {
-    if (!freshSecureVault.status().unlocked) {
-      setVaultMessage("Vault is locked, so this exchange was not saved to your history and cannot be recovered later. Unlock the vault before sending to keep history.");
-      return;
-    }
-    if (!activeConversationId || !token || !assistantText) {
+  async function sendSeal(entry: PendingSeal, token: string): Promise<SealOutcome> {
+    const sealedUser = await conversationService.sealForStorage(entry.userText, "fresh-ai-conversation");
+    const sealedAssistant = await conversationService.sealForStorage(entry.assistantText, "fresh-ai-conversation");
+    if (!sealedUser.encrypted || !sealedAssistant.encrypted) return "retry";
+    const response = await fetch("/api/ai/conversations", {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        conversationId: entry.conversationId,
+        requestId: entry.requestId,
+        action: "seal-latest",
+        sealedUserContent: sealedUser.payload,
+        sealedAssistantContent: sealedAssistant.payload,
+      }),
+    });
+    if (!response.ok) return response.status === 404 ? "gone" : "retry";
+    return "saved";
+  }
+
+  async function flushPendingSeals() {
+    const { data } = await supabase.auth.getSession();
+    const session = data.session;
+    if (!session || !freshSecureVault.status().unlocked) return null;
+    return pendingSealsRef.current.flush(session.user.id, (entry) => sendSeal(entry, session.access_token));
+  }
+
+  function forgetDeviceKey() {
+    // Safe for saved history: every sealed message carries its own salt, so the right passphrase still opens it.
+    freshSecureVault.resetStoredKdf();
+    historyLoadedRef.current = false;
+    setVaultUnlocked(false);
+    setVaultMessage("This device's vault settings were cleared. Enter your passphrase again.");
+  }
+
+  async function sealRecentTurns(userText: string, assistantText: string, activeConversationId: string | null, requestId: string | undefined, userId: string | undefined) {
+    if (!activeConversationId || !requestId || !userId || !assistantText) {
       setVaultMessage("This exchange was not linked to a saved conversation and could not be sealed.");
       return;
     }
-    try {
-      const sealedUser = await conversationService.sealForStorage(userText, "fresh-ai-conversation");
-      const sealedAssistant = await conversationService.sealForStorage(assistantText, "fresh-ai-conversation");
-      if (!sealedUser.encrypted || !sealedAssistant.encrypted) {
-        setVaultMessage("This exchange could not be encrypted for secure history.");
-        return;
-      }
-      const response = await fetch("/api/ai/conversations", {
-        method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-        body: JSON.stringify({
-          conversationId: activeConversationId,
-          action: "seal-latest",
-          sealedUserContent: sealedUser.payload,
-          sealedAssistantContent: sealedAssistant.payload,
-        }),
-      });
-      if (!response.ok) {
-        setVaultMessage("Secure history could not be saved (HTTP " + response.status + "). This exchange may not be readable after a refresh.");
-      }
-    } catch {
-      setVaultMessage("Secure history could not be saved. This exchange may not be readable after a refresh.");
+    const evicted = pendingSealsRef.current.add({ userId, conversationId: activeConversationId, requestId, userText, assistantText });
+    if (!freshSecureVault.status().unlocked) {
+      setVaultMessage("Vault is locked, so this exchange is not saved yet. It is held in this tab only: unlock the vault to save it. Reloading or closing the tab loses it." + (evicted ? " Only the latest 20 are held, so the oldest was dropped." : ""));
+      return;
     }
+    const result = await flushPendingSeals();
+    if (result?.gone) setVaultMessage("The server has no record of an exchange, so it could not be saved to history.");
+    else if (result?.held) setVaultMessage("Secure history could not be saved. It will be retried with your next message; reloading or closing the tab loses it.");
   }
 
   function resizeInput() {
@@ -361,7 +405,7 @@ export default function FreshAIUnified() {
       setImage(payload.image);
       setArtifact(payload.dimensionalArtifact);
       setPendingAction(payload.status === "approval-required" ? goal : null);
-      await sealRecentTurns(goal, payload.answer || "Fresh AI completed the request.", payload.conversationId ?? conversationId, token);
+      await sealRecentTurns(goal, payload.answer || "Fresh AI completed the request.", payload.conversationId ?? conversationId, payload.requestId, data.session?.user.id);
       if (voice && payload.answer && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
         window.speechSynthesis.speak(new SpeechSynthesisUtterance(payload.answer));
@@ -561,6 +605,7 @@ export default function FreshAIUnified() {
               disabled={vaultBusy}
             />
             <button type="button" onClick={() => void unlockVault()} disabled={vaultBusy}>{vaultBusy ? "Unlocking…" : "Unlock"}</button>
+            {vaultMessage?.startsWith("Incorrect vault passphrase") ? <button type="button" onClick={forgetDeviceKey} disabled={vaultBusy}>Reset on this device</button> : null}
           </>
         ) : (
           <button type="button" onClick={lockVault} disabled={vaultBusy}>Lock</button>

@@ -52,6 +52,8 @@ jobs:
         run: npm run test:fresh-vault
       - name: Fresh AI answer integrity (no leaked instructions, task-shape routing, honest fallbacks)
         run: npm run test:fresh-answer-integrity
+      - name: Fresh AI pending-seal recovery, seal endpoint safety and source relevance
+        run: npm run test:fresh-pending-seals
       - name: Fresh AI answer claim grounding tests
         run: npm run test:fresh-answer-grounding
       - name: Fresh AI adversarial answer-grounding prompt fixture

@@ -77,6 +77,8 @@ class FreshSecureVaultImpl {
   private iterations: number | null = null;
   private passphraseKey: CryptoKey | null = null;
   private envelopeKeys = new Map<string, Promise<FreshMasterKeyMaterial>>();
+  /** First salt seen per key id. A passphrase key keeps one salt; temporary keys used a new one per message. */
+  private envelopeSalts = new Map<string, string>();
 
   constructor() {
     assertFreshE2EEContract();
@@ -132,6 +134,7 @@ class FreshSecureVaultImpl {
     this.material = material;
     this.passphraseKey = passphraseKey;
     this.envelopeKeys.clear();
+    this.envelopeSalts.clear();
     this.mode = "passphrase";
     this.saltB64 = bytesToBase64(usedSalt);
     this.iterations = usedIterations;
@@ -158,6 +161,7 @@ class FreshSecureVaultImpl {
     this.material = await generateMasterKey();
     this.passphraseKey = null;
     this.envelopeKeys.clear();
+    this.envelopeSalts.clear();
     this.mode = "ephemeral";
     this.saltB64 = null;
     this.iterations = null;
@@ -170,6 +174,7 @@ class FreshSecureVaultImpl {
     this.material = null;
     this.passphraseKey = null;
     this.envelopeKeys.clear();
+    this.envelopeSalts.clear();
     this.mode = "locked";
     this.saltB64 = null;
     this.iterations = null;
@@ -204,14 +209,14 @@ class FreshSecureVaultImpl {
     purpose: FreshE2EEPurpose,
   ): Promise<{ text: string; encrypted: boolean }> {
     const result = await decryptOrLegacy(payload, await this.materialFor(payload), purpose);
-    if (result.encrypted) await this.confirmPassphrase();
+    if (result.encrypted) await this.confirmPassphrase(payload);
     return result;
   }
 
   async openStrict(payload: string, purpose: FreshE2EEPurpose): Promise<string> {
     if (!this.material) throw new Error("Vault is locked");
     const text = await decryptText(payload, (await this.materialFor(payload))!, purpose);
-    await this.confirmPassphrase();
+    await this.confirmPassphrase(payload);
     return text;
   }
 
@@ -219,8 +224,10 @@ class FreshSecureVaultImpl {
    * An authenticated decrypt just succeeded, which proves the passphrase is the one that sealed real history.
    * Upgrade legacy storage (no check value) so later wrong-passphrase unlocks are rejected.
    */
-  private async confirmPassphrase(): Promise<void> {
+  private async confirmPassphrase(payload: string): Promise<void> {
     if (this.mode !== "passphrase" || !this.material || !this.saltB64 || !this.iterations) return;
+    // History from another device says nothing about this device's stored parameters.
+    if (parseEnvelope(payload).salt !== this.saltB64) return;
     const stored = readStoredKdf();
     if (!stored || stored.check || stored.saltB64 !== this.saltB64 || stored.kid !== this.material.kid) return;
     try {
@@ -244,6 +251,11 @@ class FreshSecureVaultImpl {
     const { salt, kid, iterations } = parseEnvelope(payload);
     if (salt === this.saltB64 && kid === this.material?.kid) return this.material;
     if (iterations > MAX_ENVELOPE_ITERATIONS) return this.material;
+    // A second salt under one key id marks a temporary key, which no passphrase can re-create. Skip the
+    // costly derivation so a history full of them does not stall loading.
+    const firstSalt = this.envelopeSalts.get(kid);
+    if (firstSalt === undefined) this.envelopeSalts.set(kid, salt);
+    else if (firstSalt !== salt) return this.material;
     const cacheKey = `${kid}:${salt}:${iterations}`;
     let derived = this.envelopeKeys.get(cacheKey);
     if (!derived) {

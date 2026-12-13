@@ -10,6 +10,7 @@
     "test:fresh-answer-grounding": "node scripts/test-fresh-answer-grounding.mjs",
     "test:fresh-evidence-and-history": "node --experimental-transform-types scripts/test-fresh-evidence-and-history.mjs",
     "test:fresh-vault": "node --experimental-transform-types --no-warnings scripts/test-fresh-vault.mjs",
+    "test:fresh-pending-seals": "node --experimental-transform-types --no-warnings scripts/test-fresh-pending-seals.mjs",
     "test:fresh-answer-integrity": "node --experimental-transform-types --no-warnings scripts/test-fresh-answer-integrity.mjs",
     "test:fresh-answer-grounding-prompts": "node scripts/test-fresh-answer-grounding-prompts.mjs",
     "dev": "vite",

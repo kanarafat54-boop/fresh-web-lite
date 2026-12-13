@@ -96,6 +96,17 @@ await vault.unlockWithPassphrase("a different passphrase");
 await assert.rejects(vault.open(sealedOnA, CONVO), "the wrong passphrase must not decrypt");
 vault.lock();
 
+// ---- A typo (or another account) on a device must not lock the owner out: resetting is safe for saved history.
+newDevice();
+await vault.unlockWithPassphrase("a mistyped passphrase");
+vault.lock();
+await assert.rejects(vault.unlockWithPassphrase(PASS), /Incorrect vault passphrase/);
+vault.resetStoredKdf();
+await vault.unlockWithPassphrase(PASS);
+assert.equal((await vault.open(sealedOnA, CONVO)).text, "secret one");
+assert.equal(vault.status().unlocked, true);
+vault.lock();
+
 // ---- Same-device wrong passphrase is rejected up front and changes nothing (data-loss guard).
 newDevice();
 await vault.unlockWithPassphrase(PASS);

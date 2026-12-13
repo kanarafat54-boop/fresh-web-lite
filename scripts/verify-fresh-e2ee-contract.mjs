@@ -25,6 +25,8 @@ const required = [
   [conversationService, "[Secure history was not sealed; original text is unavailable]", "Pending markers must be rendered honestly without leaking internal request IDs."],
   [client, "[open, isAI, vaultUnlocked]", "History hydration must retry when the vault unlocks."],
   [client, "vaultUnlocked && !hasUnreadableEncrypted", "Unreadable sealed history must not be marked fully loaded."],
+  [conversations, '.like("content", PENDING)', "Sealing must only ever overwrite pending placeholders."],
+  [client, "pendingSealsRef", "Exchanges made while locked must be held and sealed on unlock."],
   [vault, "generateMasterKey", "Vault must generate client-side master key material."],
   [vault, "encryptText", "Vault must encrypt text before storage."],
 ];
