@@ -73,6 +73,43 @@ class FreshRuntime:
             # Avoid returning filesystem paths or exception details to HTTP callers.
             self.reason = f"Artifact validation/loading failed ({type(exc).__name__})"
 
+    def build_budgeted_prompt(self, sections: dict) -> str:
+        """Use the serving tokenizer to drop whole optional sections before inference."""
+        from fresh_trained_tokenizer import encode
+
+        required = sections.get("required")
+        optional = sections.get("optional")
+        user_request = sections.get("userRequest")
+        if (
+            not isinstance(required, list)
+            or not all(isinstance(item, str) for item in required)
+            or not isinstance(optional, list)
+            or not all(isinstance(item, str) for item in optional)
+            or not isinstance(user_request, str)
+            or not user_request.strip()
+        ):
+            raise ValueError("Invalid structured prompt sections")
+
+        def assemble(items: list[str]) -> str:
+            context = [item for item in items if item]
+            tail = ["User request:\n" + user_request, "Answer:"]
+            return "\n\n".join(context + tail)
+
+        context = int(self.spec["contextLength"])
+        selected = [item for item in required if item]
+        prompt = assemble(selected)
+        if len(encode(prompt, self.merges)) + 2 >= context:
+            raise PromptTooLong("Mandatory prompt and complete user request exceed model context")
+        for section in optional:
+            if not section:
+                continue
+            candidate = assemble(selected + [section])
+            if len(encode(candidate, self.merges)) + 2 >= context:
+                break
+            selected.append(section)
+            prompt = candidate
+        return prompt
+
     def generate(self, prompt: str, max_new_tokens: int) -> str:
         from fresh_trained_tokenizer import encode
         import torch
@@ -158,6 +195,8 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 16000:
                 self._send(400, {"error": "prompt_invalid"})
                 return
+            if infer and "promptSections" in payload:
+                prompt = self.runtime.build_budgeted_prompt(payload["promptSections"])
             limit = 1024 if infer else MAX_NEW_TOKENS
             if isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= limit:
                 self._send(400, {"error": "max_new_tokens_out_of_range"})
