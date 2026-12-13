@@ -30,7 +30,8 @@ if (!inference.includes("Fresh inference response identity/checkpoint validation
 const gateway = fs.readFileSync("src/core/fresh-ai/FreshAIIntelligenceGateway.ts", "utf8");
 const ask = fs.readFileSync("api/ai/ask.ts", "utf8");
 if (!gateway.includes("nativeAnswer?") || !gateway.includes("nativeAnswer&&!looksLikeInternalInterpretation(nativeAnswer)")) throw new Error("Fresh-native answer is not preferred by the gateway");
-if (!ask.includes("nativeAnswer: async") || !ask.includes("inferFreshUnified({ modality: \"text\"")) throw new Error("Fresh AI ask endpoint is not wired to Fresh-native inference");
+if (!ask.includes("nativeAnswer: async") || !/inferFreshUnified\(\{[\s\S]{0,240}modality:\s*"text"/.test(ask)) throw new Error("Fresh AI ask endpoint is not wired to Fresh-native inference");
+if (!ask.includes("selectFreshBudgetedSections") || !ask.includes("promptSections")) throw new Error("Fresh AI ask endpoint does not pass tokenizer-budgeted prompt sections");
 if (!ask.includes('status: "training-required"')) throw new Error("Ask endpoint does not expose unavailable native inference status");
 
 console.log("Fresh Unified inference boundary verified.");
