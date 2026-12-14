@@ -27,11 +27,11 @@ if (symbolicDivision?.kind === "word-problem") assert.equal(symbolicDivision.int
 
 const radical = analyzeFreshEnglish("what 10 √ 2");
 assert.equal(radical?.kind, "word-problem");
-if (radical?.kind === "word-problem") assert.equal(radical.intent.normalizedExpression, "10 √ 2");
+if (radical?.kind === "word-problem") assert.equal(radical.intent.normalizedExpression, "10√2");
 
 const percentageDivision = analyzeFreshEnglish("what is 10% ÷ 3");
 assert.equal(percentageDivision?.kind, "word-problem");
-if (percentageDivision?.kind === "word-problem") assert.equal(percentageDivision.intent.normalizedExpression, "10% ÷ 3");
+if (percentageDivision?.kind === "word-problem") assert.equal(percentageDivision.intent.normalizedExpression, "10%÷3");
 
 const paymentApiQuestion = understandFreshGoal(
   "Suppose a payment API times out after processing a payment. How should an application prevent charging the customer twice?",
