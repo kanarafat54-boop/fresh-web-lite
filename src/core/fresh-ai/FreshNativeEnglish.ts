@@ -72,6 +72,21 @@ export function normalizeFreshEnglishNumbers(input: string): string {
 
 function operationExpression(input: string): FreshEnglishMathIntent | null {
   const normalized = normalizeFreshEnglishNumbers(input.toLowerCase());
+  const symbolic = normalized.match(/\b(?:what is|what's|calculate|compute|how much is)\s+(-?\d+(?:\.\d+)?)\s*([+*/-])\s*(-?\d+(?:\.\d+)?)\s*[?.!]*$/i);
+  if (symbolic) {
+    const operation: Record<string, FreshEnglishMathIntent["operation"]> = {
+      "+": "addition",
+      "-": "subtraction",
+      "*": "multiplication",
+      "/": "division",
+    };
+    return {
+      kind: "word-problem",
+      original: input,
+      normalizedExpression: symbolic[1] + symbolic[2] + symbolic[3],
+      operation: operation[symbolic[2]],
+    };
+  }
   const patterns: Array<{ regex: RegExp; operator: string; operation: FreshEnglishMathIntent["operation"] }> = [
     { regex: /\b(?:what is|what's|calculate|compute|how much is)\s+(-?\d+(?:\.\d+)?)\s+(?:plus|added to|add)\s+(-?\d+(?:\.\d+)?)/i, operator: "+", operation: "addition" },
     { regex: /\b(?:what is|what's|calculate|compute|how much is)\s+(-?\d+(?:\.\d+)?)\s+(?:minus|subtract(?:ed)? by)\s+(-?\d+(?:\.\d+)?)/i, operator: "-", operation: "subtraction" },
