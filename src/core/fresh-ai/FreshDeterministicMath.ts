@@ -49,8 +49,10 @@ function tokenize(source: string): Token[] {
   while (i < source.length) {
     const rest = source.slice(i);
     if (/^\s+/.test(rest)) { i += rest.match(/^\s+/)![0].length; continue; }
-    const number = rest.match(/^(?:\d+\.\d+|\d+|\.\d+)/);
-    if (number) { tokens.push({ type: "number", value: number[0] }); i += number[0].length; }
+    const identifier = rest.match(/^sqrt\\b/i);
+    const number = rest.match(/^(?:\\d+\\.\\d+|\\d+|\\.\\d+)/);
+    if (identifier) { tokens.push({ type: "identifier", value: identifier[0].toLowerCase() }); i += identifier[0].length; }
+    else if (number) { tokens.push({ type: "number", value: number[0] }); i += number[0].length; }
     else if ("+-*/%^".includes(source[i])) { tokens.push({ type: "operator", value: source[i] }); i++; }
     else if (source[i] === "(") { tokens.push({ type: "left", value: "(" }); i++; }
     else if (source[i] === ")") { tokens.push({ type: "right", value: ")" }); i++; }
@@ -170,9 +172,9 @@ function evaluate(node: Node): Rational {
 }
 function normalizeMathSymbols(source: string): string {
   let expression = source.replace(/×/g, "*").replace(/÷/g, "/");
-  expression = expression.replace(/(\\d+(?:\\.\\d+)?)\\s*√\\s*(\\d+(?:\\.\\d+)?|\\([^()]*\\))/g, "$1*sqrt($2)");
-  expression = expression.replace(/√\\s*(\\d+(?:\\.\\d+)?|\\([^()]*\\))/g, "sqrt($1)");
-  expression = expression.replace(/(\\d+(?:\\.\\d+)?)\\s*%(?=\\s*(?:$|[+\\-*/)]))/g, "($1/100)");
+  expression = expression.replace(/(\d+(?:\.\d+)?)\s*√\s*(\d+(?:\.\d+)?|\([^()]*\))/g, "$1*sqrt($2)");
+  expression = expression.replace(/√\s*(\d+(?:\.\d+)?|\([^()]*\))/g, "sqrt($1)");
+  expression = expression.replace(/(\d+(?:\.\d+)?)\s*%(?=\s*(?:$|[+\-*/)]))/g, "($1/100)");
   return expression;
 }
 function format(value: Rational): string {
