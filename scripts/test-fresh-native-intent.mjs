@@ -15,6 +15,9 @@ const cases = [
   { name: "Create mode shorthand", input: "3D sphere", mode: "create", expected: true },
   { name: "Create mode still respects negation", input: "Do not generate a 3D sphere.", mode: "create", expected: false },
   { name: "Create mode still respects explanatory intent", input: "Explain a 3D sphere.", mode: "create", expected: false },
+  { name: "Create mode respects a bare negative artifact mention", input: "No 3D sphere.", mode: "create", expected: false },
+  { name: "external 3D model API constraint does not cancel native creation", input: "Create a 3D sphere without using an external 3D model API.", mode: "chat", expected: true },
+  { name: "without generating the artifact is negative", input: "Create a 3D sphere without generating it.", mode: "create", expected: false },
   { name: "external model prohibition does not cancel requested artifact", input: "Create a 3D sphere without using an external model API.", mode: "chat", expected: true },
 ];
 
