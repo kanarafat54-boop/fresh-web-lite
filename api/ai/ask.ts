@@ -15,6 +15,7 @@ import { createFreshAIWorkspaceContext, type FreshAIWorkspaceContext } from "../
 import { retrieveFreshPlatformKnowledge } from "../../src/core/fresh-ai/FreshAIPlatformKnowledge.js";
 import { createFreshAIServerSupabase, generateFreshAIImage, getFreshAIPersistenceStatus, isFreshAIImageEngineConfigured, persistFreshAIMedia } from "../../src/core/fresh-ai/FreshAIServerServices.js";
 import { generateFreshNativeDimensionalArtifact } from "../../src/core/fresh-ai/FreshNativeDimensionalEngines.js";
+import { shouldGenerateFreshNativeArtifact } from "../../src/core/fresh-ai/FreshNativeIntent.js";
 import { inferFreshUnified, type FreshUnifiedInferenceResult } from "../../src/core/fresh-ai/FreshUnifiedModelInference.js";
 import { resolveFreshDeterministicMath } from "../../src/core/fresh-ai/FreshDeterministicMath.js";
 import { analyzeFreshEnglish } from "../../src/core/fresh-ai/FreshNativeEnglish.js";
@@ -361,7 +362,7 @@ export async function POST(req: Request): Promise<Response> {
       });
     }
 
-    const nativeArtifact = shortsContextCheck ? null : generateFreshNativeDimensionalArtifact(goal);
+    const nativeArtifact = shortsContextCheck || !shouldGenerateFreshNativeArtifact(goal, b.mode) ? null : generateFreshNativeDimensionalArtifact(goal);
     if (nativeArtifact) {
       const answer = `Fresh AI generated this using its native ${nativeArtifact.dimension}D engine. No external AI model API was required.`;
       const user = await auth(req);
