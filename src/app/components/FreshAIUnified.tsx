@@ -284,9 +284,15 @@ export default function FreshAIUnified() {
       setVaultMessage("Vault is locked, so this exchange is not saved yet. It is held in this tab only: unlock the vault to save it. Reloading or closing the tab loses it." + (evicted ? " Only the latest 20 are held, so the oldest was dropped." : ""));
       return;
     }
-    const result = await flushPendingSeals();
-    if (result?.gone) setVaultMessage("The server has no record of an exchange, so it could not be saved to history.");
-    else if (result?.held) setVaultMessage("Secure history could not be saved. It will be retried with your next message; reloading or closing the tab loses it.");
+    try {
+      const result = await flushPendingSeals();
+      if (!result) setVaultMessage("The vault is unlocked, but Fresh could not confirm that this exchange was saved. Keep this tab open and retry before reloading.");
+      else if (result.gone) setVaultMessage("The server has no pending record for this exchange, so it could not be saved to history.");
+      else if (result.held) setVaultMessage("Secure history could not be saved. The exchange is held only in this tab and will be retried; reloading or closing the tab may lose it.");
+      else if (result.saved) setVaultMessage("Secure history saved for this exchange.");
+    } catch {
+      setVaultMessage("Fresh answered, but secure history could not be confirmed as saved. Keep this tab open and retry before reloading; the exchange is not guaranteed to be recoverable.");
+    }
   }
 
   function resizeInput() {
