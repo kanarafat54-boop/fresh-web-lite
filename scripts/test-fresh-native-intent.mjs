@@ -44,4 +44,4 @@ for (const testCase of cases) {
     testCase.name,
   );
 }
-console.log(\`Fresh native artifact intent routing: \${cases.length}/\${cases.length} PASS\`);
+console.log(`Fresh native artifact intent routing: ${cases.length}/${cases.length} PASS`);
