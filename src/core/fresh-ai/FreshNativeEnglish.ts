@@ -77,7 +77,7 @@ export function normalizeFreshEnglishNumbers(input: string): string {
 function operationExpression(input: string): FreshEnglishMathIntent | null {
   const normalized = normalizeFreshEnglishNumbers(input.toLowerCase());
   const expressionMatch = normalized.match(/^\s*(?:(?:what(?:\s+is)?|calculate|compute|how much is)\s+)?([\d\s.+\-*/%^()÷×√]+?)[?.!]*\s*$/i);
-  const candidate = expressionMatch?.[1]?.trim() ?? "";
+  const candidate = expressionMatch?.[1]?.replace(/\s+/g, "") ?? "";
   if (candidate && /\d/.test(candidate) && /[+*/%^÷×√]/.test(candidate)) {
     const operation: FreshEnglishMathIntent["operation"] = /[÷/]/.test(candidate) ? "division" : /[+]/.test(candidate) ? "addition" : /[-]/.test(candidate) ? "subtraction" : "multiplication";
     return { kind: "word-problem", original: input, normalizedExpression: candidate, operation };
