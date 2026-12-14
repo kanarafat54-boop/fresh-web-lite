@@ -53,7 +53,7 @@ async function runTavily(apiKey: string, query: string, modeConfig: (typeof MODE
     });
     if (!upstream.ok) throw new Error(`Search provider returned HTTP ${upstream.status}`);
     const payload = await upstream.json() as { answer?: string; results?: TavilyResult[] };
-    const result = { answer: payload.answer ?? "", sources: (payload.results ?? []).filter((item) => item.title && item.url).map((item) => {
+    const result = { provider: "Tavily", answer: payload.answer ?? "", sources: (payload.results ?? []).filter((item) => item.title && item.url).map((item) => {
       const url = item.url as string;
       let domain = "unknown";
       try { domain = new URL(url).hostname.replace(/^www\./, ""); } catch { /* preserve unknown */ }
