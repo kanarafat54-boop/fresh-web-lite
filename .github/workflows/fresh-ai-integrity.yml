@@ -38,6 +38,14 @@ jobs:
         run: python -m unittest discover -s training -p 'test_serve_fresh_unified_http.py' -v
       - name: Fresh AI unified contract
         run: npm run test:fresh-ai
+      - name: Fresh Native English symbolic arithmetic parser
+        run: npm run test:fresh-native-english
+      - name: Fresh deterministic arithmetic kernel
+        run: npm run test:fresh-deterministic-math
+      - name: Fresh AI direct-answer quality regression
+        run: npm run test:fresh-ai-direct-answer-quality
+      - name: Fresh AI smoke-answer checks
+        run: npm run test:fresh-smoke-answer-check
       - name: Fresh AI native system-awareness tests
         run: npm run test:fresh-system-awareness
       - name: Fresh AI section-aware prompt budget tests
