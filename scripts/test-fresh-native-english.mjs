@@ -24,6 +24,14 @@ const symbolicDivision = analyzeFreshEnglish("Compute 8 / 2?");
 assert.equal(symbolicDivision?.kind, "word-problem");
 if (symbolicDivision?.kind === "word-problem") assert.equal(symbolicDivision.intent.normalizedExpression, "8/2");
 
+const radical = analyzeFreshEnglish("what 10 √ 2");
+assert.equal(radical?.kind, "word-problem");
+if (radical?.kind === "word-problem") assert.equal(radical.intent.normalizedExpression, "10 √ 2");
+
+const percentageDivision = analyzeFreshEnglish("what is 10% ÷ 3");
+assert.equal(percentageDivision?.kind, "word-problem");
+if (percentageDivision?.kind === "word-problem") assert.equal(percentageDivision.intent.normalizedExpression, "10% ÷ 3");
+
 const wordSymbolic = analyzeFreshEnglish("What is twelve + eight?");
 assert.equal(wordSymbolic?.kind, "word-problem");
 if (wordSymbolic?.kind === "word-problem") assert.equal(wordSymbolic.intent.normalizedExpression, "12+8");
