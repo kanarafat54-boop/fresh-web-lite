@@ -14,16 +14,16 @@ const CREATE_MODE_SHORTHAND = /^(?:(?:please|a|an|the|red|blue|green|purple|pale
 
 export function shouldGenerateFreshNativeArtifact(input: string, mode?: string): boolean {
   const normalizedMode = typeof mode === "string" ? mode.trim().toLowerCase() : "";
-  // Split on actual newline characters and sentence punctuation, not the letter "n".
   const sentences = input.split(/[\n.!?;]+/).map((part) => part.trim()).filter(Boolean);
   return sentences.some((sentence) => {
     const sentenceHasDimension = Boolean(detectFreshNativeDimension(sentence));
     if (!sentenceHasDimension) return false;
 
-    // Split independent comma clauses while preserving coordinated phrases.
     const clauses = sentence.split(/,(?!\s*(?:and|or)\b)/i).map((part) => part.trim()).filter(Boolean);
-    return clauses.some((clause) => {
-      if (!detectFreshNativeDimension(clause)) return false;
+    return clauses.some((clause, index) => {
+      const hasDimension = Boolean(detectFreshNativeDimension(clause)) ||
+        (index > 0 && sentenceHasDimension && CREATION_REQUEST.test(clause));
+      if (!hasDimension) return false;
       if (EXPLANATORY_REQUEST.test(clause) || NEGATED_ARTIFACT_REQUEST.test(clause)) return false;
       if (CREATION_REQUEST.test(clause)) return true;
       return normalizedMode === "create" && CREATE_MODE_SHORTHAND.test(clause);
