@@ -6,6 +6,7 @@ import { getFreshAICapability, type FreshAICapabilityId } from "../../core/fresh
 import { conversationService } from "../../features/ai/services/conversationService";
 import { PendingSealQueue, type PendingSeal, type SealOutcome } from "../../features/ai/services/pendingSeals";
 import { freshSecureVault } from "../../core/crypto/FreshSecureVault";
+import { hasFreshAnswerDefects } from "../../core/fresh-ai/FreshAnswerIntegrity.mjs";
 import FreshAIRichText from "./FreshAIRichText";
 import "./FreshAIUnified.css";
 import "./FreshAIVault.css";
@@ -283,9 +284,15 @@ export default function FreshAIUnified() {
       setVaultMessage("Vault is locked, so this exchange is not saved yet. It is held in this tab only: unlock the vault to save it. Reloading or closing the tab loses it." + (evicted ? " Only the latest 20 are held, so the oldest was dropped." : ""));
       return;
     }
-    const result = await flushPendingSeals();
-    if (result?.gone) setVaultMessage("The server has no record of an exchange, so it could not be saved to history.");
-    else if (result?.held) setVaultMessage("Secure history could not be saved. It will be retried with your next message; reloading or closing the tab loses it.");
+    try {
+      const result = await flushPendingSeals();
+      if (!result) setVaultMessage("The vault is unlocked, but Fresh could not confirm that this exchange was saved. Keep this tab open and retry before reloading.");
+      else if (result.gone) setVaultMessage("The server has no pending record for this exchange, so it could not be saved to history.");
+      else if (result.held) setVaultMessage("Secure history could not be saved. The exchange is held only in this tab and will be retried; reloading or closing the tab may lose it.");
+      else if (result.saved) setVaultMessage("Secure history saved for this exchange.");
+    } catch {
+      setVaultMessage("Fresh answered, but secure history could not be confirmed as saved. Keep this tab open and retry before reloading; the exchange is not guaranteed to be recoverable.");
+    }
   }
 
   function resizeInput() {
@@ -392,10 +399,18 @@ export default function FreshAIUnified() {
       });
       const payload = await response.json() as AskPayload;
       if (!response.ok) throw new Error(payload.error || `Fresh AI request failed (${response.status})`);
+      const rawAnswer = typeof payload.answer === "string" ? payload.answer : "";
+      const unsafeAnswer = hasFreshAnswerDefects(rawAnswer);
+      const safeAnswer = unsafeAnswer
+        ? "Fresh AI withheld an internal or incomplete response. No usable answer was produced. Please retry; this failure needs engineering review."
+        : rawAnswer || "Fresh AI completed the request.";
+      if (unsafeAnswer) {
+        setError("Fresh AI's response was withheld because it contained internal instructions or an incomplete response template. The unsafe text was not displayed or saved to secure history.");
+      }
       setTurns((current) => {
         const copy = [...current];
         const last = copy[copy.length - 1];
-        if (last?.role === "assistant") copy[copy.length - 1] = { ...last, content: payload.answer || "Fresh AI completed the request." };
+        if (last?.role === "assistant") copy[copy.length - 1] = { ...last, content: safeAnswer };
         return copy;
       });
       setRequestId(payload.requestId ?? null);
@@ -405,10 +420,10 @@ export default function FreshAIUnified() {
       setImage(payload.image);
       setArtifact(payload.dimensionalArtifact);
       setPendingAction(payload.status === "approval-required" ? goal : null);
-      await sealRecentTurns(goal, payload.answer || "Fresh AI completed the request.", payload.conversationId ?? conversationId, payload.requestId, data.session?.user.id);
-      if (voice && payload.answer && "speechSynthesis" in window) {
+      await sealRecentTurns(goal, safeAnswer, payload.conversationId ?? conversationId, payload.requestId, data.session?.user.id);
+      if (!unsafeAnswer && voice && safeAnswer && "speechSynthesis" in window) {
         window.speechSynthesis.cancel();
-        window.speechSynthesis.speak(new SpeechSynthesisUtterance(payload.answer));
+        window.speechSynthesis.speak(new SpeechSynthesisUtterance(safeAnswer));
       }
     } catch (reason) {
       if (reason instanceof DOMException && reason.name === "AbortError") return;

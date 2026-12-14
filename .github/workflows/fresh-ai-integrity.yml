@@ -3,7 +3,7 @@ name: Fresh AI integrity
 on:
   push:
     # Run the full integrity suite directly on the stacked PR branch as well as main.
-    branches: [main, fix/fresh-ai-evidence-and-history]
+    branches: [main, fix/fresh-ai-evidence-and-history, fix/fresh-ai-chat-history-answer-reliability]
   pull_request:
     # PR #340 is intentionally stacked on the open PR #335 feature branch.
     # Include that base so its Fresh AI vault/evidence regression suite actually runs before #335 merges.
@@ -38,6 +38,14 @@ jobs:
         run: python -m unittest discover -s training -p 'test_serve_fresh_unified_http.py' -v
       - name: Fresh AI unified contract
         run: npm run test:fresh-ai
+      - name: Fresh Native English symbolic arithmetic parser
+        run: npm run test:fresh-native-english
+      - name: Fresh deterministic arithmetic kernel
+        run: npm run test:fresh-deterministic-math
+      - name: Fresh AI direct-answer quality regression
+        run: npm run test:fresh-ai-direct-answer-quality
+      - name: Fresh AI smoke-answer checks
+        run: npm run test:fresh-smoke-answer-check
       - name: Fresh AI native system-awareness tests
         run: npm run test:fresh-system-awareness
       - name: Fresh AI section-aware prompt budget tests

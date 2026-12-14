@@ -208,6 +208,8 @@ for (const directive of directives) {
 // coverage fails here.
 import { readFileSync } from "node:fs";
 const goalSource = readFileSync(new URL("../src/core/fresh-ai/FreshGoalUnderstanding.ts", import.meta.url), "utf8");
+const clientSource = readFileSync(new URL("../src/app/components/FreshAIUnified.tsx", import.meta.url), "utf8");
+assert.match(clientSource, /hasFreshAnswerDefects\(rawAnswer\)/, "the UI must enforce the answer-integrity boundary even if an API route bypasses the gateway");
 const block = goalSource.slice(goalSource.indexOf("let desiredOutcome"), goalSource.indexOf("return {", goalSource.indexOf("let desiredOutcome")));
 const declared = [...block.matchAll(/"([^"]{12,}\.)"/g)].map((match) => match[1]);
 assert.ok(declared.length >= 9, `expected to find every desiredOutcome literal in source, found ${declared.length}`);

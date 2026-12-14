@@ -12,7 +12,7 @@ const INTENTS: FreshIntent[] = ["chat", "answer", "research", "create", "code", 
 const patterns: Array<[FreshIntent, RegExp[]]> = [
   ["chat", [/^(hi|hello|hey|hiya|yo)\b/i, /\bhow are you\b/i, /\bcan we chat\b/i, /\bjust chatting\b/i]],
   ["research", [/\bresearch\b/i, /\binvestigate\b/i, /\bfact[- ]?check\b/i, /\bverify\b/i, /\bsources?\b/i, /\bevidence\b/i, /\bcitation\b/i, /\baccording to\b/i, /\bnews\b/i, /\btrending\b/i, /\bwhat(?:s| is) happening\b/i, /\bwhat(?:s| is) going on\b/i, /\bworld(?:wide|wide)?\b/i, /\bacross the world\b/i, /\bglobal\b/i, /\blatest\b/i, /\btoday\b/i, /\bright now\b/i]],
-  ["code", [/\b(code|coding|program|programming|debug|debugging|refactor|implement|compile|typescript|javascript|python|sql|api)\b/i, /\bfix (this|the) (bug|error)\b/i]],
+  ["code", [/\b(code|coding|program|programming|debug|debugging|refactor|implement|compile|typescript|javascript|python|sql)\b/i, /\b(?:write|build|integrate)\b[\s\S]{0,40}\b(?:api|endpoint|client|request handler)\b/i, /\bfix (this|the) (bug|error)\b/i]],
   ["design", [/\b(ui|ux|interface|layout|wireframe|design system)\b/i, /\bdesign\b/i]],
   ["plan", [/\b(plan|planning|roadmap|strategy|steps|workflow)\b/i, /\bhow should (i|we)\b/i]],
   ["act", [/\b(send|post|publish|buy|pay|delete|change|update|book|schedule|execute|run|deploy)\b/i]],

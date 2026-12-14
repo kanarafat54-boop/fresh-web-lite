@@ -26,20 +26,24 @@ const NUMBER_WORD = /^(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|e
 
 function parseNumberWords(words: string[]): number | null {
   if (!words.length || words.some(word => word !== " " && word !== "-" && !NUMBER_WORD.test(word))) return null;
-  let total = 0, group = 0, lastWasAnd = false;
+  let total = 0, group = 0, lastWasAnd = false, sawNumber = false;
   for (const raw of words) {
     const word = raw.toLowerCase();
     if (word === "-" || word === " ") continue;
-    if (word === "and") { if (lastWasAnd) return null; lastWasAnd = true; continue; }
+    if (word === "and") {
+      if (!sawNumber || lastWasAnd) return null;
+      lastWasAnd = true;
+      continue;
+    }
     lastWasAnd = false;
-    if (word in SMALL) group += SMALL[word];
-    else if (word in TENS) group += TENS[word];
-    else if (word === "hundred") { if (group < 1 || group > 9) return null; group *= 100; }
-    else if (word === "thousand") { if (group < 1 || group > 999) return null; total += group * 1000; group = 0; }
+    if (word in SMALL) { group += SMALL[word]; sawNumber = true; }
+    else if (word in TENS) { group += TENS[word]; sawNumber = true; }
+    else if (word === "hundred") { if (group < 1 || group > 9) return null; group *= 100; sawNumber = true; }
+    else if (word === "thousand") { if (group < 1 || group > 999) return null; total += group * 1000; group = 0; sawNumber = true; }
     else return null;
     if (total + group > 999999) return null;
   }
-  return total + group;
+  return sawNumber && !lastWasAnd ? total + group : null;
 }
 
 /** Converts only complete recognized number-word spans, leaving surrounding prose intact. */
@@ -72,6 +76,27 @@ export function normalizeFreshEnglishNumbers(input: string): string {
 
 function operationExpression(input: string): FreshEnglishMathIntent | null {
   const normalized = normalizeFreshEnglishNumbers(input.toLowerCase());
+  const expressionMatch = normalized.match(/^\s*(?:(?:what(?:\s+is)?|calculate|compute|how much is)\s+)?([\d\s.+\-*/%^()÷×√]+?)[?.!]*\s*$/i);
+  const candidate = expressionMatch?.[1]?.replace(/\s+/g, "") ?? "";
+  if (candidate && /\d/.test(candidate) && /[+*/%^÷×√]/.test(candidate)) {
+    const operation: FreshEnglishMathIntent["operation"] = /[÷/]/.test(candidate) ? "division" : /[+]/.test(candidate) ? "addition" : /[-]/.test(candidate) ? "subtraction" : "multiplication";
+    return { kind: "word-problem", original: input, normalizedExpression: candidate, operation };
+  }
+  const symbolic = normalized.match(/\b(?:what is|what's|calculate|compute|how much is)\s+(-?\d+(?:\.\d+)?)\s*([+*/-])\s*(-?\d+(?:\.\d+)?)\s*[?.!]*$/i);
+  if (symbolic) {
+    const operation: Record<string, FreshEnglishMathIntent["operation"]> = {
+      "+": "addition",
+      "-": "subtraction",
+      "*": "multiplication",
+      "/": "division",
+    };
+    return {
+      kind: "word-problem",
+      original: input,
+      normalizedExpression: symbolic[1] + symbolic[2] + symbolic[3],
+      operation: operation[symbolic[2]],
+    };
+  }
   const patterns: Array<{ regex: RegExp; operator: string; operation: FreshEnglishMathIntent["operation"] }> = [
     { regex: /\b(?:what is|what's|calculate|compute|how much is)\s+(-?\d+(?:\.\d+)?)\s+(?:plus|added to|add)\s+(-?\d+(?:\.\d+)?)/i, operator: "+", operation: "addition" },
     { regex: /\b(?:what is|what's|calculate|compute|how much is)\s+(-?\d+(?:\.\d+)?)\s+(?:minus|subtract(?:ed)? by)\s+(-?\d+(?:\.\d+)?)/i, operator: "-", operation: "subtraction" },

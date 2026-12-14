@@ -11,4 +11,16 @@ const genericChat=answerBuilder.indexOf('if(interpretation.intent==="chat")');
 if(identity<0||reflective<0||genericChat<0||identity>genericChat||reflective>genericChat) throw new Error("Direct identity and reflective answers must run before the generic chat response");
 if(!answerBuilder.includes('/\\b(song|lyrics)\\b/i')||!answerBuilder.includes('/\\bpoem\\b/i')) throw new Error("Creative request matching must use real word-boundary regexes");
 if(!kernel.includes('return "Still Becoming\\n\\nI am not finished')) throw new Error("Poem output must contain rendered newlines, not literal slash-n text");
+
+const ask = fs.readFileSync("api/ai/ask.ts", "utf8");
+const pipelinePersistenceStart = ask.indexOf("async function persistPipeline");
+const pipelinePersistenceEnd = ask.indexOf("\nasync function loadConversation", pipelinePersistenceStart);
+const pipelinePersistence = ask.slice(pipelinePersistenceStart, pipelinePersistenceEnd);
+const anonymousGuard = pipelinePersistence.indexOf('if (!userId) return { configured: false, inserted: 0, error: "Anonymous pipeline persistence is disabled" }');
+const pipelineClient = pipelinePersistence.indexOf("const c = service()");
+const pipelineInsert = pipelinePersistence.indexOf(".insert(rows)");
+if (pipelinePersistenceStart < 0 || anonymousGuard < 0 || pipelineClient < 0 || pipelineInsert < 0 || anonymousGuard > pipelineClient || pipelineClient > pipelineInsert) {
+  throw new Error("Anonymous pipeline events must be blocked before creating a Supabase client or inserting rows");
+}
+
 console.log("Fresh AI direct-answer routing and creative-artifact contract: PASS");
