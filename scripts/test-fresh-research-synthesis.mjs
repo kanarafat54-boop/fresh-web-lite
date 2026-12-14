@@ -21,6 +21,7 @@ try {
 
   const result = synthesizeResearch([
     {
+      provider: "Tavily",
       answer: "A sample answer that should not be mistaken for a verified fact.",
       sources: [
         { title: "First result", url: "https://www.example.com/article/?utm_source=feed#top", snippet: "A specific source excerpt.", provider: "Tavily" },
@@ -30,6 +31,7 @@ try {
       ],
     },
     {
+      provider: "Tavily",
       answer: "A different answer summary; difference alone is not a contradiction.",
       sources: [
         { title: "Third domain", url: "https://third.test/story", snippet: "Third independent excerpt.", provider: "Tavily" },
@@ -42,8 +44,8 @@ try {
   assert.equal(result.sources[0].url, "https://example.com/article", "tracking params, fragment, www and trailing slash must be normalized");
   assert.match(result.sources[0].snippet, /longer specific source excerpt/, "duplicate merge should preserve the richer excerpt");
   assert.equal(result.verification.uniqueDomains, 4, "subdomains must not inflate publisher diversity");
-  assert.equal(result.verification.independentPasses, 4, "independence must count distinct registrable domains, not query passes");
-  assert.equal(result.verification.confidence, "medium", "medium confidence requires several sources and distinct domains");
+  assert.equal(result.verification.independentPasses, 1, "repeated searches through one provider are not independent provider passes");
+  assert.equal(result.verification.confidence, "low", "one provider must not produce medium retrieval confidence");
   assert.equal(result.verification.contradictionsDetected, false, "different generated summaries alone must not trigger contradiction claims");
   assert.equal(result.claims.length, 5, "claims must be generated from deduplicated source records");
   for (const claim of result.claims) {
@@ -52,7 +54,31 @@ try {
     assert.equal(claim.status, "unverified", "search excerpts must not be presented as entailment-verified claims");
   }
 
+  const multiProvider = synthesizeResearch([
+    {
+      provider: "Tavily",
+      answer: "First provider result.",
+      sources: [
+        { title: "A", url: "https://a.example/article", snippet: "Evidence from source A.", provider: "Tavily" },
+        { title: "B", url: "https://b.example/article", snippet: "Evidence from source B.", provider: "Tavily" },
+        { title: "C", url: "https://c.example/article", snippet: "Evidence from source C.", provider: "Tavily" },
+      ],
+    },
+    {
+      provider: "OpenAlex",
+      answer: "Second provider result.",
+      sources: [
+        { title: "D", url: "https://d.example/article", snippet: "Evidence from source D.", provider: "OpenAlex" },
+        { title: "E", url: "https://e.example/article", snippet: "Evidence from source E.", provider: "OpenAlex" },
+        { title: "F", url: "https://f.example/article", snippet: "Evidence from source F.", provider: "OpenAlex" },
+      ],
+    },
+  ]);
+  assert.equal(multiProvider.verification.independentPasses, 2, "distinct provider adapters should be counted separately");
+  assert.equal(multiProvider.verification.confidence, "medium", "medium retrieval confidence requires multiple providers and diverse publishers");
+
   const weak = synthesizeResearch([{
+    provider: "Tavily",
     answer: "One-source summary.",
     sources: [{ title: "One source", url: "https://only.test/article", provider: "Tavily" }],
   }]);
