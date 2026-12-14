@@ -25,7 +25,7 @@ export function shouldGenerateFreshNativeArtifact(input: string, mode?: string):
       const hasDimension = Boolean(detectFreshNativeDimension(clause)) || (index > 0 && sentenceHasDimension);
       if (!hasDimension) return false;
       if ((EXPLANATORY_REQUEST.test(clause) && !CREATION_REQUEST.test(clause)) || NEGATED_ARTIFACT_REQUEST.test(clause)) return false;
-      if (normalizedMode === "create") return true;
+      if (normalizedMode === "create") return Boolean(detectFreshNativeDimension(clause)) || CREATION_REQUEST.test(clause);
       return CREATION_REQUEST.test(clause);
     });
   });
