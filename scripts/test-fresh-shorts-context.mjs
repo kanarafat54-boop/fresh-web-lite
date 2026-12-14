@@ -28,7 +28,7 @@ assert.ok(safeGoal.includes(JSON.stringify(injectionCaption)), "caption content 
 // image-generation side path, native-artifact side path, user-memory lookup or conversation ledger.
 const askRoute = await readFile(new URL("../api/ai/ask.ts", import.meta.url), "utf8");
 assert.match(askRoute, /const shortsContextCheck = b\.mode === "shorts-context-check"/);
-assert.match(askRoute, /const nativeArtifact = shortsContextCheck \? null/);
+assert.match(askRoute, /const nativeArtifact = shortsContextCheck \|\| !shouldGenerateFreshNativeArtifact\(goal, b\.mode\) \? null/);
 assert.match(askRoute, /memory\(shortsContextCheck \? null : uid\)/);
 assert.match(askRoute, /intent: shortsContextCheck \? "research" : undefined/);
 assert.match(askRoute, /execute: !shortsContextCheck/);
