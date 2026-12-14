@@ -203,7 +203,7 @@ export function resolveFreshDeterministicMath(input: string): FreshMathResult | 
   const expression = normalizeMathSymbols(withoutEquals);
   if (!expression || expression.length > MAX_EXPRESSION_LENGTH) return null;
   if (!/\d/.test(expression) || !/[+*/%^]|\d\s*-|\(/.test(expression)) return null;
-  if (!/^[\d\s.+\-*/%^()]+$/.test(expression)) return null;
+  if (!/^[\d\s.+\-*/%^()a-z]+$/i.test(expression)) return null;
   try {
     const value = evaluate(new Parser(tokenize(expression)).parse());
     return { kind: "computed", expression, exact: format(value), numerator: value.n.toString(), denominator: value.d.toString(), ...(value.approximate ? { approximate: true } : {}) };
