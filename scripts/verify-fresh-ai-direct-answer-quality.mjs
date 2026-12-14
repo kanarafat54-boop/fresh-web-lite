@@ -14,7 +14,7 @@ if(!kernel.includes('return "Still Becoming\\n\\nI am not finished')) throw new 
 
 const ask = fs.readFileSync("api/ai/ask.ts", "utf8");
 const pipelinePersistenceStart = ask.indexOf("async function persistPipeline");
-const pipelinePersistenceEnd = ask.indexOf("\\nasync function loadConversation", pipelinePersistenceStart);
+const pipelinePersistenceEnd = ask.indexOf("\nasync function loadConversation", pipelinePersistenceStart);
 const pipelinePersistence = ask.slice(pipelinePersistenceStart, pipelinePersistenceEnd);
 const anonymousGuard = pipelinePersistence.indexOf('if (!userId) return { configured: false, inserted: 0, error: "Anonymous pipeline persistence is disabled" }');
 const pipelineClient = pipelinePersistence.indexOf("const c = service()");
