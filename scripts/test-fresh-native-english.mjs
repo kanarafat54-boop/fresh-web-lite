@@ -5,6 +5,8 @@ assert.equal(normalizeFreshEnglishNumbers("I have twenty-one books"), "I have 21
 assert.equal(normalizeFreshEnglishNumbers("one hundred and five"), "105");
 assert.equal(normalizeFreshEnglishNumbers("two thousand three hundred"), "2300");
 assert.equal(normalizeFreshEnglishNumbers("There are five apples"), "There are 5 apples");
+assert.equal(normalizeFreshEnglishNumbers("apples and oranges"), "apples and oranges", "a standalone conjunction is not a number");
+assert.equal(normalizeFreshEnglishNumbers("five and"), "5 and", "a trailing conjunction must not be converted to zero");
 
 const symbolicPlus = analyzeFreshEnglish("What is 2 + 3?");
 assert.equal(symbolicPlus?.kind, "word-problem");
