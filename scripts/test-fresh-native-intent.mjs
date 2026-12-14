@@ -19,6 +19,10 @@ const cases = [
   { name: "external 3D model API constraint does not cancel native creation", input: "Create a 3D sphere without using an external 3D model API.", mode: "chat", expected: true },
   { name: "without generating the artifact is negative", input: "Create a 3D sphere without generating it.", mode: "create", expected: false },
   { name: "external model prohibition does not cancel requested artifact", input: "Create a 3D sphere without using an external model API.", mode: "chat", expected: true },
+  { name: "affirmative creation after a separate comma clause", input: "I made a 3D sphere earlier, create another one like it.", mode: "chat", expected: true },
+  { name: "negative clause does not block explicit positive clause", input: "Do not create a 3D sphere, but create a 2D diagram instead.", mode: "chat", expected: true },
+  { name: "comma-separated negative shape list does not trigger generation", input: "Do not generate images, 3D objects, diagrams, or visualizations.", mode: "chat", expected: false },
+  { name: "negative first clause does not permit implicit Create-mode shorthand after comma", input: "Do not generate a 3D sphere, just explain it.", mode: "create", expected: false },
 ];
 
 for (const testCase of cases) {
