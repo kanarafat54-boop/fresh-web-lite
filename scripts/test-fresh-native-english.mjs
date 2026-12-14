@@ -6,6 +6,26 @@ assert.equal(normalizeFreshEnglishNumbers("one hundred and five"), "105");
 assert.equal(normalizeFreshEnglishNumbers("two thousand three hundred"), "2300");
 assert.equal(normalizeFreshEnglishNumbers("There are five apples"), "There are 5 apples");
 
+const symbolicPlus = analyzeFreshEnglish("What is 2 + 3?");
+assert.equal(symbolicPlus?.kind, "word-problem");
+if (symbolicPlus?.kind === "word-problem") assert.equal(symbolicPlus.intent.normalizedExpression, "2+3");
+
+const symbolicMinus = analyzeFreshEnglish("What is 9 - 4?");
+assert.equal(symbolicMinus?.kind, "word-problem");
+if (symbolicMinus?.kind === "word-problem") assert.equal(symbolicMinus.intent.normalizedExpression, "9-4");
+
+const symbolicMultiply = analyzeFreshEnglish("Calculate 7 * 6.");
+assert.equal(symbolicMultiply?.kind, "word-problem");
+if (symbolicMultiply?.kind === "word-problem") assert.equal(symbolicMultiply.intent.normalizedExpression, "7*6");
+
+const symbolicDivision = analyzeFreshEnglish("Compute 8 / 2?");
+assert.equal(symbolicDivision?.kind, "word-problem");
+if (symbolicDivision?.kind === "word-problem") assert.equal(symbolicDivision.intent.normalizedExpression, "8/2");
+
+const wordSymbolic = analyzeFreshEnglish("What is twelve + eight?");
+assert.equal(wordSymbolic?.kind, "word-problem");
+if (wordSymbolic?.kind === "word-problem") assert.equal(wordSymbolic.intent.normalizedExpression, "12+8");
+
 const plus = analyzeFreshEnglish("What is twelve plus eight?");
 assert.equal(plus?.kind, "word-problem");
 if (plus?.kind === "word-problem") assert.equal(plus.intent.normalizedExpression, "12+8");
