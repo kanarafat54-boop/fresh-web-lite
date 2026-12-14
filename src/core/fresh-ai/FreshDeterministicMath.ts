@@ -148,7 +148,7 @@ function pow(base: Rational, exponent: Rational): Rational {
   const e = exponent.n < 0n ? -exponent.n : exponent.n;
   if (base.n === 0n && exponent.n < 0n) throw new Error("Zero cannot be raised to a negative power.");
   const result = rational(base.n ** e, base.d ** e, Boolean(base.approximate || exponent.approximate));
-  return exponent.n < 0n ? rational(result.d, result.n) : result;
+  return exponent.n < 0n ? rational(result.d, result.n, Boolean(result.approximate)) : result;
 }
 function evaluate(node: Node): Rational {
   if (node.type === "literal") return node.value;
