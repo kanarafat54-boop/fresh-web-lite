@@ -49,8 +49,8 @@ function tokenize(source: string): Token[] {
   while (i < source.length) {
     const rest = source.slice(i);
     if (/^\s+/.test(rest)) { i += rest.match(/^\s+/)![0].length; continue; }
-    const identifier = rest.match(/^sqrt\\b/i);
-    const number = rest.match(/^(?:\\d+\\.\\d+|\\d+|\\.\\d+)/);
+    const identifier = rest.match(/^sqrt\b/i);
+    const number = rest.match(/^(?:\d+\.\d+|\d+|\.\d+)/);
     if (identifier) { tokens.push({ type: "identifier", value: identifier[0].toLowerCase() }); i += identifier[0].length; }
     else if (number) { tokens.push({ type: "number", value: number[0] }); i += number[0].length; }
     else if ("+-*/%^".includes(source[i])) { tokens.push({ type: "operator", value: source[i] }); i++; }
