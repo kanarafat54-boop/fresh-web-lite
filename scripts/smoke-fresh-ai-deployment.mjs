@@ -43,6 +43,9 @@ const post = (body) => ({ method: "POST", headers: { "content-type": "applicatio
 await check("Fresh AI workspace serves", "/ai", {}, (r, body) => r.status === 200 && /Fresh Web Lite/i.test(body));
 await check("ask endpoint rejects GET deliberately", "/api/ai/ask", {}, (r) => r.status === 405);
 await check("ask endpoint validates empty request", "/api/ai/ask", post({}), (r, _b, j) => r.status === 400 && /goal is required/i.test(j?.error || ""));
+await check("Fresh AI square-root arithmetic", "/api/ai/ask", post({ goal: "what 10 √ 2", route: "/fresh-ai", model: "fresh-unified-1" }), (r, _b, j) => r.status === 200 && j?.status === "completed" && j?.truthStatus === "APPROXIMATE_COMPUTATION" && j?.proof?.approximate === true && /14\\.14213562373/.test(j?.answer || ""));
+await check("Fresh AI percentage division", "/api/ai/ask", post({ goal: "what is 10% ÷ 3", route: "/fresh-ai", model: "fresh-unified-1" }), (r, _b, j) => r.status === 200 && j?.status === "completed" && j?.truthStatus === "VERIFIED_COMPUTATION" && j?.proof?.exactResult === "1/30" && /1\\/30/.test(j?.answer || ""));
+
 await check("conversation sealing requires authentication", "/api/ai/conversations", post({ action: "seal-latest" }), (r, _b, j) => r.status === 401 && /authentication required/i.test(j?.error || ""));
 await check("file processing requires authentication", "/api/ai/files", post({}), (r, _b, j) => r.status === 401 && /authentication required/i.test(j?.error || ""));
 await check("media upload requires authentication", "/api/ai/upload", post({}), (r, _b, j) => r.status === 401 && /authentication required/i.test(j?.error || ""));
