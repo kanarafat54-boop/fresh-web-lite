@@ -2,7 +2,7 @@ import type { ResearchClaim } from "../../core/research/contracts.js";
 import { FRESH_NOTES } from "../../core/research/claimEvidence.js";
 
 export type ResearchEvidence = { title: string; url: string; snippet?: string; publishedAt?: string; provider: string; kind?: "video" | "music" | "image" | "news" | "web"; domain?: string };
-export type ResearchPass = { answer: string; sources: ResearchEvidence[] };
+export type ResearchPass = { answer: string; sources: ResearchEvidence[]; provider: string };
 export type ResearchSynthesis = {
   answer: string;
   sources: ResearchEvidence[];
@@ -69,9 +69,9 @@ function deduplicateSources(sources: ResearchEvidence[]): ResearchEvidence[] {
 }
 
 /**
- * The current provider returns search-result excerpts, not independently
- * verified propositions. Claims therefore point to exactly one source and
- * remain unverified until a claim-entailment/checking stage exists.
+ * Search-result excerpts are not independently verified propositions.
+ * Claims point to exactly one source and remain unverified until a claim-level
+ * entailment/checking stage exists.
  */
 function buildClaims(sources: ResearchEvidence[]): ResearchClaim[] {
   return sources.map((source, index): ResearchClaim => ({
@@ -89,14 +89,17 @@ export function synthesizeResearch(passes: ResearchPass[]): ResearchSynthesis {
   const domains = new Set(sources.map((source) => domainOf(source.url)).filter((domain) => domain !== "unknown"));
   const newsSources = sources.filter((source) => source.kind === "news").length;
   const passCount = usable.length;
-  // Two queries to one provider are not two independent confirmations.
-  const independentPasses = domains.size;
+  // Publisher-domain diversity and provider independence are different measurements.
+  // Repeating a query through Tavily does not create a second independent provider pass.
+  const independentProviders = new Set(usable.map((pass) => pass.provider.trim().toLowerCase()).filter(Boolean));
+  const independentPasses = independentProviders.size;
   const sourceDiversity = domains.size >= 6 ? "high" : domains.size >= 3 ? "medium" : "low";
-  // Do not infer factual contradictions from two long provider-generated summaries.
-  // That requires proposition-level extraction and claim-to-source entailment.
+  // Search-result counts alone cannot establish factual contradictions.
   const contradictionsDetected = false;
   // Without claim-level verification, Fresh must not emit a high-confidence result.
-  const confidence = sources.length >= 5 && domains.size >= 3 ? "medium" : "low";
+  // Keep confidence low unless both publisher diversity and provider diversity exist.
+  // Even medium is retrieval confidence only; each extracted claim remains unverified.
+  const confidence = sources.length >= 5 && domains.size >= 3 && independentPasses >= 2 ? "medium" : "low";
   const primary = usable[0]?.answer ?? FRESH_NOTES.noAnswer;
   const answer = contradictionsDetected ? `${primary}\n\n${FRESH_NOTES.conflict}` : primary;
   const claims = buildClaims(sources);
