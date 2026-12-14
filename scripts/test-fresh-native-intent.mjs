@@ -7,6 +7,8 @@ const cases = [
   { name: "discussion of a 3D object", input: "Tell me about a 3D sphere.", mode: "chat", expected: false },
   { name: "explanation of how to create a 3D object", input: "Explain how to create a 3D sphere.", mode: "chat", expected: false },
   { name: "diagnostic test mentioning a 3D engine", input: "Test whether the 3D engine is working.", mode: "chat", expected: false },
+  { name: "compound request with affirmative creation after a discussion clause", input: "I need help understanding lighting, but create a 3D cube for me.", mode: "chat", expected: true },
+  { name: "explanatory lead-in with explicit follow-up creation", input: "Check out this 3D sphere generator I made, create another one like it.", mode: "chat", expected: true },
   { name: "direct affirmative 3D request", input: "Create a 3D pyramid.", mode: "chat", expected: true },
   { name: "question-form affirmative 3D request", input: "Can you generate a 3D sphere?", mode: "chat", expected: true },
   { name: "affirmative 2D diagram request", input: "Draw a 2D diagram of a network.", mode: "chat", expected: true },
