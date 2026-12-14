@@ -7,9 +7,9 @@
  */
 import { detectFreshNativeDimension } from "./FreshNativeDimensionalEngines.js";
 
-const CREATION_VERBS = "(?:create|generate|draw|render|make|build|produce|design|sculpt)";
+const CREATION_VERBS = String.raw\`(?:create|generate|draw|render|make|build|produce|design|sculpt)\`;
 const CREATION_REQUEST = new RegExp(
-  `(?:^|[,;]\\s*|\\bbut\\s+|\\band\\s+|\\bthen\\s+)\\s*(?:please\\s+)?${CREATION_VERBS}\\b|^\\s*(?:can|could|would)\\s+you\\s+(?:please\\s+)?${CREATION_VERBS}\\b|^\\s*(?:i want|i need|i'd like)\\s+(?:you to\\s+)?${CREATION_VERBS}\\b`,
+  String.raw\`(?:^|[,;]\\s*|\\bbut\\s+|\\band\\s+|\\bthen\\s+)\\s*(?:please\\s+)?\${CREATION_VERBS}\\b|^\\s*(?:can|could|would)\\s+you\\s+(?:please\\s+)?\${CREATION_VERBS}\\b|^\\s*(?:i want|i need|i'd like)\\s+(?:you to\\s+)?\${CREATION_VERBS}\\b\`,
   "i",
 );
 const EXPLANATORY_REQUEST = /^\\s*(?:explain|describe|discuss|compare|analy[sz]e|review|debug|test|check|tell me about|what|why|how|research|find|search|summari[sz]e|define)\\b/i;
