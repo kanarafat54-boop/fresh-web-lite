@@ -13,11 +13,20 @@ const NEGATED_ARTIFACT_REQUEST = /\b(?:do not|don't|dont|never|stop|avoid|not|no
 
 export function shouldGenerateFreshNativeArtifact(input: string, mode?: string): boolean {
   const normalizedMode = typeof mode === "string" ? mode.trim().toLowerCase() : "";
-  const sentences = input.split(/[\n.!?;]+/).map((part) => part.trim()).filter(Boolean);
+  const sentences = input.split(/[\\n.!?;]+/).map((part) => part.trim()).filter(Boolean);
   return sentences.some((sentence) => {
-    if (!detectFreshNativeDimension(sentence)) return false;
-    if ((EXPLANATORY_REQUEST.test(sentence) && !CREATION_REQUEST.test(sentence)) || NEGATED_ARTIFACT_REQUEST.test(sentence)) return false;
-    if (normalizedMode === "create") return true;
-    return CREATION_REQUEST.test(sentence);
+    const sentenceHasDimension = Boolean(detectFreshNativeDimension(sentence));
+    if (!sentenceHasDimension) return false;
+
+    // Evaluate comma clauses independently: a negative clause must not
+    // suppress a later explicit creation request in the same sentence.
+    const clauses = sentence.split(/,(?!\\s*(?:and|or)\\b)/i).map((part) => part.trim()).filter(Boolean);
+    return clauses.some((clause, index) => {
+      const hasDimension = Boolean(detectFreshNativeDimension(clause)) || (index > 0 && sentenceHasDimension);
+      if (!hasDimension) return false;
+      if ((EXPLANATORY_REQUEST.test(clause) && !CREATION_REQUEST.test(clause)) || NEGATED_ARTIFACT_REQUEST.test(clause)) return false;
+      if (normalizedMode === "create") return true;
+      return CREATION_REQUEST.test(clause);
+    });
   });
 }
