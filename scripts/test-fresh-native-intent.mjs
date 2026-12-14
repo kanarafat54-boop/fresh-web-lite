@@ -11,6 +11,8 @@ const cases = [
   { name: "multiline negative instruction", input: "Do not generate a 3D object.\nPlease answer in text only.", mode: "chat", expected: false },
   { name: "negative then affirmative request in separate sentences", input: "Please do not create a 3D sphere. By the way, can you create a 3D cube?", mode: "chat", expected: true },
   { name: "negative and affirmative coordinated creation clauses", input: "Do not create a 3D sphere and create a 3D cube instead.", mode: "chat", expected: true },
+  { name: "negative then affirmative modal request", input: "Do not create a 3D sphere, but can you create a 3D cube?", mode: "chat", expected: true },
+  { name: "negative and affirmative modal clauses", input: "Do not create a 3D sphere and could you create a 3D cube instead?", mode: "chat", expected: true },
   { name: "affirmative request inherits only explicit prior artifact reference", input: "I made a 3D sphere earlier, create another one like it.", mode: "chat", expected: true },
   { name: "unrelated creation request does not inherit dimension from discussion clause", input: "Let's discuss the 3D engine architecture, please create an overview.", mode: "chat", expected: false },
   { name: "engine discussion does not make a later vague reference a 3D artifact", input: "Let's discuss the 3D engine architecture, create another one like it.", mode: "chat", expected: false },
