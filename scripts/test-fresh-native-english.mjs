@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { analyzeFreshEnglish, normalizeFreshEnglishNumbers, checkFreshEnglishGrammar } from "../src/core/fresh-ai/FreshNativeEnglish.ts";
+import { understandFreshGoal } from "../src/core/fresh-ai/FreshGoalUnderstanding.ts";
 
 assert.equal(normalizeFreshEnglishNumbers("I have twenty-one books"), "I have 21 books");
 assert.equal(normalizeFreshEnglishNumbers("one hundred and five"), "105");
@@ -31,6 +32,14 @@ if (radical?.kind === "word-problem") assert.equal(radical.intent.normalizedExpr
 const percentageDivision = analyzeFreshEnglish("what is 10% ÷ 3");
 assert.equal(percentageDivision?.kind, "word-problem");
 if (percentageDivision?.kind === "word-problem") assert.equal(percentageDivision.intent.normalizedExpression, "10% ÷ 3");
+
+const paymentApiQuestion = understandFreshGoal(
+  "Suppose a payment API times out after processing a payment. How should an application prevent charging the customer twice?",
+);
+assert.equal(paymentApiQuestion.intent, "answer", "a conceptual payment API question is not automatically a coding request");
+
+const paymentApiImplementation = understandFreshGoal("Write code for an idempotent payment API client.");
+assert.equal(paymentApiImplementation.intent, "code", "an explicit API implementation request remains a coding request");
 
 const wordSymbolic = analyzeFreshEnglish("What is twelve + eight?");
 assert.equal(wordSymbolic?.kind, "word-problem");
