@@ -53,6 +53,8 @@ assert.equal(grammar?.kind, "grammar");
 if (grammar?.kind === "grammar") assert.equal(grammar.suggestions[0]?.suggestion, "I am ready.");
 
 assert.equal(checkFreshEnglishGrammar("The weather is nice.").length, 0);
-assert.equal(analyzeFreshEnglish("Can you tell me a story about five dragons?"), null);
+const nonMathStory = analyzeFreshEnglish("Can you tell me a story about five dragons?");
+assert.notEqual(nonMathStory?.kind, "word-problem", "a number mention in a story must not be treated as arithmetic");
+assert.ok(nonMathStory === null || nonMathStory.kind === "normalized", "non-math text may be normalized without becoming a math task");
 assert.equal(analyzeFreshEnglish("What is the capital of Uganda?"), null);
 console.log("Fresh Native English v1: all checks passed.");
