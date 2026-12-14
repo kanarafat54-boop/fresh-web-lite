@@ -6,13 +6,14 @@
  * Unsupported natural-language/math syntax is left to the normal Fresh AI path.
  */
 export type FreshMathResult =
-  | { kind: "computed"; expression: string; exact: string; numerator: string; denominator: string }
+  | { kind: "computed"; expression: string; exact: string; numerator: string; denominator: string; approximate?: boolean }
   | { kind: "error"; expression: string; error: string };
 
-type Token = { type: "number" | "operator" | "left" | "right"; value: string };
-type Rational = { n: bigint; d: bigint };
+type Token = { type: "number" | "operator" | "left" | "right" | "identifier"; value: string };
+type Rational = { n: bigint; d: bigint; approximate?: boolean };
 type Node =
   | { type: "literal"; value: Rational }
+  | { type: "sqrt"; value: Node }
   | { type: "unary"; operator: "+" | "-"; value: Node }
   | { type: "binary"; operator: "+" | "-" | "*" | "/" | "%" | "^"; left: Node; right: Node };
 
@@ -26,7 +27,7 @@ function gcd(a: bigint, b: bigint): bigint {
   while (b !== 0n) [a, b] = [b, a % b];
   return a || 1n;
 }
-function rational(n: bigint, d = 1n): Rational {
+function rational(n: bigint, d = 1n, approximate = false): Rational {
   if (d === 0n) throw new Error("Division by zero is undefined.");
   if (d < 0n) { n = -n; d = -d; }
   const g = gcd(n, d);
@@ -34,7 +35,7 @@ function rational(n: bigint, d = 1n): Rational {
   if (value.n.toString(2).replace("-", "").length > MAX_BITS || value.d.toString(2).length > MAX_BITS) {
     throw new Error("The result exceeds the deterministic computation limit.");
   }
-  return value;
+  return approximate ? { ...value, approximate: true } : value;
 }
 function decimal(value: string): Rational {
   const [whole, fraction = ""] = value.split(".");
@@ -105,6 +106,14 @@ class Parser {
     const token = this.take();
     if (!token) throw new Error("The expression ends unexpectedly.");
     if (token.type === "number") return { type: "literal", value: decimal(token.value) };
+    if (token.type === "identifier" && token.value === "sqrt") {
+      if (this.peek()?.type !== "left") throw new Error("Square root must use parentheses, for example sqrt(2).");
+      this.take();
+      const value = this.expression();
+      if (this.peek()?.type !== "right") throw new Error("A closing parenthesis is missing after square root.");
+      this.take();
+      return { type: "sqrt", value };
+    }
     if (token.type === "left") {
       const node = this.expression();
       if (this.peek()?.type !== "right") throw new Error("A closing parenthesis is missing.");
@@ -114,33 +123,57 @@ class Parser {
     throw new Error("A number or opening parenthesis was expected.");
   }
 }
+function integerSqrt(value: bigint): bigint {
+  if (value < 0n) throw new Error("Square root of a negative number is not supported in real arithmetic.");
+  if (value < 2n) return value;
+  let x = value, y = (x + 1n) >> 1n;
+  while (y < x) { x = y; y = (x + value / x) >> 1n; }
+  return x;
+}
+function sqrtRational(value: Rational): Rational {
+  if (value.n < 0n) throw new Error("Square root of a negative number is not supported in real arithmetic.");
+  if (value.n === 0n) return rational(0n, 1n, Boolean(value.approximate));
+  const n = integerSqrt(value.n), d = integerSqrt(value.d);
+  if (n * n === value.n && d * d === value.d) return rational(n, d, Boolean(value.approximate));
+  const scale = 10n ** 12n;
+  const scaledRoot = integerSqrt((value.n * scale * scale) / value.d);
+  return rational(scaledRoot, scale, true);
+}
 function pow(base: Rational, exponent: Rational): Rational {
   if (exponent.d !== 1n || exponent.n > 1000n || exponent.n < -1000n) {
     throw new Error("Powers must use whole-number exponents between -1000 and 1000.");
   }
   const e = exponent.n < 0n ? -exponent.n : exponent.n;
   if (base.n === 0n && exponent.n < 0n) throw new Error("Zero cannot be raised to a negative power.");
-  const result = rational(base.n ** e, base.d ** e);
+  const result = rational(base.n ** e, base.d ** e, Boolean(base.approximate || exponent.approximate));
   return exponent.n < 0n ? rational(result.d, result.n) : result;
 }
 function evaluate(node: Node): Rational {
   if (node.type === "literal") return node.value;
+  if (node.type === "sqrt") return sqrtRational(evaluate(node.value));
   if (node.type === "unary") {
     const value = evaluate(node.value);
-    return node.operator === "-" ? rational(-value.n, value.d) : value;
+    return node.operator === "-" ? rational(-value.n, value.d, Boolean(value.approximate)) : value;
   }
   const a = evaluate(node.left), b = evaluate(node.right);
   switch (node.operator) {
-    case "+": return rational(a.n * b.d + b.n * a.d, a.d * b.d);
-    case "-": return rational(a.n * b.d - b.n * a.d, a.d * b.d);
-    case "*": return rational(a.n * b.n, a.d * b.d);
-    case "/": return rational(a.n * b.d, a.d * b.n);
+    case "+": return rational(a.n * b.d + b.n * a.d, a.d * b.d, Boolean(a.approximate || b.approximate));
+    case "-": return rational(a.n * b.d - b.n * a.d, a.d * b.d, Boolean(a.approximate || b.approximate));
+    case "*": return rational(a.n * b.n, a.d * b.d, Boolean(a.approximate || b.approximate));
+    case "/": return rational(a.n * b.d, a.d * b.n, Boolean(a.approximate || b.approximate));
     case "%":
       if (a.d !== 1n || b.d !== 1n) throw new Error("Remainder (%) currently requires whole numbers.");
       if (b.n === 0n) throw new Error("Remainder by zero is undefined.");
-      return rational(a.n % b.n);
+      return rational(a.n % b.n, 1n, Boolean(a.approximate || b.approximate));
     case "^": return pow(a, b);
   }
+}
+function normalizeMathSymbols(source: string): string {
+  let expression = source.replace(/×/g, "*").replace(/÷/g, "/");
+  expression = expression.replace(/(\\d+(?:\\.\\d+)?)\\s*√\\s*(\\d+(?:\\.\\d+)?|\\([^()]*\\))/g, "$1*sqrt($2)");
+  expression = expression.replace(/√\\s*(\\d+(?:\\.\\d+)?|\\([^()]*\\))/g, "sqrt($1)");
+  expression = expression.replace(/(\\d+(?:\\.\\d+)?)\\s*%(?=\\s*(?:$|[+\\-*/)]))/g, "($1/100)");
+  return expression;
 }
 function format(value: Rational): string {
   if (value.d === 1n) return value.n.toString();
@@ -164,13 +197,14 @@ export function resolveFreshDeterministicMath(input: string): FreshMathResult | 
   // Accept the common calculator-style trailing equals sign (for example, "2+4=").
   // Only one final equals sign is syntax sugar; embedded or repeated equals remain unsupported.
   const raw = input.trim();
-  const expression = raw.endsWith("=") && !raw.endsWith("==") ? raw.slice(0, -1).trim() : raw;
+  const withoutEquals = raw.endsWith("=") && !raw.endsWith("==") ? raw.slice(0, -1).trim() : raw;
+  const expression = normalizeMathSymbols(withoutEquals);
   if (!expression || expression.length > MAX_EXPRESSION_LENGTH) return null;
   if (!/\d/.test(expression) || !/[+*/%^]|\d\s*-|\(/.test(expression)) return null;
   if (!/^[\d\s.+\-*/%^()]+$/.test(expression)) return null;
   try {
     const value = evaluate(new Parser(tokenize(expression)).parse());
-    return { kind: "computed", expression, exact: format(value), numerator: value.n.toString(), denominator: value.d.toString() };
+    return { kind: "computed", expression, exact: format(value), numerator: value.n.toString(), denominator: value.d.toString(), ...(value.approximate ? { approximate: true } : {}) };
   } catch (error) {
     return { kind: "error", expression, error: error instanceof Error ? error.message : "The expression could not be evaluated." };
   }
