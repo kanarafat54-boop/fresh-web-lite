@@ -27,6 +27,9 @@ const required = [
   [client, "vaultUnlocked && !hasUnreadableEncrypted", "Unreadable sealed history must not be marked fully loaded."],
   [conversations, '.like("content", PENDING)', "Sealing must only ever overwrite pending placeholders."],
   [client, "pendingSealsRef", "Exchanges made while locked must be held and sealed on unlock."],
+  [client, "hasFreshAnswerDefects(rawAnswer)", "Client must withhold internal or incomplete answer text even if an API route bypasses the gateway."],
+  [client, "Secure history saved for this exchange.", "Client must report confirmed secure-history persistence."],
+  [client, "Fresh answered, but secure history could not be confirmed", "Client must surface persistence failure without misreporting the model request as failed."],
   [vault, "generateMasterKey", "Vault must generate client-side master key material."],
   [vault, "encryptText", "Vault must encrypt text before storage."],
 ];
