@@ -96,6 +96,7 @@ export function synthesizeResearch(passes: ResearchPass[]): ResearchSynthesis {
   const sourceDiversity = domains.size >= 6 ? "high" : domains.size >= 3 ? "medium" : "low";
   // Search-result counts alone cannot establish factual contradictions.
   const contradictionsDetected = false;
+  // Without claim-level verification, Fresh must not emit a high-confidence result.
   // Keep confidence low unless both publisher diversity and provider diversity exist.
   // Even medium is retrieval confidence only; each extracted claim remains unverified.
   const confidence = sources.length >= 5 && domains.size >= 3 && independentPasses >= 2 ? "medium" : "low";
