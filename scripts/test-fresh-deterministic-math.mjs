@@ -19,6 +19,20 @@ for (const [expression, expected] of cases) {
   assert.equal(result?.kind, "computed", expression);
   if (result?.kind === "computed") assert.equal(result.exact, expected, expression);
 }
+const percentageDivision = resolveFreshDeterministicMath("10% ÷ 3");
+assert.equal(percentageDivision?.kind, "computed");
+if (percentageDivision?.kind === "computed") {
+  assert.equal(percentageDivision.exact, "1/30");
+  assert.equal(percentageDivision.approximate, undefined);
+}
+
+const radical = resolveFreshDeterministicMath("10 √ 2");
+assert.equal(radical?.kind, "computed");
+if (radical?.kind === "computed") {
+  assert.equal(radical.exact, "14.14213562373");
+  assert.equal(radical.approximate, true);
+}
+
 assert.equal(resolveFreshDeterministicMath("How many mangoes are there?"), null);
 assert.equal(resolveFreshDeterministicMath("I have 2 apples and 3 oranges"), null);
 assert.match(resolveFreshDeterministicMath("1 / 0")?.kind === "error" ? resolveFreshDeterministicMath("1 / 0").error : "", /zero/i);
