@@ -7,7 +7,7 @@
  */
 import { detectFreshNativeDimension } from "./FreshNativeDimensionalEngines.js";
 
-const CREATION_REQUEST = /(?:^|[,;]\s*|\bbut\s+|\band\s+|\bthen\s+)\s*(?:please\s+)?(?:create|generate|draw|render|make|build|produce|design|sculpt)\b|^\s*(?:can|could|would)\s+you\s+(?:please\s+)?(?:create|generate|draw|render|make|build|produce|design|sculpt)\b|^\s*(?:i want|i need|i'd like)\s+(?:you to\s+)?(?:create|generate|draw|render|make|build|produce|design|sculpt)\b/i;
+const CREATION_REQUEST = /(?:^|[,;]\s*|\bbut\s+|\band\s+|\bthen\s+)\s*(?:(?:can|could|would)\s+you\s+)?(?:please\s+)?(?:create|generate|draw|render|make|build|produce|design|sculpt)\b|^\s*(?:i want|i need|i'd like)\s+(?:you to\s+)?(?:create|generate|draw|render|make|build|produce|design|sculpt)\b/i;
 const EXPLANATORY_REQUEST = /^\s*(?:explain|describe|discuss|compare|analy[sz]e|review|debug|test|check|tell me about|what|why|how|research|find|search|summari[sz]e|define)\b/i;
 const NEGATED_ARTIFACT_REQUEST = /\b(?:do not|don't|dont|never|stop|avoid|not|no)\b[\s\S]{0,100}\b(?:create|generat\w*|draw|render|make|build|produce|design|sculpt|2d|3d|sphere|pyramid|object|mesh|diagram|visuali[sz]ation|image)\b|\b(?:create|generate|draw|render|make|build|produce|design|sculpt)\b[\s\S]{0,80}\b(?:do not|don't|dont|not|never)\s+(?:create|generate|draw|render|make|build|produce|design|sculpt|it|this|that|anything)\b|\bwithout\s+(?:creating|generating|drawing|rendering|making|building|producing|designing|sculpting)\b/i;
 const INHERITED_ARTIFACT_REFERENCE = /\b(?:another one|one like it|same (?:shape|object|model|diagram)|like (?:it|that)|that (?:shape|object|model|diagram)|similar (?:one|shape|object))\b/i;
@@ -21,10 +21,9 @@ export function shouldGenerateFreshNativeArtifact(input: string, mode?: string):
     const sentenceHasDimension = Boolean(detectFreshNativeDimension(sentence));
     if (!sentenceHasDimension) return false;
 
-    // Split only at clause boundaries or conjunctions introducing a new creation verb.
-    // Do not split ordinary shape lists such as "a sphere and a cube".
+    // Split only where a new creation action begins; keep ordinary shape lists intact.
     const clauses = sentence
-      .split(/,(?!\s*(?:and|or)\b)|\bbut\s+(?=(?:please\s+)?(?:create|generate|draw|render|make|build|produce|design|sculpt)\b)|\bthen\s+(?=(?:please\s+)?(?:create|generate|draw|render|make|build|produce|design|sculpt)\b)|\band\s+(?=(?:please\s+)?(?:create|generate|draw|render|make|build|produce|design|sculpt)\b)/i)
+      .split(/,(?!\s*(?:and|or)\b)|\bbut\s+(?=(?:(?:can|could|would)\s+you\s+)?(?:please\s+)?(?:create|generate|draw|render|make|build|produce|design|sculpt)\b)|\bthen\s+(?=(?:(?:can|could|would)\s+you\s+)?(?:please\s+)?(?:create|generate|draw|render|make|build|produce|design|sculpt)\b)|\band\s+(?=(?:(?:can|could|would)\s+you\s+)?(?:please\s+)?(?:create|generate|draw|render|make|build|produce|design|sculpt)\b)/i)
       .map((part) => part.trim())
       .filter(Boolean);
 
