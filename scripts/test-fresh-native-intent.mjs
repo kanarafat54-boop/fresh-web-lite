@@ -13,6 +13,7 @@ const cases = [
   { name: "negative and affirmative coordinated creation clauses", input: "Do not create a 3D sphere and create a 3D cube instead.", mode: "chat", expected: true },
   { name: "affirmative request inherits only explicit prior artifact reference", input: "I made a 3D sphere earlier, create another one like it.", mode: "chat", expected: true },
   { name: "unrelated creation request does not inherit dimension from discussion clause", input: "Let's discuss the 3D engine architecture, please create an overview.", mode: "chat", expected: false },
+  { name: "engine discussion does not make a later vague reference a 3D artifact", input: "Let's discuss the 3D engine architecture, create another one like it.", mode: "chat", expected: false },
   { name: "compound request with affirmative creation after a discussion clause", input: "I need help understanding lighting, but create a 3D cube for me.", mode: "chat", expected: true },
   { name: "explanatory lead-in with explicit follow-up creation", input: "Check out this 3D sphere generator I made, create another one like it.", mode: "chat", expected: true },
   { name: "direct affirmative 3D request", input: "Create a 3D pyramid.", mode: "chat", expected: true },
@@ -41,4 +42,4 @@ for (const testCase of cases) {
     testCase.name,
   );
 }
-console.log(`Fresh native artifact intent routing: ${cases.length}/${cases.length} PASS`);
+console.log(\`Fresh native artifact intent routing: \${cases.length}/\${cases.length} PASS\`);
