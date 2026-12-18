@@ -27,6 +27,11 @@ export default function FreshPresenceOverlay() {
   const spatialSession = useRef<{ end: () => Promise<void> } | null>(null);
   const activeSpatialId = useRef<string | null>(null);
   const spatialStarting = useRef(false);
+  const startingSpatialId = useRef<string | null>(null);
+  const spatialCancelled = useRef(false);
+  const spatialEndedDuringStart = useRef(false);
+  const spatialFallbackOccurred = useRef(false);
+  const mounted = useRef(true);
   const [activeSpatialIdState, setActiveSpatialIdState] = useState<string | null>(null);
   const [spatialStatus, setSpatialStatus] = useState("");
 
@@ -34,6 +39,7 @@ export default function FreshPresenceOverlay() {
     const timer = timers.current.get(id);
     if (timer !== undefined && typeof window !== "undefined") window.clearTimeout(timer);
     timers.current.delete(id);
+    if (startingSpatialId.current === id) spatialCancelled.current = true;
     if (activeSpatialId.current === id) {
       activeSpatialId.current = null;
       setActiveSpatialIdState(null);
@@ -76,9 +82,13 @@ export default function FreshPresenceOverlay() {
     return () => { cancelled = true; };
   }, []);
 
-  useEffect(() => () => {
-    void spatialSession.current?.end();
-    spatialSession.current = null;
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      void spatialSession.current?.end();
+      spatialSession.current = null;
+    };
   }, []);
 
   const openSpatial = (notification: UINotification) => {
@@ -88,27 +98,44 @@ export default function FreshPresenceOverlay() {
     }
     if (spatialSession.current || spatialStarting.current || !notification.spatialAnchor) return;
     spatialStarting.current = true;
+    startingSpatialId.current = notification.id;
+    spatialCancelled.current = false;
+    spatialEndedDuringStart.current = false;
+    spatialFallbackOccurred.current = false;
     setSpatialStatus("Starting AR preview…");
     void startFreshPresenceSpatialSession(notification, {
-      onFallback: (reason) => setSpatialStatus(reason),
+      onFallback: (reason) => {
+        spatialFallbackOccurred.current = true;
+        if (mounted.current) setSpatialStatus(reason);
+      },
       onEnded: () => {
+        spatialEndedDuringStart.current = true;
         spatialSession.current = null;
         activeSpatialId.current = null;
-        setActiveSpatialIdState(null);
+        if (mounted.current) {
+          setActiveSpatialIdState(null);
+          if (!spatialFallbackOccurred.current) setSpatialStatus("AR preview ended.");
+        }
       },
     }).then((result) => {
       spatialStarting.current = false;
+      startingSpatialId.current = null;
       if (result.status === "started") {
+        if (!mounted.current || spatialCancelled.current || spatialEndedDuringStart.current) {
+          void result.end();
+          return;
+        }
         spatialSession.current = result;
         activeSpatialId.current = notification.id;
         setActiveSpatialIdState(notification.id);
         setSpatialStatus("AR preview active · this anchor lasts only for the current session.");
-      } else {
+      } else if (mounted.current) {
         setSpatialStatus(result.reason);
       }
     }).catch(() => {
       spatialStarting.current = false;
-      setSpatialStatus("AR preview unavailable; the 2D notification remains available.");
+      startingSpatialId.current = null;
+      if (mounted.current) setSpatialStatus("AR preview unavailable; the 2D notification remains available.");
     });
   };
 
