@@ -160,7 +160,7 @@ export default function FreshPresenceOverlay() {
           </div>
           <div className="fresh-presence-card__actions">
             {notification.spatialAnchor && spatialCapabilities.immersiveAR && resolveSpatialRenderMode(notification.spatialAnchor, true) !== "fallback" && (
-              <button type="button" className="fresh-presence-card__action" onClick={() => openSpatial(notification)}>
+              <button type="button" className="fresh-presence-card__action" title="Starts an AR session; your browser may ask for camera access." aria-label="View this notification in AR; your browser may ask for camera access" onClick={() => openSpatial(notification)}>
                 {activeSpatialIdState === notification.id ? "End AR" : "View in AR"}
               </button>
             )}
