@@ -236,7 +236,8 @@
     "test:fresh-external-media-search": "node scripts/test-fresh-external-media-search.mjs",
     "test:fresh-prompt-budget": "node --experimental-strip-types scripts/test-fresh-prompt-budget.mjs",
     "test:fresh-tool-call-evaluation": "node scripts/test-fresh-tool-call-evaluation.mjs",
-    "test:fresh-presence-spatial": "node --experimental-strip-types scripts/test-fresh-presence-spatial-runtime.mjs"
+    "test:fresh-presence-spatial": "node --experimental-strip-types scripts/test-fresh-presence-spatial-runtime.mjs",
+    "test:fresh-presence-device-validation": "node scripts/test-fresh-presence-device-validation.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.13.0",

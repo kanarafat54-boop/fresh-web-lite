@@ -1,7 +1,9 @@
+import { lazy, Suspense } from "react";
 import "./features/shorts/components/shorts-flow.css";
 import AppShell from "./app/AppShell";
 import MemphisArafatPage from "./features/creator/MemphisArafatPage";
 import FreshTechPage from "./features/creator/FreshTechPage";
+const FreshPresenceDeviceValidation = lazy(() => import("./app/components/FreshPresenceDeviceValidation"));
 
 /**
  * The root application is intentionally thin.
@@ -16,6 +18,10 @@ export default function App() {
 
   if (path === "/fresh-tech") {
     return <FreshTechPage />;
+  }
+
+  if (path === "/__diagnostics/fresh-presence") {
+    return <Suspense fallback={<div role="status" style={{ padding: 24 }}>Loading device check…</div>}><FreshPresenceDeviceValidation /></Suspense>;
   }
 
   return <AppShell />;

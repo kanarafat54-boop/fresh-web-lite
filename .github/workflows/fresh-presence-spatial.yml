@@ -3,10 +3,14 @@ on:
   pull_request:
     paths:
       - "src/app/components/FreshPresenceOverlay.tsx"
+      - "src/app/components/FreshPresenceDeviceValidation.tsx"
+      - "src/App.tsx"
       - "src/app/services/freshPresenceSpatialRuntime.ts"
       - "scripts/test-fresh-presence-spatial-runtime.mjs"
+      - "scripts/test-fresh-presence-device-validation.mjs"
       - "package.json"
       - "docs/FRESH_PRESENCE_SPATIAL_RUNTIME_V1.md"
+      - "docs/FRESH_PRESENCE_DEVICE_VALIDATION.md"
       - ".github/workflows/fresh-presence-spatial.yml"
 permissions:
   contents: read
@@ -21,6 +25,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node --experimental-strip-types scripts/test-fresh-presence-spatial-runtime.mjs
+      - run: npm run test:fresh-presence-device-validation
       - run: node --experimental-strip-types scripts/test-fresh-presence.mjs
       - run: npm run typecheck
       - run: npm run build
