@@ -3,7 +3,8 @@ import { ThemeProvider } from "./providers/ThemeProvider";
 import { LayoutProvider } from "./contexts/LayoutProvider";
 import { useLayout } from "./contexts/useLayout";
 import FreshAIUnified from "./components/FreshAIUnified";
-import "../index.css";
+import FreshPresenceOverlay from "./components/FreshPresenceOverlay";
+import "./index.css";
 import "../core/design/primitives.css";
 import { useProfileNav } from "../features/profile/context/ProfileNavContext";
 import { ProfileView } from "../features/profile/components/ProfileView";
@@ -66,6 +67,7 @@ export default function AppShell() {
           <ShortDeepLinkHandler />
           <GlobalProfileOverlay />
           <GlobalFreshAIEntry />
+          <FreshPresenceOverlay />
         </div>
       </LayoutProvider>
     </ThemeProvider>
