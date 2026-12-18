@@ -52,9 +52,11 @@ assert.match(describeSpatialFallback({ mode: "world-locked", anchorId: "anchor-1
 
 const component = readFileSync(new URL("../src/app/components/FreshPresenceOverlay.tsx", import.meta.url), "utf8");
 const shell = readFileSync(new URL("../src/app/AppShell.tsx", import.meta.url), "utf8");
+const layoutProvider = readFileSync(new URL("../src/app/contexts/LayoutProvider.tsx", import.meta.url), "utf8");
 assert.match(component, /aria-live="polite"/);
 assert.match(component, /NotificationService\.subscribe/);
 assert.doesNotMatch(component, /dangerouslySetInnerHTML/);
 assert.match(shell, /<FreshPresenceOverlay\s*\/>/);
+assert.match(layoutProvider, /if \(notification\.display === "overlay"\) return;/, "overlay-only events must not enter notification center history");
 
 console.log("fresh presence contract and integration: ok");

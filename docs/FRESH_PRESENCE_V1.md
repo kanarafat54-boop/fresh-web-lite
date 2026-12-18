@@ -9,9 +9,10 @@ Fresh Presence adds non-blocking, in-app notifications ("on flow") and a typed s
 ## Included
 
 - A global, non-modal overlay that subscribes to the existing notification event bus.
-- A bounded queue (three visible cards), priority ordering, automatic expiry and manual dismissal.
+- A bounded queue (three visible cards), priority ordering, expiry and manual dismissal.
 - Accessible polite announcements without focus capture; pointer events pass through outside the cards.
 - Bounded, validated text, route, lifetime and spatial metadata before dispatch.
+- Display routing: `overlay` appears only in the floating layer, `center` appears only in the notification centre, and `both` appears in both. The default is `both`.
 - A discriminated spatial-anchor contract for viewport, head-relative, world-relative and object-relative intent.
 - WebXR capability detection that does not request permissions or start a session.
 - Explicit 2D fallback labels when no spatial renderer is active.

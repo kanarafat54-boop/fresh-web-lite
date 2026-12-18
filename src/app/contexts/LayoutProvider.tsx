@@ -57,7 +57,10 @@ export const LayoutProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
-  useEffect(() => NotificationService.subscribe((notification) => setNotifications((previous) => [notification, ...previous])), []);
+  useEffect(() => NotificationService.subscribe((notification) => {
+    if (notification.display === "overlay") return;
+    setNotifications((previous) => [notification, ...previous]);
+  }), []);
 
   const actions: LayoutActions = {
     toggleSidebar: () => setSidebarOpen((value) => !value),
