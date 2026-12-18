@@ -383,57 +383,62 @@ export async function startFreshPresenceSpatialSession(
 
     const renderFrame = (_time: number, frame: XRFrameLike) => {
       if (ended) return;
-      const viewerPose = frame.getViewerPose(localSpace);
-      if (viewerPose) {
-        gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
-        gl.clearColor(0, 0, 0, 0);
-        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      try {
+        const viewerPose = frame.getViewerPose(localSpace);
+        if (viewerPose) {
+          gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
+          gl.clearColor(0, 0, 0, 0);
+          gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
-        if (mode === "world" && !anchor && !anchorPending && spatialAnchor?.mode === "world-locked") {
-          anchorPending = true;
-          const position = spatialAnchor.position ?? { x: 0, y: 0, z: -1.5 };
-          const transform = new XRRigidTransform(position, normalizeQuaternion(spatialAnchor.orientation));
-          if (!frame.createAnchor) {
-            fallback("The browser does not implement XR anchors; the 2D notification remains available.");
-          } else {
-            void frame.createAnchor(transform, localSpace).then((created) => {
-              if (ended) created.delete();
-              else anchor = created;
-            }).catch(() => {
-              if (!ended) fallback("The device could not establish a world anchor; the 2D notification remains available.");
-            });
-          }
-        }
-
-        for (const view of viewerPose.views) {
-          const viewport = layer.getViewport(view);
-          if (!viewport || !program || !buffer || !texture) continue;
-          gl.viewport(viewport.x, viewport.y, viewport.width, viewport.height);
-          let model: Float32Array | undefined;
-
-          if (mode === "world" && anchor && frame.getPose) {
-            model = frame.getPose(anchor.anchorSpace, localSpace)?.transform.matrix;
-          } else if (mode === "viewer") {
-            let offset = { x: 0, y: 0, z: -1.5 };
-            if (spatialAnchor?.mode === "head-locked" && spatialAnchor.offset) offset = spatialAnchor.offset;
-            if (spatialAnchor?.mode === "viewport") {
-              offset = {
-                x: (spatialAnchor.x - 0.5) * 1.35,
-                y: (0.5 - spatialAnchor.y) * 0.8,
-                z: -(spatialAnchor.depth ?? 1.5),
-              };
+          if (mode === "world" && !anchor && !anchorPending && spatialAnchor?.mode === "world-locked") {
+            anchorPending = true;
+            const position = spatialAnchor.position ?? { x: 0, y: 0, z: -1.5 };
+            const transform = new XRRigidTransform(position, normalizeQuaternion(spatialAnchor.orientation));
+            if (!frame.createAnchor) {
+              fallback("The browser does not implement XR anchors; the 2D notification remains available.");
+            } else {
+              void frame.createAnchor(transform, localSpace).then((created) => {
+                if (ended) created.delete();
+                else anchor = created;
+              }).catch(() => {
+                if (!ended) fallback("The device could not establish a world anchor; the 2D notification remains available.");
+              });
             }
-            model = multiplyMatrices(viewerPose.transform.matrix, translationMatrix(offset.x, offset.y, offset.z));
           }
 
-          if (model) {
-            drawCard(gl, program, buffer, texture, view.projectionMatrix, view.transform.inverse.matrix, model);
+          for (const view of viewerPose.views) {
+            const viewport = layer.getViewport(view);
+            if (!viewport || !program || !buffer || !texture) continue;
+            gl.viewport(viewport.x, viewport.y, viewport.width, viewport.height);
+            let model: Float32Array | undefined;
+
+            if (mode === "world" && anchor && frame.getPose) {
+              model = frame.getPose(anchor.anchorSpace, localSpace)?.transform.matrix;
+            } else if (mode === "viewer") {
+              let offset = { x: 0, y: 0, z: -1.5 };
+              if (spatialAnchor?.mode === "head-locked" && spatialAnchor.offset) offset = spatialAnchor.offset;
+              if (spatialAnchor?.mode === "viewport") {
+                offset = {
+                  x: (spatialAnchor.x - 0.5) * 1.35,
+                  y: (0.5 - spatialAnchor.y) * 0.8,
+                  z: -(spatialAnchor.depth ?? 1.5),
+                };
+              }
+              model = multiplyMatrices(viewerPose.transform.matrix, translationMatrix(offset.x, offset.y, offset.z));
+            }
+
+            if (model) {
+              drawCard(gl, program, buffer, texture, view.projectionMatrix, view.transform.inverse.matrix, model);
+            }
           }
         }
+        if (!ended) session.requestAnimationFrame(renderFrame);
+      } catch {
+        fallback("The AR renderer stopped unexpectedly; the 2D notification remains available.");
       }
-      if (!ended) {
-        try {
-          session.requestAnimationFrame(renderFrame);
+    };
+
+    session.requestAnimationFrame(renderFrame);
         } catch {
           fallback("The AR frame loop stopped unexpectedly; the 2D notification remains available.");
         }
