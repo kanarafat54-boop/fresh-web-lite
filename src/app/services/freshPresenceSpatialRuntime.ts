@@ -248,13 +248,15 @@ export async function startFreshPresenceSpatialSession(
     ? undefined
     : (navigator as Navigator & { xr?: XRSystemLike }).xr;
   const globals = globalThis as unknown as SpatialRuntimeGlobals;
+  const XRWebGLLayer = globals.XRWebGLLayer;
+  const XRRigidTransform = globals.XRRigidTransform;
   if (notification.spatialAnchor && !isSafeSpatialPlacement(notification.spatialAnchor)) {
     const reason = "This spatial position is outside the supported safe range; the 2D notification remains available.";
     handlers.onFallback?.(reason);
     return { status: "fallback", reason };
   }
 
-  if (!runtime?.requestSession || !globals.XRWebGLLayer || !globals.XRRigidTransform) {
+  if (!runtime?.requestSession || !XRWebGLLayer || !XRRigidTransform) {
     const reason = "This browser cannot start the Fresh Presence AR renderer; the 2D notification remains available.";
     handlers.onFallback?.(reason);
     return { status: "fallback", reason };
@@ -342,7 +344,7 @@ export async function startFreshPresenceSpatialSession(
 
   try {
     await (gl as WebGLRenderingContext & { makeXRCompatible: () => Promise<void> }).makeXRCompatible();
-    const layer = new globals.XRWebGLLayer(session, gl);
+    const layer = new XRWebGLLayer(session, gl);
     session.updateRenderState({ baseLayer: layer });
     const localSpace = await session.requestReferenceSpace("local");
     program = createProgram(gl);
@@ -378,7 +380,7 @@ export async function startFreshPresenceSpatialSession(
         if (mode === "world" && !anchor && !anchorPending && spatialAnchor?.mode === "world-locked") {
           anchorPending = true;
           const position = spatialAnchor.position ?? { x: 0, y: 0, z: -1.5 };
-          const transform = new globals.XRRigidTransform(position, normalizeQuaternion(spatialAnchor.orientation));
+          const transform = new XRRigidTransform(position, normalizeQuaternion(spatialAnchor.orientation));
           if (!frame.createAnchor) {
             fallback("The browser does not implement XR anchors; the 2D notification remains available.");
           } else {
