@@ -22,6 +22,7 @@ type DeviceReport = {
 };
 
 type ActiveSession = Extract<SpatialSessionStartResult, { status: "started" }>;
+type LocalDiagnostic = { at: string; stage: string; detail?: string };
 
 const buttonStyle: CSSProperties = {
   minHeight: 48,
@@ -45,8 +46,14 @@ export default function FreshPresenceDeviceValidation() {
   const [running, setRunning] = useState(false);
   const [status, setStatus] = useState("Capability check has not run yet.");
   const [copyStatus, setCopyStatus] = useState("");
+  const [diagnostics, setDiagnostics] = useState<LocalDiagnostic[]>([]);
   const sessionRef = useRef<ActiveSession | null>(null);
   const mounted = useRef(true);
+
+  const recordDiagnostic = useCallback((stage: string, detail?: string) => {
+    const entry: LocalDiagnostic = { at: new Date().toISOString(), stage, ...(detail ? { detail: detail.slice(0, 180) } : {}) };
+    setDiagnostics((current) => [...current.slice(-59), entry]);
+  }, []);
 
   const refresh = useCallback(async () => {
     setChecking(true);
@@ -116,6 +123,8 @@ export default function FreshPresenceDeviceValidation() {
   const startTest = async (mode: "viewer" | "world") => {
     if (starting || sessionRef.current || report?.immersiveAR !== true) return;
     setStarting(true);
+    setDiagnostics([]);
+    recordDiagnostic("button.clicked", `mode=${mode}`);
     setStatus("Requesting an AR session after your explicit click. Your browser may ask for camera access.");
     let fallbackOccurred = false;
     let endedDuringStart = false;
@@ -129,11 +138,14 @@ export default function FreshPresenceDeviceValidation() {
           ? { mode: "world-locked", anchorId: "fresh-presence-device-validation", position: { x: 0, y: 0, z: -1.5 } }
           : { mode: "head-locked", offset: { x: 0, y: 0, z: -1.5 } },
       }, {
+        onDiagnostic: ({ stage, detail }) => recordDiagnostic(stage, detail),
         onFallback: (reason) => {
+          recordDiagnostic("fallback.reported", reason);
           fallbackOccurred = true;
           if (mounted.current) setStatus(reason);
         },
         onEnded: () => {
+          recordDiagnostic("session.end-callback", "Runtime cleanup callback fired.");
           endedDuringStart = true;
           sessionRef.current = null;
           if (mounted.current) {
@@ -144,17 +156,21 @@ export default function FreshPresenceDeviceValidation() {
       });
 
       if (result.status === "fallback") {
+        recordDiagnostic("start.result.fallback", result.reason);
         if (mounted.current) setStatus(result.reason);
       } else if (!mounted.current || endedDuringStart) {
+        recordDiagnostic("start.result.ended-before-ready");
         void result.end();
       } else {
         sessionRef.current = result;
+        recordDiagnostic("start.result.started", "Runtime setup completed; awaiting frame and draw diagnostics.");
         setRunning(true);
         setStatus(mode === "world"
           ? "AR session started. Watch for the test card; if anchor creation fails, a fallback message will appear."
           : "AR session started. Look for the test card in front of your view, then move the phone gently.");
       }
     } catch (error) {
+      recordDiagnostic("start.unhandled-error", error instanceof Error ? error.name : "unknown error");
       if (mounted.current) setStatus(error instanceof Error ? error.message : "The AR test could not start.");
     } finally {
       if (mounted.current) setStarting(false);
@@ -174,7 +190,7 @@ export default function FreshPresenceDeviceValidation() {
   const copyReport = async () => {
     if (!report) return;
     try {
-      await navigator.clipboard.writeText(JSON.stringify(report, null, 2));
+      await navigator.clipboard.writeText(JSON.stringify({ ...report, diagnostics }, null, 2));
       setCopyStatus("Diagnostics copied. Nothing was sent to Fresh Tech.");
     } catch {
       setCopyStatus("Clipboard access was unavailable. You can select and copy the report below.");
@@ -254,6 +270,20 @@ export default function FreshPresenceDeviceValidation() {
             <button type="button" style={{ ...buttonStyle, background: "#7f1d1d", borderColor: "#991b1b" }} disabled={!running} onClick={() => void stopTest()}>
               End AR test
             </button>
+          </div>
+          <div style={{ marginTop: 16, borderTop: "1px solid #e2e8f0", paddingTop: 14 }}>
+            <h3 style={{ fontSize: 16, margin: "0 0 8px" }}>Local session diagnostics</h3>
+            <p style={{ color: "#475569", lineHeight: 1.5, marginTop: 0 }}>Events are kept only in this page. Use Copy device report above to share them manually; nothing is uploaded.</p>
+            {diagnostics.length === 0 ? <p style={{ color: "#64748b" }}>No AR test events recorded yet.</p> : (
+              <ol style={{ paddingLeft: 22, display: "grid", gap: 7, fontSize: 13 }}>
+                {diagnostics.map((entry, index) => (
+                  <li key={`${entry.at}-${index}`}>
+                    <strong>{entry.stage}</strong>{entry.detail ? ` — ${entry.detail}` : ""}
+                    <div style={{ color: "#64748b", fontSize: 11 }}>{entry.at}</div>
+                  </li>
+                ))}
+              </ol>
+            )}
           </div>
           <p style={{ color: "#475569", lineHeight: 1.5, marginBottom: 0 }}>
             If immersive AR hides this page, use the browser's own Exit AR control. Returning to this page should end the session and release its resources.
