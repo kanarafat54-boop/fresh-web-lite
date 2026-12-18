@@ -11,6 +11,8 @@ assert.equal(isSafeSpatialPlacement({ mode: "world-locked", anchorId: "near", po
 assert.equal(isSafeSpatialPlacement({ mode: "world-locked", anchorId: "far", position: { x: 200, y: 0, z: -2 } }), false);
 assert.equal(isSafeSpatialPlacement({ mode: "head-locked", offset: { x: 0, y: 0, z: -100 } }), false);
 assert.equal(isSafeSpatialPlacement({ mode: "viewport", x: 0.5, y: 0.5, depth: 20 }), false);
+assert.equal(isSafeSpatialPlacement({ mode: "viewport", x: 0.5, y: 0.5, depth: -1 }), false);
+assert.equal(isSafeSpatialPlacement({ mode: "viewport", x: 1.5, y: 0.5 }), false);
 assert.equal(isSafeSpatialPlacement({ mode: "object-locked", objectId: "desk-1" }), false);
 
 const runtime = readFileSync(new URL("../src/app/services/freshPresenceSpatialRuntime.ts", import.meta.url), "utf8");
