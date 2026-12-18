@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   startFreshPresenceSpatialSession,
   type SpatialSessionStartResult,
@@ -23,7 +23,7 @@ type DeviceReport = {
 
 type ActiveSession = Extract<SpatialSessionStartResult, { status: "started" }>;
 
-const buttonStyle: React.CSSProperties = {
+const buttonStyle: CSSProperties = {
   minHeight: 48,
   padding: "12px 16px",
   borderRadius: 12,
@@ -34,7 +34,7 @@ const buttonStyle: React.CSSProperties = {
   cursor: "pointer",
 };
 
-function rowStyle(): React.CSSProperties {
+function rowStyle(): CSSProperties {
   return { display: "flex", justifyContent: "space-between", gap: 16, padding: "10px 0", borderBottom: "1px solid #e2e8f0" };
 }
 
