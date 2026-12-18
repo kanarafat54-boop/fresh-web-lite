@@ -400,7 +400,7 @@ export async function startFreshPresenceSpatialSession(
               if (ended) created.delete();
               else anchor = created;
             }).catch(() => {
-              fallback("The device could not establish a world anchor; the 2D notification remains available.");
+              if (!ended) fallback("The device could not establish a world anchor; the 2D notification remains available.");
             });
           }
         }
@@ -431,7 +431,13 @@ export async function startFreshPresenceSpatialSession(
           }
         }
       }
-      if (!ended) session.requestAnimationFrame(renderFrame);
+      if (!ended) {
+        try {
+          session.requestAnimationFrame(renderFrame);
+        } catch {
+          fallback("The AR frame loop stopped unexpectedly; the 2D notification remains available.");
+        }
+      }
     };
 
     session.requestAnimationFrame(renderFrame);
