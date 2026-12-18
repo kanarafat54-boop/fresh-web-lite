@@ -36,7 +36,10 @@ const MAX_LIFETIME_MS = 12000;
 
 function cleanText(value: unknown, limit: number): string | undefined {
   if (typeof value !== "string") return undefined;
-  const cleaned = value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
+  const cleaned = Array.from(value, (character) => {
+    const code = character.charCodeAt(0);
+    return code <= 0x1f || code === 0x7f ? " " : character;
+  }).join("").replace(/\s+/g, " ").trim();
   if (!cleaned) return undefined;
   return Array.from(cleaned).slice(0, limit).join("");
 }
