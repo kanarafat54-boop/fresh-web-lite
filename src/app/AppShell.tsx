@@ -4,7 +4,7 @@ import { LayoutProvider } from "./contexts/LayoutProvider";
 import { useLayout } from "./contexts/useLayout";
 import FreshAIUnified from "./components/FreshAIUnified";
 import FreshPresenceOverlay from "./components/FreshPresenceOverlay";
-import "./index.css";
+import "../index.css";
 import "../core/design/primitives.css";
 import { useProfileNav } from "../features/profile/context/ProfileNavContext";
 import { ProfileView } from "../features/profile/components/ProfileView";
