@@ -439,13 +439,6 @@ export async function startFreshPresenceSpatialSession(
     };
 
     session.requestAnimationFrame(renderFrame);
-        } catch {
-          fallback("The AR frame loop stopped unexpectedly; the 2D notification remains available.");
-        }
-      }
-    };
-
-    session.requestAnimationFrame(renderFrame);
     return { status: "started", end };
   } catch {
     fallback("The AR renderer could not initialize; the 2D notification remains available.");
