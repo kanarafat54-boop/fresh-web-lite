@@ -11,6 +11,18 @@ export function resolveSpatialRenderMode(
   return "viewer";
 }
 
+export function isSafeSpatialPlacement(anchor: FreshSpatialAnchor): boolean {
+  const within = (value: number, limit: number) => Number.isFinite(value) && Math.abs(value) <= limit;
+  if (anchor.mode === "world-locked" && anchor.position) {
+    return within(anchor.position.x, 20) && within(anchor.position.y, 20) && within(anchor.position.z, 20);
+  }
+  if (anchor.mode === "head-locked" && anchor.offset) {
+    return within(anchor.offset.x, 10) && within(anchor.offset.y, 10) && within(anchor.offset.z, 10);
+  }
+  if (anchor.mode === "viewport" && anchor.depth !== undefined) return anchor.depth <= 10;
+  return anchor.mode !== "object-locked";
+}
+
 type XRReferenceSpaceLike = object;
 type XRAnchorLike = { anchorSpace: object; delete: () => void };
 type XRViewLike = {
@@ -236,6 +248,12 @@ export async function startFreshPresenceSpatialSession(
     ? undefined
     : (navigator as Navigator & { xr?: XRSystemLike }).xr;
   const globals = globalThis as unknown as SpatialRuntimeGlobals;
+  if (notification.spatialAnchor && !isSafeSpatialPlacement(notification.spatialAnchor)) {
+    const reason = "This spatial position is outside the supported safe range; the 2D notification remains available.";
+    handlers.onFallback?.(reason);
+    return { status: "fallback", reason };
+  }
+
   if (!runtime?.requestSession || !globals.XRWebGLLayer || !globals.XRRigidTransform) {
     const reason = "This browser cannot start the Fresh Presence AR renderer; the 2D notification remains available.";
     handlers.onFallback?.(reason);
@@ -290,12 +308,12 @@ export async function startFreshPresenceSpatialSession(
   const cleanup = () => {
     if (ended) return;
     ended = true;
-    anchor?.delete();
+    try { anchor?.delete(); } catch { /* Anchor cleanup must not block graphics cleanup. */ }
     anchor = null;
-    if (texture) gl.deleteTexture(texture);
-    if (buffer) gl.deleteBuffer(buffer);
-    if (program) gl.deleteProgram(program);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    try { if (texture) gl.deleteTexture(texture); } catch { /* Context may already be lost. */ }
+    try { if (buffer) gl.deleteBuffer(buffer); } catch { /* Context may already be lost. */ }
+    try { if (program) gl.deleteProgram(program); } catch { /* Context may already be lost. */ }
+    try { gl.bindFramebuffer(gl.FRAMEBUFFER, null); } catch { /* Context may already be lost. */ }
     handlers.onEnded?.();
   };
 
