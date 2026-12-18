@@ -51,6 +51,7 @@ export default function FreshPresenceDeviceValidation() {
   const mounted = useRef(true);
 
   const recordDiagnostic = useCallback((stage: string, detail?: string) => {
+    if (!mounted.current) return;
     const entry: LocalDiagnostic = { at: new Date().toISOString(), stage, ...(detail ? { detail: detail.slice(0, 180) } : {}) };
     setDiagnostics((current) => [...current.slice(-59), entry]);
   }, []);
