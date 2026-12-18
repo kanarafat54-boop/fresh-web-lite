@@ -60,7 +60,8 @@ type XRSessionLike = {
   requestReferenceSpace: (type: "local" | "viewer") => Promise<XRReferenceSpaceLike>;
   updateRenderState: (state: { baseLayer: XRWebGLLayerLike }) => void;
   requestAnimationFrame: (callback: (time: number, frame: XRFrameLike) => void) => number;
-  addEventListener: (type: "end", listener: () => void, options?: AddEventListenerOptions) => void;
+  visibilityState?: string;
+  addEventListener: (type: "end" | "visibilitychange", listener: () => void, options?: AddEventListenerOptions) => void;
   end: () => Promise<void>;
 };
 type XRSystemLike = {
@@ -76,9 +77,11 @@ type SpatialRuntimeGlobals = {
     orientation?: { x: number; y: number; z: number; w: number },
   ) => unknown;
 };
+type SpatialDiagnosticEvent = { stage: string; detail?: string };
 type SpatialSessionHandlers = {
   onFallback?: (reason: string) => void;
   onEnded?: () => void;
+  onDiagnostic?: (event: SpatialDiagnosticEvent) => void;
 };
 export type SpatialSessionStartResult =
   | { status: "started"; end: () => Promise<void> }
@@ -262,20 +265,27 @@ export async function startFreshPresenceSpatialSession(
   const globals = globalThis as unknown as SpatialRuntimeGlobals;
   const XRWebGLLayer = globals.XRWebGLLayer;
   const XRRigidTransform = globals.XRRigidTransform;
+  const diagnostic = (stage: string, detail?: string) => {
+    try { handlers.onDiagnostic?.({ stage, detail: detail?.slice(0, 180) }); } catch { /* Diagnostics must never interrupt AR startup or rendering. */ }
+  };
+  diagnostic("preflight.started");
   if (notification.spatialAnchor && !isSafeSpatialPlacement(notification.spatialAnchor)) {
     const reason = "This spatial position is outside the supported safe range; the 2D notification remains available.";
+    diagnostic("preflight.rejected", "unsafe spatial placement");
     handlers.onFallback?.(reason);
     return { status: "fallback", reason };
   }
 
   if (!runtime?.requestSession || !XRWebGLLayer || !XRRigidTransform) {
     const reason = "This browser cannot start the Fresh Presence AR renderer; the 2D notification remains available.";
+    diagnostic("preflight.rejected", "WebXR session or required XR constructors unavailable");
     handlers.onFallback?.(reason);
     return { status: "fallback", reason };
   }
 
   if (typeof document === "undefined") {
     const reason = "The AR renderer requires a browser document; the 2D notification remains available.";
+    diagnostic("preflight.rejected", "document unavailable");
     handlers.onFallback?.(reason);
     return { status: "fallback", reason };
   }
@@ -284,6 +294,7 @@ export async function startFreshPresenceSpatialSession(
   const gl = canvas.getContext("webgl", { alpha: true, antialias: true, preserveDrawingBuffer: false });
   if (!gl || typeof (gl as WebGLRenderingContext & { makeXRCompatible?: () => Promise<void> }).makeXRCompatible !== "function") {
     const reason = "WebGL is unavailable for AR rendering; the 2D notification remains available.";
+    diagnostic("preflight.rejected", "WebGL or makeXRCompatible unavailable");
     handlers.onFallback?.(reason);
     return { status: "fallback", reason };
   }
@@ -291,12 +302,14 @@ export async function startFreshPresenceSpatialSession(
   // Call requestSession before the first await so the browser's user-activation
   // requirement is preserved when this function is invoked by a button click.
   let sessionPromise: Promise<XRSessionLike>;
+  diagnostic("session.request.started", "mode=immersive-ar; required=local; optional=anchors");
   try {
     sessionPromise = runtime.requestSession("immersive-ar", {
       requiredFeatures: ["local"],
       optionalFeatures: ["anchors"],
     });
-  } catch {
+  } catch (error) {
+    diagnostic("session.request.threw", error instanceof Error ? error.name : "unknown error");
     const reason = "The browser rejected the AR request; the 2D notification remains available.";
     handlers.onFallback?.(reason);
     return { status: "fallback", reason };
@@ -305,7 +318,9 @@ export async function startFreshPresenceSpatialSession(
   let session: XRSessionLike;
   try {
     session = await sessionPromise;
-  } catch {
+    diagnostic("session.request.resolved", `visibility=${session.visibilityState ?? "unknown"}`);
+  } catch (error) {
+    diagnostic("session.request.rejected", error instanceof Error ? error.name : "unknown error");
     const reason = "AR permission was declined or the device could not start a session; the 2D notification remains available.";
     handlers.onFallback?.(reason);
     return { status: "fallback", reason };
@@ -318,10 +333,28 @@ export async function startFreshPresenceSpatialSession(
   let ended = false;
   let anchorPending = false;
   let fallbackReported = false;
+  let frameCount = 0;
+  let poseCount = 0;
+  let firstFrameReported = false;
+  let firstPoseReported = false;
+  let nullViewerPoseReported = false;
+  let anchorPoseReported = false;
+  let anchorPoseNullReported = false;
+  let cardDrawReported = false;
+  const diagnosticOnceAnchorPose = () => {
+    if (!anchorPoseReported) { anchorPoseReported = true; diagnostic("anchor.pose.available"); }
+  };
+  const diagnosticOnceAnchorPoseNull = () => {
+    if (!anchorPoseNullReported) { anchorPoseNullReported = true; diagnostic("anchor.pose.null"); }
+  };
+  const diagnosticOnceCardDrawn = () => {
+    if (!cardDrawReported) { cardDrawReported = true; diagnostic("render.card-drawn"); }
+  };
 
   const cleanup = () => {
     if (ended) return;
     ended = true;
+    diagnostic("session.ended", `frames=${frameCount}; viewerPoses=${poseCount}`);
     try { anchor?.delete(); } catch { /* Anchor cleanup must not block graphics cleanup. */ }
     anchor = null;
     try { if (texture) gl.deleteTexture(texture); } catch { /* Context may already be lost. */ }
@@ -342,6 +375,7 @@ export async function startFreshPresenceSpatialSession(
   };
 
   const fallback = (reason: string) => {
+    diagnostic("renderer.fallback", reason);
     if (!fallbackReported) {
       fallbackReported = true;
       handlers.onFallback?.(reason);
@@ -350,15 +384,25 @@ export async function startFreshPresenceSpatialSession(
   };
 
   session.addEventListener("end", cleanup, { once: true });
+  session.addEventListener("visibilitychange", () => {
+    diagnostic("session.visibility", session.visibilityState ?? "unknown");
+  });
+  diagnostic("session.active", `visibility=${session.visibilityState ?? "unknown"}; features=${(session.enabledFeatures ?? []).join(",") || "not-reported"}`);
   canvas.addEventListener("webglcontextlost", () => {
     fallback("The AR graphics context was lost; the 2D notification remains available.");
   }, { once: true });
 
   try {
+    diagnostic("graphics.compatibility.started");
     await (gl as WebGLRenderingContext & { makeXRCompatible: () => Promise<void> }).makeXRCompatible();
+    diagnostic("graphics.compatibility.ready");
     const layer = new XRWebGLLayer(session, gl);
+    diagnostic("graphics.layer.created");
     session.updateRenderState({ baseLayer: layer });
+    diagnostic("graphics.layer.attached");
+    diagnostic("reference-space.request.started", "local");
     const localSpace = await session.requestReferenceSpace("local");
+    diagnostic("reference-space.ready", "local");
     program = createProgram(gl);
     buffer = gl.createBuffer();
     if (!buffer) throw new Error("WebGL buffer allocation failed");
@@ -375,6 +419,7 @@ export async function startFreshPresenceSpatialSession(
 
     const spatialAnchor = notification.spatialAnchor;
     const anchorsEnabled = Boolean(session.enabledFeatures?.includes("anchors"));
+    diagnostic("features.negotiated", `anchors=${anchorsEnabled}; enabled=${(session.enabledFeatures ?? []).join(",") || "not-reported"}`);
     const mode = spatialAnchor ? resolveSpatialRenderMode(spatialAnchor, anchorsEnabled) : "viewer";
     if (mode === "fallback") {
       fallback("This AR session does not expose world anchors for this notification; the 2D notification remains available.");
@@ -383,24 +428,37 @@ export async function startFreshPresenceSpatialSession(
 
     const renderFrame = (_time: number, frame: XRFrameLike) => {
       if (ended) return;
+      frameCount += 1;
+      if (!firstFrameReported) {
+        firstFrameReported = true;
+        diagnostic("frame.first-delivered");
+      }
       try {
         const viewerPose = frame.getViewerPose(localSpace);
         if (viewerPose) {
+          poseCount += 1;
+          if (!firstPoseReported) {
+            firstPoseReported = true;
+            diagnostic("pose.viewer.available", `views=${viewerPose.views.length}`);
+          }
           gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
           gl.clearColor(0, 0, 0, 0);
           gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
           if (mode === "world" && !anchor && !anchorPending && spatialAnchor?.mode === "world-locked") {
             anchorPending = true;
+            diagnostic("anchor.create.started", `feature=${anchorsEnabled}; frameCreateAnchor=${Boolean(frame.createAnchor)}`);
             const position = spatialAnchor.position ?? { x: 0, y: 0, z: -1.5 };
             const transform = new XRRigidTransform(position, normalizeQuaternion(spatialAnchor.orientation));
             if (!frame.createAnchor) {
               fallback("The browser does not implement XR anchors; the 2D notification remains available.");
             } else {
               void frame.createAnchor(transform, localSpace).then((created) => {
+                diagnostic("anchor.create.resolved");
                 if (ended) created.delete();
                 else anchor = created;
-              }).catch(() => {
+              }).catch((error) => {
+                diagnostic("anchor.create.rejected", error instanceof Error ? error.name : "unknown error");
                 if (!ended) fallback("The device could not establish a world anchor; the 2D notification remains available.");
               });
             }
@@ -413,7 +471,13 @@ export async function startFreshPresenceSpatialSession(
             let model: Float32Array | undefined;
 
             if (mode === "world" && anchor && frame.getPose) {
-              model = frame.getPose(anchor.anchorSpace, localSpace)?.transform.matrix;
+              const anchorPose = frame.getPose(anchor.anchorSpace, localSpace);
+              if (anchorPose) {
+                model = anchorPose.transform.matrix;
+                diagnosticOnceAnchorPose();
+              } else {
+                diagnosticOnceAnchorPoseNull();
+              }
             } else if (mode === "viewer") {
               let offset = { x: 0, y: 0, z: -1.5 };
               if (spatialAnchor?.mode === "head-locked" && spatialAnchor.offset) offset = spatialAnchor.offset;
@@ -429,18 +493,25 @@ export async function startFreshPresenceSpatialSession(
 
             if (model) {
               drawCard(gl, program, buffer, texture, view.projectionMatrix, view.transform.inverse.matrix, model);
+              diagnosticOnceCardDrawn();
             }
           }
+        } else if (!nullViewerPoseReported) {
+          nullViewerPoseReported = true;
+          diagnostic("pose.viewer.null", "The first XR frame had no viewer pose.");
         }
         if (!ended) session.requestAnimationFrame(renderFrame);
-      } catch {
+      } catch (error) {
+        diagnostic("frame.error", error instanceof Error ? error.name : "unknown error");
         fallback("The AR renderer stopped unexpectedly; the 2D notification remains available.");
       }
     };
 
     session.requestAnimationFrame(renderFrame);
+    diagnostic("renderer.initialized", "First XR frame is pending.");
     return { status: "started", end };
-  } catch {
+  } catch (error) {
+    diagnostic("renderer.initialization.error", error instanceof Error ? error.name : "unknown error");
     fallback("The AR renderer could not initialize; the 2D notification remains available.");
     return { status: "fallback", reason: "The AR renderer could not initialize." };
   }
