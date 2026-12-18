@@ -91,6 +91,19 @@ export default function FreshPresenceDeviceValidation() {
   }, []);
 
   useEffect(() => {
+    const previousTitle = document.title;
+    document.title = "Fresh Presence Device Validation";
+    const robots = document.createElement("meta");
+    robots.name = "robots";
+    robots.content = "noindex,nofollow";
+    document.head.appendChild(robots);
+    return () => {
+      document.title = previousTitle;
+      robots.remove();
+    };
+  }, []);
+
+  useEffect(() => {
     mounted.current = true;
     void refresh();
     return () => {
