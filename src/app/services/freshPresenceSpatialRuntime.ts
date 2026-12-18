@@ -470,7 +470,10 @@ export async function startFreshPresenceSpatialSession(
             gl.viewport(viewport.x, viewport.y, viewport.width, viewport.height);
             let model: Float32Array | undefined;
 
-            if (mode === "world" && anchor && frame.getPose) {
+            if (mode === "world" && anchor && !frame.getPose) {
+              diagnosticOnceAnchorPoseNull();
+              diagnostic("anchor.pose.unavailable", "XRFrame.getPose is not implemented.");
+            } else if (mode === "world" && anchor && frame.getPose) {
               const anchorPose = frame.getPose(anchor.anchorSpace, localSpace);
               if (anchorPose) {
                 model = anchorPose.transform.matrix;
