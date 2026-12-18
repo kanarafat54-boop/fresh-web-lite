@@ -7,6 +7,7 @@ import {
   type FreshPresenceSpatialCapabilities,
   type PresencePriority,
 } from "../services/freshPresenceContract";
+import { resolveSpatialRenderMode, startFreshPresenceSpatialSession } from "../services/freshPresenceSpatialRuntime";
 import "./FreshPresenceOverlay.css";
 
 const MAX_VISIBLE = 3;
@@ -23,11 +24,22 @@ export default function FreshPresenceOverlay() {
   const [items, setItems] = useState<UINotification[]>([]);
   const [spatialCapabilities, setSpatialCapabilities] = useState(EMPTY_SPATIAL_CAPABILITIES);
   const timers = useRef<Map<string, number>>(new Map());
+  const spatialSession = useRef<{ end: () => Promise<void> } | null>(null);
+  const activeSpatialId = useRef<string | null>(null);
+  const spatialStarting = useRef(false);
+  const [activeSpatialIdState, setActiveSpatialIdState] = useState<string | null>(null);
+  const [spatialStatus, setSpatialStatus] = useState("");
 
   const dismiss = useCallback((id: string) => {
     const timer = timers.current.get(id);
     if (timer !== undefined && typeof window !== "undefined") window.clearTimeout(timer);
     timers.current.delete(id);
+    if (activeSpatialId.current === id) {
+      activeSpatialId.current = null;
+      setActiveSpatialIdState(null);
+      void spatialSession.current?.end();
+      spatialSession.current = null;
+    }
     setItems((current) => current.filter((item) => item.id !== id));
   }, []);
 
@@ -64,6 +76,42 @@ export default function FreshPresenceOverlay() {
     return () => { cancelled = true; };
   }, []);
 
+  useEffect(() => () => {
+    void spatialSession.current?.end();
+    spatialSession.current = null;
+  }, []);
+
+  const openSpatial = (notification: UINotification) => {
+    if (spatialSession.current && activeSpatialId.current === notification.id) {
+      void spatialSession.current.end();
+      return;
+    }
+    if (spatialSession.current || spatialStarting.current || !notification.spatialAnchor) return;
+    spatialStarting.current = true;
+    setSpatialStatus("Starting AR preview…");
+    void startFreshPresenceSpatialSession(notification, {
+      onFallback: (reason) => setSpatialStatus(reason),
+      onEnded: () => {
+        spatialSession.current = null;
+        activeSpatialId.current = null;
+        setActiveSpatialIdState(null);
+      },
+    }).then((result) => {
+      spatialStarting.current = false;
+      if (result.status === "started") {
+        spatialSession.current = result;
+        activeSpatialId.current = notification.id;
+        setActiveSpatialIdState(notification.id);
+        setSpatialStatus("AR preview active · this anchor lasts only for the current session.");
+      } else {
+        setSpatialStatus(result.reason);
+      }
+    }).catch(() => {
+      spatialStarting.current = false;
+      setSpatialStatus("AR preview unavailable; the 2D notification remains available.");
+    });
+  };
+
   const openNotification = (notification: UINotification) => {
     if (notification.route) setActiveRoute(notification.route);
     dismiss(notification.id);
@@ -71,6 +119,7 @@ export default function FreshPresenceOverlay() {
 
   return (
     <div className="fresh-presence-layer" aria-label="Fresh Presence notifications" aria-live="polite" aria-relevant="additions text" aria-atomic="false">
+      {spatialStatus && <div className="fresh-presence-card__spatial-status" role="status">{spatialStatus}</div>}
       {items.map((notification) => (
         <article key={notification.id} className={`fresh-presence-card fresh-presence-card--${notification.type ?? "info"} fresh-presence-card--${notification.priority ?? "normal"}`} role="group" aria-label={notification.title}>
           <div className="fresh-presence-card__content">
@@ -78,11 +127,16 @@ export default function FreshPresenceOverlay() {
             {notification.message && <p className="fresh-presence-card__message">{notification.message}</p>}
             {notification.spatialAnchor && (
               <span className="fresh-presence-card__spatial">
-                {describeSpatialFallback(notification.spatialAnchor, spatialCapabilities)}
+                {activeSpatialIdState === notification.id ? "Spatial preview active · temporary session anchor" : describeSpatialFallback(notification.spatialAnchor, spatialCapabilities)}
               </span>
             )}
           </div>
           <div className="fresh-presence-card__actions">
+            {notification.spatialAnchor && spatialCapabilities.immersiveAR && resolveSpatialRenderMode(notification.spatialAnchor, true) !== "fallback" && (
+              <button type="button" className="fresh-presence-card__action" onClick={() => openSpatial(notification)}>
+                {activeSpatialIdState === notification.id ? "End AR" : "View in AR"}
+              </button>
+            )}
             {notification.route && (
               <button type="button" className="fresh-presence-card__action" onClick={() => openNotification(notification)}>
                 Open
