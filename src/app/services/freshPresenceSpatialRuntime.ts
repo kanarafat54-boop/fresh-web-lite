@@ -304,8 +304,9 @@ export async function startFreshPresenceSpatialSession(
     try {
       await session.end();
     } catch {
-      cleanup();
+      // Cleanup still runs if the browser rejects an end request.
     }
+    cleanup();
   };
 
   const fallback = (reason: string) => {
@@ -326,7 +327,6 @@ export async function startFreshPresenceSpatialSession(
     const layer = new globals.XRWebGLLayer(session, gl);
     session.updateRenderState({ baseLayer: layer });
     const localSpace = await session.requestReferenceSpace("local");
-    const viewerSpace = await session.requestReferenceSpace("viewer");
     program = createProgram(gl);
     buffer = gl.createBuffer();
     if (!buffer) throw new Error("WebGL buffer allocation failed");
