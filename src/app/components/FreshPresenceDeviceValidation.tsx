@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   startFreshPresenceSpatialSession,
   type SpatialSessionStartResult,
@@ -48,7 +48,7 @@ export default function FreshPresenceDeviceValidation() {
   const sessionRef = useRef<ActiveSession | null>(null);
   const mounted = useRef(true);
 
-  const refresh = async () => {
+  const refresh = useCallback(async () => {
     setChecking(true);
     setStatus("Checking browser capabilities. No AR session or permission prompt is started.");
     const xr = (navigator as Navigator & { xr?: XRSystemProbe }).xr;
@@ -82,12 +82,13 @@ export default function FreshPresenceDeviceValidation() {
       webGL: Boolean(gl),
       makeXRCompatible: typeof (gl as (WebGLRenderingContext & { makeXRCompatible?: () => Promise<void> }) | null)?.makeXRCompatible === "function",
     };
+    if (!mounted.current) return;
     setReport(next);
     setChecking(false);
     setStatus(immersiveAR
       ? "This browser reports immersive AR support. A real session still needs an explicit user click."
       : "Immersive AR is not currently available in this browser/device combination. The normal 2D app remains the fallback.");
-  };
+  }, []);
 
   useEffect(() => {
     mounted.current = true;
@@ -97,7 +98,7 @@ export default function FreshPresenceDeviceValidation() {
       void sessionRef.current?.end();
       sessionRef.current = null;
     };
-  }, []);
+  }, [refresh]);
 
   const startTest = async (mode: "viewer" | "world") => {
     if (starting || sessionRef.current || report?.immersiveAR !== true) return;
