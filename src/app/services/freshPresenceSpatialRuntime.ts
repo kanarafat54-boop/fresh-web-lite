@@ -12,15 +12,27 @@ export function resolveSpatialRenderMode(
 }
 
 export function isSafeSpatialPlacement(anchor: FreshSpatialAnchor): boolean {
-  const within = (value: number, limit: number) => Number.isFinite(value) && Math.abs(value) <= limit;
-  if (anchor.mode === "world-locked" && anchor.position) {
-    return within(anchor.position.x, 20) && within(anchor.position.y, 20) && within(anchor.position.z, 20);
+  const within = (value: number, min: number, max: number) =>
+    Number.isFinite(value) && value >= min && value <= max;
+  if (anchor.mode === "world-locked") {
+    if (!anchor.anchorId.trim()) return false;
+    if (!anchor.position) return true;
+    return within(anchor.position.x, -20, 20)
+      && within(anchor.position.y, -20, 20)
+      && within(anchor.position.z, -20, 20);
   }
-  if (anchor.mode === "head-locked" && anchor.offset) {
-    return within(anchor.offset.x, 10) && within(anchor.offset.y, 10) && within(anchor.offset.z, 10);
+  if (anchor.mode === "head-locked") {
+    if (!anchor.offset) return true;
+    return within(anchor.offset.x, -10, 10)
+      && within(anchor.offset.y, -10, 10)
+      && within(anchor.offset.z, -10, 10);
   }
-  if (anchor.mode === "viewport" && anchor.depth !== undefined) return anchor.depth <= 10;
-  return anchor.mode !== "object-locked";
+  if (anchor.mode === "viewport") {
+    return within(anchor.x, 0, 1)
+      && within(anchor.y, 0, 1)
+      && (anchor.depth === undefined || within(anchor.depth, 0.1, 10));
+  }
+  return false;
 }
 
 type XRReferenceSpaceLike = object;
