@@ -19,6 +19,9 @@ assert.match(component, /noindex,nofollow/);
 assert.match(component, /No automatic AR session/);
 assert.match(component, /No analytics, telemetry, upload/);
 assert.match(component, /navigator\.clipboard\.writeText/);
+assert.match(component, /Local session diagnostics/);
+assert.match(component, /onDiagnostic:/);
+assert.match(component, /diagnostics \}/);
 assert.doesNotMatch(component, /getUserMedia|geolocation|deviceorientation|devicemotion|sendBeacon|XMLHttpRequest|WebSocket|localStorage|sessionStorage|console\.(log|debug|info)/);
 assert.doesNotMatch(runtime, /getUserMedia|geolocation|deviceorientation|devicemotion/);
 
