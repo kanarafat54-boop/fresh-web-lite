@@ -35,6 +35,7 @@ assert.match(runtime, /pose\.viewer\.available/);
 assert.match(runtime, /render\.card-drawn/);
 assert.match(runtime, /anchor\.create\.resolved/);
 assert.match(runtime, /anchor\.pose\.available/);
+assert.match(runtime, /anchor\.pose\.unavailable/);
 assert.match(runtime, /onDiagnostic\?/);
 assert.match(runtime, /anchor\?\.delete\(\)/);
 assert.match(runtime, /session\.end\(\)/);
