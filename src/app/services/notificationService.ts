@@ -1,13 +1,14 @@
-export interface UINotification {
-  id: string;
-  title: string;
-  message?: string;
-  type?: "info" | "success" | "warning" | "error";
-  route?: string;
-  createdAt: string;
-}
+import {
+  normalizePresenceNotification,
+  type PresenceNotificationInput,
+} from "./freshPresenceContract";
 
-type Listener = (n: UINotification) => void;
+export type UINotification = PresenceNotificationInput & {
+  id: string;
+  createdAt: string;
+};
+
+type Listener = (notification: UINotification) => void;
 
 class NotificationServiceImpl {
   private listeners: Set<Listener> = new Set();
@@ -19,9 +20,12 @@ class NotificationServiceImpl {
     };
   }
 
-  notify(notification: Omit<UINotification, "id" | "createdAt">) {
+  notify(notification: PresenceNotificationInput): void {
+    const normalized = normalizePresenceNotification(notification);
+    if (!normalized) return;
+
     const full: UINotification = {
-      ...notification,
+      ...normalized,
       id: crypto.randomUUID(),
       createdAt: new Date().toISOString(),
     };

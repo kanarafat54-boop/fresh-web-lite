@@ -1,0 +1,27 @@
+name: Fresh Presence
+on:
+  pull_request:
+    paths:
+      - "src/app/AppShell.tsx"
+      - "src/app/components/FreshPresenceOverlay.tsx"
+      - "src/app/components/FreshPresenceOverlay.css"
+      - "src/app/services/notificationService.ts"
+      - "src/app/services/freshPresenceContract.ts"
+      - "scripts/test-fresh-presence.mjs"
+      - "docs/FRESH_PRESENCE_V1.md"
+      - ".github/workflows/fresh-presence.yml"
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node --experimental-strip-types scripts/test-fresh-presence.mjs
+      - run: npm run typecheck
+      - run: npm run build

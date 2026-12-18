@@ -1,0 +1,111 @@
+.fresh-presence-layer {
+  position: fixed;
+  z-index: 950;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  display: flex;
+  width: min(380px, calc(100vw - 24px));
+  max-height: min(70dvh, 560px);
+  flex-direction: column;
+  gap: 10px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.fresh-presence-card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 14px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-left: 3px solid var(--presence-accent, #60a5fa);
+  border-radius: 14px;
+  background: rgba(17, 24, 39, 0.96);
+  color: #f8fafc;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.24);
+  backdrop-filter: blur(16px);
+  pointer-events: auto;
+  animation: fresh-presence-enter 180ms ease-out both;
+}
+
+.fresh-presence-card--success { --presence-accent: #34d399; }
+.fresh-presence-card--warning { --presence-accent: #fbbf24; }
+.fresh-presence-card--error { --presence-accent: #fb7185; }
+.fresh-presence-card--high,
+.fresh-presence-card--urgent { border-left-width: 4px; }
+
+.fresh-presence-card__content {
+  min-width: 0;
+  flex: 1;
+}
+
+.fresh-presence-card__title {
+  display: block;
+  font-size: 14px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.fresh-presence-card__message {
+  margin: 5px 0 0;
+  color: rgba(226, 232, 240, 0.88);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.fresh-presence-card__spatial {
+  display: inline-block;
+  margin-top: 7px;
+  color: #bfdbfe;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.fresh-presence-card__actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+}
+
+.fresh-presence-card__action,
+.fresh-presence-card__dismiss {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #bfdbfe;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.fresh-presence-card__dismiss { color: #cbd5e1; }
+.fresh-presence-card__action:hover,
+.fresh-presence-card__dismiss:hover { background: rgba(148, 163, 184, 0.16); }
+.fresh-presence-card__action:focus-visible,
+.fresh-presence-card__dismiss:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 2px;
+}
+
+@keyframes fresh-presence-enter {
+  from { opacity: 0; transform: translate3d(0, -6px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@media (max-width: 520px) {
+  .fresh-presence-layer {
+    top: max(8px, env(safe-area-inset-top));
+    right: 8px;
+    width: calc(100vw - 16px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fresh-presence-card { animation: none; }
+}
