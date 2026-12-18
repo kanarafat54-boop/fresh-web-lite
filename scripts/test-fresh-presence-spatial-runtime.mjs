@@ -24,7 +24,7 @@ assert.match(runtime, /XRWebGLLayer/);
 assert.match(runtime, /frame\.createAnchor/);
 assert.match(runtime, /frame\.getPose/);
 assert.match(runtime, /if \(!ended\) fallback\("The device could not establish a world anchor/);
-assert.match(runtime, /AR frame loop stopped unexpectedly/);
+assert.match(runtime, /AR renderer stopped unexpectedly/);
 assert.match(runtime, /session\.requestAnimationFrame/);
 assert.match(runtime, /anchor\?\.delete\(\)/);
 assert.match(runtime, /session\.end\(\)/);
