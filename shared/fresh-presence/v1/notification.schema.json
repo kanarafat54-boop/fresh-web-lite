@@ -25,10 +25,10 @@
     "route": {
       "type": "string",
       "maxLength": 200,
-      "pattern": "^[a-zA-Z0-9/_-]+$"
+      "pattern": "^(?!//)[a-zA-Z0-9/_-]+$"
     },
     "priority": { "enum": ["low", "normal", "high", "urgent"] },
-    "lifetimeMs": { "type": "integer", "minimum": 2500, "maximum": 12000 },
+    "lifetimeMs": { "type": "number", "minimum": 2500, "maximum": 12000 },
     "display": { "enum": ["overlay", "center", "both"] },
     "spatialAnchor": {
       "oneOf": [
