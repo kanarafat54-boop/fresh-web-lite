@@ -34,7 +34,7 @@ assert.equal(normalized.spatialAnchor.mode, "viewport");
 assert.equal(normalizePresenceNotification({ title: "   " }), null);
 
 assert.match(appGradle, /minSdk\s+28/);
-assert.match(rootGradle, /org\.jetbrains\.kotlin\.android.*2\.0\.21/);
+assert.match(rootGradle, /org\.jetbrains\.kotlin\.android.*2\.2\.0/);
 for (const token of [
   "PresenceNotificationV1",
   "PresenceSpatialAnchorV1",
