@@ -3,14 +3,18 @@ name: Build Fresh Web Lite Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: ["**"]
     paths:
       - "android/**"
+      - "shared/fresh-presence/**"
+      - "scripts/test-fresh-presence-contract.mjs"
       - ".github/workflows/android-apk.yml"
   pull_request:
     branches: [main]
     paths:
       - "android/**"
+      - "shared/fresh-presence/**"
+      - "scripts/test-fresh-presence-contract.mjs"
       - ".github/workflows/android-apk.yml"
 
 permissions:
@@ -21,6 +25,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify Fresh Presence shared contract
+        run: node --experimental-strip-types scripts/test-fresh-presence-contract.mjs
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:fresh-presence:notification:v1",
+  "title": "Fresh Presence Notification v1",
+  "description": "Platform-neutral notification envelope shared by Fresh Web Lite and native clients.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "createdAt",
+    "title",
+    "type",
+    "priority",
+    "lifetimeMs",
+    "display"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "id": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "message": { "type": "string", "maxLength": 500 },
+    "type": { "enum": ["info", "success", "warning", "error"] },
+    "route": {
+      "type": "string",
+      "maxLength": 200,
+      "pattern": "^(?!//)[a-zA-Z0-9/_-]+$"
+    },
+    "priority": { "enum": ["low", "normal", "high", "urgent"] },
+    "lifetimeMs": { "type": "number", "minimum": 2500, "maximum": 12000 },
+    "display": { "enum": ["overlay", "center", "both"] },
+    "spatialAnchor": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode", "x", "y"],
+          "properties": {
+            "mode": { "const": "viewport" },
+            "x": { "type": "number", "minimum": 0, "maximum": 1 },
+            "y": { "type": "number", "minimum": 0, "maximum": 1 },
+            "depth": { "type": "number", "minimum": 0.1, "maximum": 20 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode"],
+          "properties": {
+            "mode": { "const": "head-locked" },
+            "offset": { "$ref": "#/$defs/vector3" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode", "anchorId"],
+          "properties": {
+            "mode": { "const": "world-locked" },
+            "anchorId": { "type": "string", "minLength": 1, "maxLength": 160 },
+            "position": { "$ref": "#/$defs/vector3" },
+            "orientation": { "$ref": "#/$defs/quaternion" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode", "objectId"],
+          "properties": {
+            "mode": { "const": "object-locked" },
+            "objectId": { "type": "string", "minLength": 1, "maxLength": 160 },
+            "offset": { "$ref": "#/$defs/vector3" }
+          }
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "vector3": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "z"],
+      "properties": {
+        "x": { "type": "number", "minimum": -1000, "maximum": 1000 },
+        "y": { "type": "number", "minimum": -1000, "maximum": 1000 },
+        "z": { "type": "number", "minimum": -1000, "maximum": 1000 }
+      }
+    },
+    "quaternion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "z", "w"],
+      "properties": {
+        "x": { "type": "number", "minimum": -1, "maximum": 1 },
+        "y": { "type": "number", "minimum": -1, "maximum": 1 },
+        "z": { "type": "number", "minimum": -1, "maximum": 1 },
+        "w": { "type": "number", "minimum": -1, "maximum": 1 }
+      }
+    }
+  }
+}
