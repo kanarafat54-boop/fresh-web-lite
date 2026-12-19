@@ -13,6 +13,7 @@ assert.deepEqual(schema.properties.priority.enum, ["low", "normal", "high", "urg
 assert.deepEqual(schema.properties.display.enum, ["overlay", "center", "both"]);
 assert.equal(schema.properties.title.maxLength, 120);
 assert.equal(schema.properties.message.maxLength, 500);
+assert.equal(schema.properties.lifetimeMs.type, "number");
 assert.equal(schema.properties.lifetimeMs.minimum, 2500);
 assert.equal(schema.properties.lifetimeMs.maximum, 12000);
 assert.equal(schema.properties.spatialAnchor.oneOf.length, 4);
