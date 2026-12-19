@@ -53,7 +53,7 @@ data class PresenceNotificationV1(
     val title: String,
     val type: PresenceTypeV1,
     val priority: PresencePriorityV1,
-    val lifetimeMs: Int,
+    val lifetimeMs: Double,
     val display: PresenceDisplayV1,
     val message: String? = null,
     val route: String? = null,
