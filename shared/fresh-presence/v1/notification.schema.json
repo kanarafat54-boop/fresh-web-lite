@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://fresh.tech/schemas/presence/notification-v1.schema.json",
+  "$id": "urn:fresh-presence:notification:v1",
   "title": "Fresh Presence Notification v1",
   "description": "Platform-neutral notification envelope shared by Fresh Web Lite and native clients.",
   "type": "object",
